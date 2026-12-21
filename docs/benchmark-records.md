@@ -70,6 +70,16 @@ for the **records of a system version**, and it walks the pages while there are 
   record that waits is **provisional**;
 - a store that cannot be reached is an outage and never zero trials.
 
+### The boundary of a client
+
+`openBenchmarkRecords` is the boundary a client of the records reaches the benchmark records
+through: it opens the local store of the workspace when no service is configured and the client
+of the service when one is, and it answers the same way in both cases. The capability comes
+first: a peer that does not name `benchmarkRecordsV1` fails the boundary closed with a
+`schema_version`, never with an outage. The boundary writes through `writeRecordsRecord`, so
+the client of reqcoon owns the credentials, the access checks and the queuing of a write that
+waits in the outbox.
+
 ### The replay of an outage
 
 The records that wait in the durable outbox are replayed in the order of their **parents**:
