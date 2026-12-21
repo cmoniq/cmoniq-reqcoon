@@ -1,0 +1,22 @@
+# @cmoniq/cmoniq-reqcoon
+
+> Track every requirement from product intent to code, tests, and docs in a zero-config local graph — catching drift, gaps, and stale human reviews automatically.
+
+Local-first, strictly report-only requirement traceability engine, content-hash drift detector, read-only MCP bridge, and interactive Topology Cockpit UI for `VIS → PRQ → EPI → UC → SRQ → IMPL / TEST / DOC` graphs.
+
+## Documentation
+- [README](README.md): Overview, capabilities at a glance, quick start, and Cmoniq companions.
+- [Quickstart](docs/quickstart.md): 5-minute install, copy-paste agent setup prompt, core commands, and Topology Cockpit usage.
+- [Technical Reference](docs/reference.md): Complete CLI commands (`reqcoon`, `reqcoon-records`, `reqcoon-records-access`), two-status alignment model, JSON workspace/project manifests, ontology lookup, read-only MCP bridge, and records store.
+
+## Core Commands
+- `reqcoon report [--root <dir>] [--json]`
+- `reqcoon search [--root <dir>] [--project <id>] [--path <file>] [--kind <VIS|PRQ|UC|SRQ>] [--limit <n>] [--json] [<query...>]`
+- `reqcoon show <ID...> [--root <dir>] [--project <id>] [--chain | --tree] [--tests] [--json]`
+- `reqcoon ontology [<term or SRQ> | --check] [--root <dir>] [--json]`
+- `reqcoon test [--root <dir>] [--project <id>]`
+- `reqcoon ui [--root <dir>] [--host <h>] [--port <p>] [--no-open]`
+- `reqcoon cockpit [--root <dir>] --out <file.html>`
+- `reqcoon mcp --readonly [--client <id>] [--root <dir>] [--allow <csv>]`
+- `reqcoon propose --target <ID> (--text <text> | --text-file <path>) --reason <text>`
+- `reqcoon config migrate [--root <dir>] [--apply] [--json]`

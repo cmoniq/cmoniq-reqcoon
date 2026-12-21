@@ -1,0 +1,245 @@
+import { canonicalJson } from "../core/elements.js"
+import { sortCommits } from "./model.js"
+import type { RecordsRecord, RecordsRecordKind } from "./model.js"
+
+/**
+ * The rights of the clients of the service of the records.
+ *
+ * The table of the plan is written here once: a client may only do what the table allows
+ * it to do. The access of a client says *who* it is and not *what* it may do, so a file
+ * that is edited by mistake cannot widen a right — the rights of a client live in the
+ * code, the secrets of a client live in its file.
+ */
+
+/** The clients the service knows. */
+export const RECORDS_CLIENT_IDS = [
+  "developer",
+  "agents",
+  "cli",
+  "recorder",
+  "reqoncile",
+  "marvin",
+  "benchhound",
+] as const
+
+/** One client of the service. */
+export type RecordsClientId = (typeof RECORDS_CLIENT_IDS)[number]
+
+/** What a client may do. */
+export const RECORDS_RIGHTS = [
+  "read",
+  "review",
+  "release-notes",
+  "system-version-name",
+  "system-version",
+  "test-report",
+  "audit-report",
+  "proposal",
+  "decision",
+  "benchmark-record",
+] as const
+
+/** One right. */
+export type RecordsRight = (typeof RECORDS_RIGHTS)[number]
+
+/**
+ * The rights of every client, as the table of the plan says.
+ *
+ * The developer reads, reviews and adds the name of a version and its release notes; the
+ * agents and the command line read; the recorder adds system versions and test reports;
+ * reqoncile adds audit reports and test reports; Marvin reads only his own projects.
+ *
+ * The two human reviews share the right "review": only the developer may write them, and
+ * the two agentic reviews ride on the audit report — only reqoncile may write those.
+ *
+ * The proposals have their own right: the developer, the agents and the command line may
+ * propose a change of a requirement (SRQ-REQ-049, SRQ-REQ-072). The decision has its own
+ * right too, and only the developer holds it — only the developer accepts or rejects a
+ * proposal (SRQ-REQ-052, SRQ-REQ-072).
+ *
+ * The benchmark records have their own right as well: only benchhound holds it, because
+ * only the evaluator of a benchmark writes the setup, the run and the events of a run
+ * (SRQ-REQ-083).
+ */
+export const RECORDS_RIGHTS_BY_CLIENT: Readonly<
+  Record<RecordsClientId, readonly RecordsRight[]>
+> = {
+  developer: ["read", "review", "release-notes", "system-version-name", "proposal", "decision"],
+  agents: ["read", "proposal"],
+  cli: ["read", "proposal"],
+  recorder: ["read", "system-version", "test-report"],
+  reqoncile: ["read", "audit-report", "test-report"],
+  marvin: ["read"],
+  benchhound: ["read", "benchmark-record"],
+}
+
+/** The right that writes a kind of record. */
+export const RECORDS_RIGHT_OF_KIND: Readonly<Record<RecordsRecordKind, RecordsRight>> = {
+  "system-version": "system-version",
+  "release-notes": "release-notes",
+  "audit-report": "audit-report",
+  "test-report": "test-report",
+  "human-requirement-review": "review",
+  "human-alignment-review": "review",
+  "proposal": "proposal",
+  "proposal-decision": "decision",
+  "benchmark-setup": "benchmark-record",
+  "benchmark-run": "benchmark-record",
+  "benchmark-event": "benchmark-record",
+}
+
+/** The hash of a password, with the salt it was made with. */
+export interface RecordsPassword {
+  /** The salt the hash was made with. */
+  readonly salt: string
+  /** The hash of the password. */
+  readonly hash: string
+}
+
+/** The access of one client. */
+export interface RecordsAccess {
+  /** Which client it is. */
+  readonly clientId: RecordsClientId
+  /** The token the client sends with every call. */
+  readonly token: string
+  /** The projects the client may read — for Marvin. */
+  readonly projects?: readonly string[]
+  /** The hash of the password of the developer. */
+  readonly passwordHash?: RecordsPassword
+}
+
+/** What the service answers when a right is missing. */
+export type RecordsAccessDecision =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly kind: "forbidden"; readonly message: string }
+
+/** The rights of a client, as the table gives them. */
+export function recordsRightsOf(clientId: RecordsClientId): readonly RecordsRight[] {
+  return RECORDS_RIGHTS_BY_CLIENT[clientId]
+}
+
+/**
+ * The system a record belongs to, when it carries one.
+ *
+ * The system versions and the human reviews name their system; the reports and the
+ * release notes point at a system version, and the system of that version is looked up
+ * when it is needed.
+ */
+export function recordSystem(record: RecordsRecord): string | undefined {
+  return "system" in record ? record.system : undefined
+}
+
+/** The id of the system version a record belongs to, when it points at one. */
+export function recordSystemVersionId(record: RecordsRecord): string | undefined {
+  return "systemVersionId" in record ? record.systemVersionId : undefined
+}
+
+/**
+ * Whether a delivery of a system version changes nothing but its name.
+ *
+ * The developer may add the name of a version that is already stored. The system, the
+ * commits and the snapshot are the identity of the version and may not be touched by the
+ * delivery — the rule of the kind refuses a change of them, and this check refuses it
+ * before the client is told that the right is missing.
+ */
+export function isNameOnlyAddition(
+  stored: RecordsRecord,
+  incoming: RecordsRecord,
+): boolean {
+  if (stored.kind !== "system-version" || incoming.kind !== "system-version") return false
+  const base = (record: RecordsRecord & { kind: "system-version" }): string =>
+    canonicalJson({
+      system: record.system,
+      commits: sortCommits(record.commits),
+      snapshot: record.snapshot ?? null,
+    })
+  return base(stored) === base(incoming)
+}
+
+/**
+ * Whether a client may write a kind of record.
+ *
+ * The right of the kind comes from the table. The developer may add the name of a
+ * system version, but only to a version that is already stored and only where nothing
+ * else of the version changes.
+ */
+export function checkRecordsWrite(
+  access: RecordsAccess,
+  kind: RecordsRecordKind,
+  context: { readonly stored?: RecordsRecord; readonly incoming: RecordsRecord },
+): RecordsAccessDecision {
+  const rights = recordsRightsOf(access.clientId)
+  const required = RECORDS_RIGHT_OF_KIND[kind]
+
+  if (kind === "system-version" && !rights.includes("system-version")) {
+    if (!rights.includes("system-version-name")) {
+      return {
+        ok: false,
+        kind: "forbidden",
+        message: `the client ${access.clientId} may not write a ${kind}`,
+      }
+    }
+    if (context.stored === undefined) {
+      return {
+        ok: false,
+        kind: "forbidden",
+        message: `the client ${access.clientId} may only add the name of a system version that is already stored`,
+      }
+    }
+    if (!isNameOnlyAddition(context.stored, context.incoming)) {
+      return {
+        ok: false,
+        kind: "forbidden",
+        message: `the client ${access.clientId} may only add the name of a system version, not change it`,
+      }
+    }
+    return { ok: true }
+  }
+
+  if (!rights.includes(required)) {
+    return {
+      ok: false,
+      kind: "forbidden",
+      message: `the client ${access.clientId} may not write a ${kind}`,
+    }
+  }
+  return { ok: true }
+}
+
+/**
+ * Whether a client may read a record of a system.
+ *
+ * Every client of the table may read. Marvin reads only his own projects: a record of
+ * another project is not refused with its name, it is answered as if it did not exist.
+ */
+export function checkRecordsRead(
+  access: RecordsAccess,
+  system: string | undefined,
+): RecordsAccessDecision {
+  const rights = recordsRightsOf(access.clientId)
+  if (!rights.includes("read")) {
+    return {
+      ok: false,
+      kind: "forbidden",
+      message: `the client ${access.clientId} may not read`,
+    }
+  }
+  if (access.clientId !== "marvin") return { ok: true }
+
+  const allowed = access.projects ?? []
+  if (system === undefined) {
+    return {
+      ok: false,
+      kind: "forbidden",
+      message: "the client may only read the records of its own projects",
+    }
+  }
+  if (!allowed.includes(system)) {
+    return {
+      ok: false,
+      kind: "forbidden",
+      message: "the client may only read the records of its own projects",
+    }
+  }
+  return { ok: true }
+}

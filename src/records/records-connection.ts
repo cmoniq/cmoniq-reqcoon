@@ -1,0 +1,292 @@
+import {
+  loadRecordsAccessDirectoryIfAny,
+  loadRecordsAccessFile,
+  recordsAccessDirectory,
+  recordsAccessFile,
+} from "./access-config.js"
+import type { RecordsAccessRegistry } from "./access-config.js"
+import type { RecordsClientId } from "./access.js"
+import { RecordsClient } from "./client.js"
+import type { RecordsDelivery } from "./client.js"
+import { openLocalRecords, readLocalRecords } from "./local-records.js"
+import {
+  cacheRecords,
+  offlineStore,
+  queueRecord,
+  readCachedRecords,
+  replayQueuedRecords,
+} from "./offline-cache.js"
+import type { RecordsReplayGuard } from "./offline-cache.js"
+import type { RecordsRecord } from "./model.js"
+import {
+  groupRecords,
+  readWorkspaceRecords,
+  unavailableRecords,
+  type WorkspaceRecords,
+} from "./workspace-records.js"
+import type { CachedReqcoonStore } from "../store/sync.js"
+
+/** The environment variable that names the service of the records. */
+export const RECORDS_SERVICE_URL_ENV = "REQCOON_RECORDS_URL"
+
+/** How long a call to the service may take. */
+export const RECORDS_TIMEOUT_MS = 5000
+
+/** The way to the service of one client. */
+export interface RecordsConnection {
+  /** Where the service listens. */
+  readonly endpoint: string
+  /** The access of this client — it is never written to a log or a page. */
+  readonly access: string
+}
+
+/** The settings of the way to the service. */
+export interface RecordsConnectionOptions {
+  /** Where the service listens — without it the environment is asked. */
+  readonly endpoint?: string
+  /** The directory with the access files — without it the home of the user is asked. */
+  readonly directory?: string
+  /** The file with the access of this client — one client, one file. */
+  readonly accessFile?: string
+  /** The access of this client — without it the access files are asked. */
+  readonly access?: string
+}
+
+/**
+ * The accesses of the clients: the file of one client, or the directory of them all.
+ *
+ * A client that is given a file of its own — the bridge of Marvin on the board, which
+ * may not see the accesses of the others — reads that file alone.
+ */
+function loadAccesses(options: RecordsConnectionOptions): RecordsAccessRegistry | undefined {
+  const file = options.accessFile ?? recordsAccessFile()
+  if (file !== undefined && file.trim() !== "") return loadRecordsAccessFile(file)
+  return loadRecordsAccessDirectoryIfAny(options.directory ?? recordsAccessDirectory())
+}
+
+/**
+ * The token of a client, out of the access files — nothing when it has none.
+ *
+ * A client that is given its access does not read the files: the files may be broken,
+ * and the access of the caller is the access of the client all the same.
+ */
+function accessTokenOf(
+  clientId: RecordsClientId,
+  options: RecordsConnectionOptions,
+): string | undefined {
+  return loadAccesses(options)?.access(clientId)?.token
+}
+
+/**
+ * The way to the service of a client.
+ *
+ * The endpoint comes from the environment and the access from the file of the client: a
+ * client without a file has no access and therefore no records. The access itself is
+ * never written anywhere.
+ */
+export function recordsConnection(
+  clientId: RecordsClientId,
+  options: RecordsConnectionOptions = {},
+): RecordsConnection | undefined {
+  const endpoint = options.endpoint ?? process.env[RECORDS_SERVICE_URL_ENV]
+  if (!endpoint) return undefined
+  const access = options.access ?? accessTokenOf(clientId, options)
+  if (!access) return undefined
+  return { endpoint, access }
+}
+
+/** The settings of the reading of the records. */
+export interface ReadRecordsOptions extends RecordsConnectionOptions {
+  /** How long a call may take. */
+  readonly timeoutMs?: number
+  /** The fetch to use — the test uses its own. */
+  readonly fetchImpl?: typeof fetch
+  /** The workspace the local cache belongs to. */
+  readonly workspaceRoot?: string
+  /** The environment that names the local cache. */
+  readonly env?: NodeJS.ProcessEnv
+  /** The guard that holds a queued record back when it no longer fits. */
+  readonly guard?: RecordsReplayGuard
+}
+
+/**
+ * Read the records of the service as a client.
+ *
+ * A service that cannot be reached leaves the records unavailable — the client never
+ * answers with an empty list and never falls back to a file. The one thing that may
+ * answer instead is the local cache: it holds the records the service last gave us and the
+ * writes that wait for it, so that the work continues while the service is away (D61).
+ *
+ * Without a service at all the local store of the workspace is the default: the records
+ * live in `.reqcoon/records.db` and the client reads them there (Vision 2).
+ */
+export async function readRecordsAs(
+  clientId: RecordsClientId,
+  options: ReadRecordsOptions = {},
+): Promise<WorkspaceRecords> {
+  const endpoint = options.endpoint ?? process.env[RECORDS_SERVICE_URL_ENV]
+  if (!endpoint) {
+    // No service of the records is configured: the local store of the workspace is the
+    // place of the records.
+    return readLocalRecords(clientId, options)
+  }
+  let connection: RecordsConnection | undefined
+  try {
+    connection = recordsConnection(clientId, options)
+  } catch (error) {
+    // A broken access file is a fault of the setup, not of the service: the records are
+    // unavailable and the reason says so. The message of the fault names the file, never
+    // the access in it.
+    return unavailableRecords(`the access files are broken: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  if (!connection) {
+    return readRecordsWithFallback({ ...options, reason: "no records service is configured" })
+  }
+  return readRecordsWithFallback({
+    ...options,
+    endpoint: connection.endpoint,
+    access: connection.access,
+  })
+}
+
+/** The settings of a reading that has the local cache behind it. */
+export interface ReadRecordsFallbackOptions {
+  /** Where the service listens — without it the local cache answers. */
+  readonly endpoint?: string
+  /** The access of the client — without it the local cache answers. */
+  readonly access?: string
+  /** How long a call may take. */
+  readonly timeoutMs?: number
+  /** The fetch to use — the test uses its own. */
+  readonly fetchImpl?: typeof fetch
+  /** The workspace the local cache belongs to. */
+  readonly workspaceRoot?: string
+  /** The environment that names the local cache. */
+  readonly env?: NodeJS.ProcessEnv
+  /** Why the local cache answers instead of the service. */
+  readonly reason?: string
+  /** The guard that holds a queued record back when it no longer fits. */
+  readonly guard?: RecordsReplayGuard
+}
+
+/**
+ * Read the records of the service, with the local cache behind it.
+ *
+ * The service is the only place of the records. The cache is not a second place: it is the
+ * snapshot of what the service last gave us and the durable outbox of the writes that
+ * wait for it. While the service is away, the cache answers — and when the service
+ * returns, the queued records are replayed into it.
+ */
+export async function readRecordsWithFallback(
+  options: ReadRecordsFallbackOptions = {},
+): Promise<WorkspaceRecords> {
+  const store = offlineStore({
+    workspaceRoot: options.workspaceRoot,
+    ...(options.env ? { env: options.env } : {}),
+  })
+  if (!options.endpoint || !options.access) {
+    return cachedRecords(store, options.reason ?? "no records service is configured")
+  }
+  const client = new RecordsClient({
+    endpoint: options.endpoint,
+    access: options.access,
+    cache: store,
+    timeoutMs: options.timeoutMs ?? RECORDS_TIMEOUT_MS,
+    ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+  })
+  // What waited in the outbox goes to the service first: a record that waited belongs to
+  // the answer of this read, not to the next one.
+  await replayQueuedRecords(
+    store,
+    async (record) => (await client.putRecord(record)).outcome,
+    options.guard,
+  )
+  const records = await readWorkspaceRecords({
+    endpoint: options.endpoint,
+    access: options.access,
+    timeoutMs: options.timeoutMs ?? RECORDS_TIMEOUT_MS,
+    ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+  })
+  if (!records.available) {
+    return cachedRecords(store, records.reason ?? "the records service cannot answer")
+  }
+  // The service answered: keep what it gave us, and let the service of the older plan
+  // catch up with the records it holds.
+  cacheRecords(store, allRecords(records))
+  await store.tryAutoSync()
+  return records
+}
+
+/** The settings of a write of a record. */
+export interface WriteRecordsOptions extends RecordsConnectionOptions {
+  /** The workspace the local store belongs to. */
+  readonly workspaceRoot?: string
+  /** The environment that names the local cache. */
+  readonly env?: NodeJS.ProcessEnv
+}
+
+/**
+ * Write one record into the records of a workspace.
+ *
+ * A service of the records that is configured takes the record: it is the place of the
+ * records, and the durable outbox of this checkout takes it when the service is away.
+ * Without a service the local store of the workspace is the place — the same service,
+ * the same rules, only a file instead of a network.
+ */
+export async function writeRecordsRecord(
+  clientId: RecordsClientId,
+  record: RecordsRecord,
+  options: WriteRecordsOptions = {},
+): Promise<RecordsDelivery> {
+  const workspaceRoot = options.workspaceRoot ?? process.cwd()
+  const endpoint = options.endpoint ?? process.env[RECORDS_SERVICE_URL_ENV]
+  if (!endpoint) {
+    const local = await openLocalRecords({ workspaceRoot, clientId })
+    try {
+      const result = await local.service.putRecord(local.access, record)
+      return { outcome: result.outcome, record: result.record }
+    } finally {
+      local.close()
+    }
+  }
+  const access = options.access ?? accessTokenOf(clientId, options)
+  const cache = offlineStore({
+    workspaceRoot,
+    ...(options.env ? { env: options.env } : {}),
+  })
+  if (!access) {
+    // A service is configured but this client has no access to it: the record waits in
+    // the outbox of this checkout, where it stays until the access is there.
+    queueRecord(cache, record)
+    return { outcome: "queued", record }
+  }
+  const client = new RecordsClient({ endpoint, access, cache, workspaceRoot })
+  const result = await client.putRecord(record)
+  return { outcome: result.outcome, record: result.record }
+}
+
+/**
+ * The records of the local cache, or the answer that there are none.
+ *
+ * A cache that holds nothing is not an empty list of records: the records stay
+ * unavailable, and the reason says why.
+ */
+function cachedRecords(store: CachedReqcoonStore, reason: string): WorkspaceRecords {
+  const records = readCachedRecords(store)
+  if (records.length === 0) return unavailableRecords(reason)
+  return { ...groupRecords(records), reason: `read from the local cache: ${reason}` }
+}
+
+/** Every record of an answer, in one list. */
+function allRecords(records: WorkspaceRecords): readonly RecordsRecord[] {
+  return [
+    ...records.systemVersions,
+    ...records.alignmentReviews,
+    ...records.requirementReviews,
+    ...records.auditReports,
+    ...records.testReports,
+    ...records.releaseNotes,
+    ...records.proposals,
+    ...records.proposalDecisions,
+  ]
+}

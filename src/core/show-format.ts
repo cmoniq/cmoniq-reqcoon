@@ -1,0 +1,98 @@
+import type { ShowRequirementsResult } from "./query.js"
+import { showReviewLines } from "./show-review-lines.js"
+
+/**
+ * The text of `reqcoon show`.
+ *
+ * It prints the requirement verbatim, with the state of each kind beside it: the
+ * documented state, the test result, and the two reviews with the human and the agent
+ * of each kind named apart.
+ */
+export function formatShowText(result: ShowRequirementsResult): string {
+  const lines: string[] = []
+  if (result.ontologyWarning) lines.push(result.ontologyWarning)
+  for (const item of result.items) {
+    lines.push(`=== [${item.project}] ${item.kind} ${item.id} ===`)
+    if (item.textHash) lines.push(`Text hash: ${item.textHash}`)
+    if (item.title) lines.push(`Title: ${item.title}`)
+    if (item.area) lines.push(`Area: ${item.area}`)
+    if (item.requirement) lines.push(`Requirement: ${item.requirement}`)
+    if (item.verification) lines.push(`Verification: ${item.verification}`)
+    if (item.alignmentState) {
+      lines.push(
+        `State: alignment=${item.alignmentState}, doc=${item.docState ?? "?"}, tests=${item.testStatus ?? "?"}`,
+      )
+    } else if (item.draftState) {
+      lines.push(`Draft state: ${item.draftState}`)
+    }
+    for (const line of showReviewLines({
+      ...(item.requirementReview ? { requirement: item.requirementReview } : {}),
+      ...(item.alignmentReview ? { alignment: item.alignmentReview } : {}),
+    })) {
+      lines.push(line)
+    }
+    for (const ref of item.dependsOn ?? []) lines.push(`Depends on: ${ref.id} [${ref.project}]`)
+    for (const ref of item.requiredBy ?? []) lines.push(`Required by: ${ref.id} [${ref.project}]`)
+    if (item.serves?.length) lines.push(`Serves: ${item.serves.join(", ")}`)
+    if (item.visions?.length) lines.push(`Vision: ${item.visions.join(", ")}`)
+    if (item.prqs?.length) lines.push(`PRQs: ${item.prqs.join(", ")}`)
+    if (item.epics?.length) lines.push(`Epics: ${item.epics.join(", ")}`)
+    if (item.realised?.length) lines.push(`Realised by: ${item.realised.join(", ")}`)
+    lines.push(`File: ${item.file}`)
+    if (item.impl?.length) lines.push(`IMPL: ${item.impl.map((f) => `${f.path}${f.exists ? "" : " (MISSING)"}`).join(", ")}`)
+    if (item.tests?.length) lines.push(`TESTS: ${item.tests.map((f) => `${f.path}${f.exists ? "" : " (MISSING)"}`).join(", ")}`)
+    if (item.docs?.length) lines.push(`DOCS: ${item.docs.map((f) => `${f.path}${f.exists ? "" : " (MISSING)"}`).join(", ")}`)
+    if (item.references?.length) {
+      lines.push(
+        `REFERENCES: ${item.references.map((f) => `${f.path}${f.exists ? (f.sha256 ? ` (${f.sha256})` : "") : " (MISSING)"}`).join(", ")}`,
+      )
+    }
+    if (item.content) {
+      lines.push("--- Content ---")
+      lines.push(item.content)
+    }
+    if (item.chain) {
+      lines.push("--- Chain ---")
+      if (item.chain.visions.length) lines.push(`  VIS:   ${item.chain.visions.map((v) => `${v.id} — ${v.title}`).join(" | ")}`)
+      if (item.chain.prqs.length) lines.push(`  PRQs:  ${item.chain.prqs.map((p) => `${p.id} — ${p.title}`).join(" | ")}`)
+      if (item.chain.epics.length) lines.push(`  Epics: ${item.chain.epics.map((e) => `${e.id} — ${e.title}`).join(" | ")}`)
+      if (item.chain.ucs.length) lines.push(`  UCs:   ${item.chain.ucs.map((u) => `${u.id} — ${u.title}`).join(" | ")}`)
+      if (item.chain.srqs.length) {
+        lines.push(`  SRQs (${item.chain.srqs.length}):`)
+        for (const s of item.chain.srqs) {
+          lines.push(`    - ${s.id} [${s.alignmentState}, test=${s.testStatus}]: ${s.requirement}`)
+        }
+      }
+      if (item.chain.edges.length) {
+        lines.push(`  Edges: ${item.chain.edges.map((e) => `${e.from} --${e.kind}--> ${e.to}${e.srq ? ` (${e.srq})` : ""}`).join(" | ")}`)
+      }
+    }
+    if (item.testsInfo) {
+      lines.push("--- Tests ---")
+      lines.push(`  Status: ${item.testsInfo.testStatus}`)
+      if (item.testsInfo.linkedTestFiles.length) {
+        lines.push(
+          `  Linked test files: ${item.testsInfo.linkedTestFiles.map((f) => `${f.path}${f.exists ? "" : " (MISSING)"}`).join(", ")}`,
+        )
+      } else {
+        lines.push("  Linked test files: (none)")
+      }
+      if (item.testsInfo.projectCommand) {
+        lines.push(`  Project suite: ${item.testsInfo.projectCommand}`)
+      }
+      for (const c of item.testsInfo.caseCommands) {
+        lines.push(`  Case [${c.srq}]: ${c.command}`)
+      }
+      if (item.testsInfo.lastRun) {
+        lines.push(
+          `  Last run: ${item.testsInfo.lastRun.status} (exit ${item.testsInfo.lastRun.exitCode}, ${item.testsInfo.lastRun.durationMs}ms at ${item.testsInfo.lastRun.generatedAt})`,
+        )
+      }
+    }
+    lines.push("")
+  }
+  if (result.notFound.length) {
+    lines.push(`Not found: ${result.notFound.join(", ")}`)
+  }
+  return lines.join("\n").trimEnd() + "\n"
+}

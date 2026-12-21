@@ -1,0 +1,128 @@
+<!-- generated: public-kit.docs-breadcrumb -->
+<p align="left">
+  <img src="../assets/icon.svg" alt="reqcoon" width="28" height="28" align="absmiddle" />
+  &nbsp;&nbsp;
+  <a href="../README.md">README</a> &nbsp;/&nbsp; <a href="quickstart.md">Quickstart</a> &nbsp;/&nbsp; <strong>Technical Reference</strong> &nbsp;/&nbsp; <a href="../llms.txt"><code>llms.txt</code></a>
+</p>
+<!-- /generated -->
+
+# reqcoon Technical Reference
+
+Complete CLI commands, alignment status model, JSON manifest structure, ontology rules, read-only MCP bridge, and records store reference for `@cmoniq/cmoniq-reqcoon`.
+
+<!-- generated: public-kit.reference-jump -->
+> **Jump to:** [Two Status Sets](#two-status-sets) · [CLI Commands](#cli-commands) · [Workspace Configuration & Manifests](#workspace-configuration--manifests) · [Read-Only MCP Bridge (reqcoon mcp --readonly)](#read-only-mcp-bridge-reqcoon-mcp---readonly) · [Records Store, Offline Mode & Companion Integrations](#records-store-offline-mode--companion-integrations)
+<!-- /generated -->
+
+---
+
+## Two Status Sets
+
+`reqcoon` separates two independent truths so automated checks and human decisions never overwrite one another:
+
+| Status set | Values | Written by | Source of truth |
+| :--- | :--- | :--- | :--- |
+| **Automated Alignment Status** | `aligned`, `stale`, `drifted`, `unimplemented`, `orphan` | Deterministic hash/link/test checks and optional semantic audits | Computed live on every report |
+| **Human Review Status** | `unreviewed`, `fulfilled`, `violated`, `unavailable` | Human reviewer in the Topology Cockpit (never an agent or audit) | Records store (embedded SQLite or records service) |
+
+- **Provenance (`isAiDraft`)** is orthogonal: an AI-drafted requirement still carries its true automated alignment status.
+- **Review staleness:** every human review stores the four content hashes (`requirement`, `impl`, `test`, `doc`) inspected at sign-off; when any file changes, the review becomes stale until re-confirmed.
+- **Unavailable vs. empty:** when a remote records service cannot be reached, human reviews and audits report `unavailable` — never silently `unreviewed` or empty.
+
+---
+
+## CLI Commands
+
+The package installs three binaries (`reqcoon` / `alignment`, `reqcoon-records`, and `reqcoon-records-access`). Every command level supports `--help` / `-h` (exit `0`) and refuses unknown commands or flags by name (exit `2`).
+
+### `reqcoon` (alias `alignment`)
+
+| Command | Options & arguments | Purpose |
+| :--- | :--- | :--- |
+| `reqcoon version` | — | Print the package version from `package.json` |
+| `reqcoon report` | `[--root <dir>] [--json]` | Compute alignment report, hashes, test results, and ontology status |
+| `reqcoon search` | `[--root <dir>] [--project <id>] [--path <file>] [--kind <VIS\|PRQ\|UC\|SRQ>] [--limit <n>] [--json] [<query...>]` | Search requirements by keywords (AND within one row), linked file, tier, or ontology concept |
+| `reqcoon show` | `<ID...> [--root <dir>] [--project <id>] [--chain \| --tree] [--tests] [--json]` | Inspect one or more requirement IDs with `textHash`, dependencies, chain, and linked tests |
+| `reqcoon ontology` | `[<term or SRQ> \| --check] [--root <dir>] [--json]` | Query or validate `.reqcoon/ontology.json` concepts, aliases, and `dependsOn` edges |
+| `reqcoon test` | `[--root <dir>] [--project <id>]` | Execute declared functional test commands and store verdicts in `.reqcoon/test-results/` |
+| `reqcoon ui` | `[--root <dir>] [--manifest <path>] [--host <h>] [--port <p>] [--no-open] [--report-file <path>] [--report-interval <s>]` | Serve the interactive Topology Cockpit HTTP UI |
+| `reqcoon cockpit` | `[--root <dir>] --out <file.html>` | Render a standalone static HTML Topology Cockpit |
+| `reqcoon bridge` | `<summary\|gaps\|drift> [--root <dir>] [--project <id>] [--filter <f>] [--limit <n>] [--allow <csv>]` | Query the strictly read-only bridge from the CLI |
+| `reqcoon mcp` | `--readonly [--client <id>] [--root <dir>] [--allow <csv>]` | Serve the strictly read-only JSON-RPC 2.0 MCP server over stdio |
+| `reqcoon propose` | `--target <ID> (--text <text> \| --text-file <path>) --reason <text> [--root <dir>] [--system <id>] [--proposer <name>]` | Submit a requirement wording proposal to the records store or offline outbox |
+| `reqcoon import-reviews` | `[--from <dir> ...] [--apply]` | Compare and optionally import legacy human reviews into the records store |
+| `reqcoon config migrate` | `[--root <dir>] [--dir <path>] [--apply] [--json]` | Plan or execute migration from legacy TOML configs to JSON |
+| `reqcoon reqflect` | `<command> [options]` | Delegate to the `reqflect` companion CLI |
+
+### `reqcoon-records` & `reqcoon-records-access`
+
+| Command | Purpose |
+| :--- | :--- |
+| `reqcoon-records snapshot --system <id> --workspace <dir> [--commit <ref>] [--dry-run]` | Capture an immutable system-version snapshot (`VIS`, `PRQ`, `UC`, `SRQ`, normative `reference` nodes, and hashes) |
+| `reqcoon-records test --system <id> --workspace <dir>` | Record unit/deployment test verdicts bound to a system version |
+| `reqcoon-records release-notes --system-version <id> --file <path>` | Attach release notes to a system version |
+| `reqcoon-records show <version-id> [--json]` | Inspect a recorded system version |
+| `reqcoon-records serve [--host <h>] [--port <p>] [--access-dir <dir>]` | Run the HTTP records service |
+| `reqcoon-records switch <rehearse\|compare\|run>` | Rehearse, compare, or run migration of legacy reviews into the records service |
+| `reqcoon-records-access add \| list` | Manage per-client bearer access files in the records access directory |
+
+---
+
+## Workspace Configuration & Manifests
+
+All workspace and project manifests use pure JSON managed through `@cmoniq/cmoniq-config`:
+
+| File | Role |
+| :--- | :--- |
+| `.reqcoon/workspace.json` | Registers multi-project workspaces, allowlists, and optional sibling UI links |
+| `.reqcoon/projects/<id>.json` | Per-project specification paths, `links` (`impl`, `unit_tests`, `deployment_tests`, `docs`), functional `tests`, and `coverage` declarations |
+| `alignment.json` | Standalone single-project manifest when no workspace root exists |
+| `.reqcoon/ontology.json` | Optional version-1 concept/alias dictionary (`concepts[]`) and explicit cross-project `dependsOn[]` links |
+
+### Normative Reference Files (`ref:<path>`)
+
+Any `VIS`, `PRQ`, `EPI`, `UC`, or `SRQ` row can cite normative files inline with `ref:<relative-path>`. Reference files are resolved relative to the project root, hashed separately from the requirement's `textHash`, included as `reference` nodes in system-version snapshots, and reported as `broken-link` findings if missing or escaping the project root.
+
+### Functional Test Classes
+
+Linked tests and project test suites distinguish two classes:
+
+| Class | Scope |
+| :--- | :--- |
+| `unit_test` | Self-contained code, fixture, or hermetic test suite (default when omitted) |
+| `deployment_test` | Verification executed against a deployed or running environment |
+
+A failing linked test forces the requirement to `drifted` (`test-failed`) and never reports `aligned`.
+
+---
+
+## Read-Only MCP Bridge (`reqcoon mcp --readonly`)
+
+The MCP server exposes exactly five read-only tools scoped to the explicit `--allow` / workspace allowlist and hard-refuses any mutating method or unknown argument:
+
+| MCP tool | Purpose |
+| :--- | :--- |
+| `reqcoon_project_summary` | Return counts, version provenance, and alignment health for an allowlisted project |
+| `reqcoon_list_gaps` | List `drifted`, `not-audited`, `outdated`, and stale-review requirements |
+| `reqcoon_check_drift` | Inspect specific drift findings with evidence and linked nodes |
+| `reqcoon_search` | Search requirements by keyword, file path, kind, or ontology concept |
+| `reqcoon_show` | Return full requirement details, chains, tests, and `textHash` digests |
+
+---
+
+## Records Store, Offline Mode & Companion Integrations
+
+- **Local default:** zero-config embedded SQLite (`records.db`) stores snapshots, reviews, proposals, and benchmark records locally.
+- **Offline outbox & sync:** when a remote records service is configured via `REQCOON_RECORDS_URL` and is temporarily unreachable, `reqcoon` queues records in a durable local outbox and replays them cleanly once reachable. See [docs/offline-mode.md](offline-mode.md) and [docs/records-service.md](records-service.md).
+- **Optional `rattorney` read-only lane:** setting `REQCOON_RATTORNEY_URL` and `REQCOON_RATTORNEY_READ_TOKEN` lets `reqcoon` read `GET /read/ongoing` to badge in-flight requests in reports and the Cockpit without ever writing to `rattorney`. See [docs/ongoing-work.md](ongoing-work.md).
+- **Logging:** structured run archives write through `@cmoniq/cmoniq-logging` under `$CMON_LOG_DIR` or `~/.local/state/cmon-logging/reqcoon/`.
+
+<!-- generated: public-kit.docs-footer -->
+---
+
+<p align="center">
+  <a href="quickstart.md">&larr; Back to Quickstart</a> &nbsp;&middot;&nbsp; <a href="../README.md">README</a>
+  <br /><br />
+  <img src="../assets/cmoniq-wordmark.svg" alt="Cmoniq" height="20" />
+</p>
+<!-- /generated -->

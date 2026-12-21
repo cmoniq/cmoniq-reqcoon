@@ -1,0 +1,246 @@
+import { spawn } from "node:child_process"
+import { existsSync, readFileSync, realpathSync } from "node:fs"
+import { join, relative, resolve } from "node:path"
+import { discoverWorkspaceManifests, loadSystemManifest } from "../core/manifest.js"
+import type { SystemManifest } from "../core/types.js"
+import { text } from "./cli-args.js"
+import { readRecordsAs, writeRecordsRecord } from "./records-connection.js"
+import type { Arguments } from "./cli-args.js"
+import type { RecordsDelivery } from "./client.js"
+import { changedPathsBetween, GitReadError, resolveRepositoryRoot } from "./git.js"
+import { buildSystemVersionSnapshot } from "./snapshot.js"
+
+/**
+ * The records of a landing (SRQ-HRN-111).
+ *
+ * The step that follows a landing stores the snapshot of the landed commit in the store
+ * of the records and starts the audits of the nodes that changed with it. The rules live in
+ * the repository that is landed (`.reqcoon/records.json`), so every repository names its
+ * own system, its own projects and its own auditor; the command itself knows none of them.
+ */
+
+/** The name of the file that holds the rules of the records of a landing. */
+export const LANDING_RECORDS_FILE = ".reqcoon/records.json"
+
+/** The rules of the records of a landing, read from the repository that is landed. */
+export interface LandingRecordsRules {
+  /** The file the rules were read from. */
+  readonly source: string
+  /** The id of the system the snapshot belongs to. */
+  readonly system: string
+  /** The directory of the workspace, relative to the root of the repository. */
+  readonly workspace: string
+  /** The projects whose nodes are audited. */
+  readonly projects: readonly string[]
+  /** Whether the audits start after the landing. */
+  readonly automaticAudits: boolean
+  /** The tool that audits the changed nodes, relative to the root of the repository. */
+  readonly auditor: string
+}
+
+/** A rules file that cannot be read as the rules of the records of a landing. */
+export class LandingRecordsError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = "LandingRecordsError"
+  }
+}
+
+/** The rules of the records of a landing; undefined when the repository names none. */
+export function readLandingRecordsRules(repoRoot: string): LandingRecordsRules | undefined {
+  const file = join(repoRoot, LANDING_RECORDS_FILE)
+  if (!existsSync(file)) return undefined
+  let raw: unknown
+  try {
+    raw = JSON.parse(readFileSync(file, "utf8")) as unknown
+  } catch (err) {
+    throw new LandingRecordsError(
+      `Could not read ${file}: ${err instanceof Error ? err.message : String(err)}`,
+    )
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new LandingRecordsError(`${file} must hold a JSON object.`)
+  }
+  const table = raw as Record<string, unknown>
+  const system = typeof table["system"] === "string" ? table["system"].trim() : ""
+  if (!system) throw new LandingRecordsError(`${file} needs "system": the id of the system.`)
+  const workspace = typeof table["workspace"] === "string" ? table["workspace"].trim() : ""
+  if (!workspace) throw new LandingRecordsError(`${file} needs "workspace": the workspace of the system.`)
+  const projects = table["projects"]
+  if (!Array.isArray(projects) || !projects.every((entry) => typeof entry === "string" && entry !== "")) {
+    throw new LandingRecordsError(`${file} needs "projects": the projects whose nodes are audited.`)
+  }
+  const auditor = typeof table["auditor"] === "string" ? table["auditor"].trim() : ""
+  if (!auditor) throw new LandingRecordsError(`${file} needs "auditor": the tool that audits the nodes.`)
+  return {
+    source: file,
+    system,
+    workspace,
+    projects: projects as string[],
+    automaticAudits: table["automatic_audits"] === "on",
+    auditor,
+  }
+}
+
+/** The manifest of a system in a workspace. */
+function manifestOf(workspaceRoot: string, system: string): SystemManifest {
+  const manifests = discoverWorkspaceManifests(workspaceRoot)
+  const systems: string[] = []
+  for (const path of manifests) {
+    const manifest = loadSystemManifest(path)
+    if (manifest.id === system) return manifest
+    systems.push(manifest.id)
+  }
+  throw new LandingRecordsError(
+    `The workspace ${workspaceRoot} knows no system '${system}'. It knows: ${systems.join(", ")}.`,
+  )
+}
+
+/** The outcome of snapshotting the primary system and changed/missing monorepo projects. */
+export interface LandingSnapshotsResult {
+  readonly primary: RecordsDelivery
+  readonly projects: readonly string[]
+  readonly queuedCount: number
+}
+
+/** Snapshot one monorepo system at `commit` and write it into the workspace records. */
+async function snapshotSystemAtCommit(
+  workspaceRoot: string,
+  manifest: SystemManifest,
+  projectRoot: string,
+  commit: string,
+  args: Arguments,
+): Promise<RecordsDelivery> {
+  const manifestPath = relative(projectRoot, manifest.manifestPath).replace(/\\/g, "/")
+  const record = buildSystemVersionSnapshot({
+    system: manifest.id,
+    repositories: [{ name: "the project", path: projectRoot, commit }],
+    manifestPath,
+  })
+  return writeRecordsRecord("recorder", record, { workspaceRoot, endpoint: text(args, "url") })
+}
+
+/**
+ * Store the landed snapshot with the other workspace records (SRQ-REQ-080).
+ *
+ * The snapshot holds the nodes of the system at the commit that landed; the service keeps
+ * one version per commit, so a commit that lands twice is stored once.
+ */
+export async function storeLandingSnapshot(
+  rules: LandingRecordsRules,
+  repoRoot: string,
+  commit: string,
+  args: Arguments,
+): Promise<RecordsDelivery> {
+  const workspaceRoot = resolve(repoRoot, rules.workspace)
+  const manifest = manifestOf(workspaceRoot, rules.system)
+  const projectRoot = resolveRepositoryRoot(manifest.rootDir)
+  return snapshotSystemAtCommit(workspaceRoot, manifest, projectRoot, commit, args)
+}
+
+/**
+ * Store snapshots for `rules.system` plus every monorepo project listed in `rules.projects`
+ * whose files or manifest changed in `base..commit`, or that has no stored snapshot yet.
+ *
+ * External-repository projects (different git root) are skipped cleanly so a monorepo
+ * landing never fails trying to read another repository's commit.
+ */
+export async function storeLandingSnapshots(
+  rules: LandingRecordsRules,
+  repoRoot: string,
+  base: string,
+  commit: string,
+  args: Arguments,
+): Promise<LandingSnapshotsResult> {
+  const workspaceRoot = resolve(repoRoot, rules.workspace)
+  const primaryManifest = manifestOf(workspaceRoot, rules.system)
+  const primaryRepoRoot = realpathSync(resolveRepositoryRoot(primaryManifest.rootDir))
+  const primary = await snapshotSystemAtCommit(workspaceRoot, primaryManifest, primaryRepoRoot, commit, args)
+
+  const snapshotted = [rules.system]
+  let queuedCount = primary.outcome === "queued" ? 1 : 0
+  const extraIds = [...new Set(rules.projects)].filter((id) => id !== rules.system)
+  if (extraIds.length === 0) return { primary, projects: snapshotted, queuedCount }
+
+  const changed = changedPathsBetween(primaryRepoRoot, base, commit)
+  const existing = await readRecordsAs("cli", { workspaceRoot, endpoint: text(args, "url") })
+  const systemsWithVersion = new Set(existing.systemVersions.map((v) => v.system))
+  const byId = new Map(
+    discoverWorkspaceManifests(workspaceRoot).map((path) => {
+      const m = loadSystemManifest(path)
+      return [m.id, m] as const
+    }),
+  )
+
+  for (const id of extraIds) {
+    const manifest = byId.get(id)
+    if (!manifest) continue
+    let projectRepoRoot: string
+    try {
+      projectRepoRoot = realpathSync(resolveRepositoryRoot(manifest.rootDir))
+    } catch (error) {
+      if (error instanceof GitReadError) continue
+      throw error
+    }
+    if (projectRepoRoot !== primaryRepoRoot) continue
+
+    const manifestRel = relative(primaryRepoRoot, realpathSync(manifest.manifestPath)).replace(/\\/g, "/")
+    const projectRel = relative(primaryRepoRoot, realpathSync(manifest.rootDir)).replace(/\\/g, "/")
+    const touched =
+      changed === undefined ||
+      !systemsWithVersion.has(id) ||
+      changed.some(
+        (path) =>
+          path === manifestRel ||
+          projectRel === "" ||
+          projectRel === "." ||
+          path === projectRel ||
+          path.startsWith(`${projectRel}/`),
+      )
+    if (!touched) continue
+
+    const delivery = await snapshotSystemAtCommit(workspaceRoot, manifest, primaryRepoRoot, commit, args)
+    if (delivery.outcome === "queued") queuedCount += 1
+    snapshotted.push(id)
+  }
+
+  return { primary, projects: snapshotted, queuedCount }
+}
+
+/**
+ * Start the audits of the nodes that changed with the landed commit.
+ *
+ * The audits run in the background: the landing never waits for them. The rules decide
+ * whether they start at all.
+ */
+export function startLandingAudits(
+  rules: LandingRecordsRules,
+  repoRoot: string,
+  base: string,
+  commit: string,
+): number {
+  if (!rules.automaticAudits) return 0
+  const workspaceRoot = resolve(repoRoot, rules.workspace)
+  const auditor = resolve(repoRoot, rules.auditor)
+  for (const project of rules.projects) {
+    const child = spawn(
+      process.execPath,
+      [
+        auditor,
+        "plan-audits",
+        "--from",
+        base,
+        "--to",
+        commit,
+        "--root",
+        workspaceRoot,
+        "--project",
+        project,
+        "--plan-batch",
+      ],
+      { detached: true, stdio: "ignore", cwd: workspaceRoot },
+    )
+    child.unref()
+  }
+  return rules.projects.length
+}

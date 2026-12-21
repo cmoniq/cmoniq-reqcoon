@@ -1,0 +1,58 @@
+/**
+ * The permissions an agent needs to use reqcoon.
+ *
+ * The entry of reqcoon in the registry of the tools of the machine names them, so that the plan
+ * of the settings of the agent reads them from the tool that needs them and not from the
+ * personal file of the developer.
+ */
+import {
+  cmoniqToolsPath,
+  readCmoniqToolsRegistry,
+  upsertCmoniqToolEntry,
+  type AgentPermissions,
+} from "@cmoniq/cmoniq-config"
+
+/** The name of reqcoon in the registry of the tools of the machine. */
+export const REQCOON_TOOL = "reqcoon"
+
+/** The permissions an agent needs to use reqcoon: the tools of its MCP server. */
+export const REQCOON_AGENT_PERMISSIONS: AgentPermissions = [
+  { kind: "mcp", resource: "reqcoon/*", effect: "allow" },
+]
+
+/** Whether the entry of reqcoon names exactly these permissions. */
+function namesAgentPermissions(named: AgentPermissions | undefined): boolean {
+  return (
+    named !== undefined &&
+    named.length === REQCOON_AGENT_PERMISSIONS.length &&
+    named.every(
+      (permission, index) =>
+        permission.kind === REQCOON_AGENT_PERMISSIONS[index]?.kind &&
+        permission.resource === REQCOON_AGENT_PERMISSIONS[index]?.resource &&
+        permission.effect === REQCOON_AGENT_PERMISSIONS[index]?.effect,
+    )
+  )
+}
+
+/**
+ * Record the permissions of reqcoon in its entry of the registry of the tools of the machine.
+ *
+ * Every other field of the entry and every other tool of the registry stay as they are. A
+ * registry that holds no entry of reqcoon is left as it is: reqcoon is not installed on this
+ * machine.
+ *
+ * @returns whether the entry was written.
+ */
+export function registerReqcoonPermissions(
+  env: NodeJS.ProcessEnv = process.env,
+  registryPath: string = cmoniqToolsPath(env),
+): boolean {
+  const entry = readCmoniqToolsRegistry(registryPath).tools[REQCOON_TOOL]
+  if (entry === undefined) return false
+  if (namesAgentPermissions(entry.agentPermissions)) return false
+  upsertCmoniqToolEntry(registryPath, REQCOON_TOOL, {
+    ...entry,
+    agentPermissions: REQCOON_AGENT_PERMISSIONS,
+  })
+  return true
+}

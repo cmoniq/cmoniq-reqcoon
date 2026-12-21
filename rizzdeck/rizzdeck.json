@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "tool": "reqcoon",
+  "version": "0.1.0",
+  "skills": [
+    {
+      "id": "req-house-style",
+      "license": "FSL-1.1-ALv2",
+      "title": "Simon's House Style for Requirements",
+      "description": {
+        "base": "How Simon wants his requirements written and brought to approval - few rows, no rows for principles or the obvious, combined rows, no decision and no other row named in a row, outcome-level VIS, PRQs and epics, rows that name a capability and not its caller, the simplest mechanism, a proposed adjustment when a detail makes the code disproportionately hard, his wording kept, and the draft-and-approve loop. Use whenever a VIS, PRQ, epic, use case or SRQ is written or reviewed for Simon; where it differs from general requirement practice, it wins."
+      },
+      "rizzplay": {
+        "always": false,
+        "priority": "high",
+        "triggers": [
+          {
+            "pathContains": [
+              ".specify/",
+              "process-review/drafts/"
+            ]
+          },
+          {
+            "promptMatches": "\\b(VIS|SRQ|PRQ|EPI|UC)-|requirements?\\b|use case|vision statement"
+          }
+        ],
+        "forms": {
+          "brief": "Write Simon's requirements his way: fewer and combined rows, every row standing alone without a decision or another row named, the exact name repeated instead of any pronoun, the full draft shown for approval before anything enters .specify/.",
+          "nudge": "Requirements: fewer rows, no pronouns, draft and approve first."
+        }
+      },
+      "sections": [
+        {
+          "id": "intro",
+          "slices": [
+            {
+              "file": "slices/intro.md"
+            }
+          ]
+        },
+        {
+          "id": "fewer-rows",
+          "heading": "1. Fewer rows",
+          "slices": [
+            {
+              "file": "slices/fewer-rows.md"
+            }
+          ]
+        },
+        {
+          "id": "combine",
+          "heading": "2. Combine rows",
+          "slices": [
+            {
+              "file": "slices/combine.md"
+            }
+          ]
+        },
+        {
+          "id": "no-decision",
+          "heading": "2a. No decision in a requirement",
+          "slices": [
+            {
+              "file": "slices/no-decision.md"
+            }
+          ]
+        },
+        {
+          "id": "standalone",
+          "heading": "2b. One requirement stands alone",
+          "slices": [
+            {
+              "file": "slices/standalone.md"
+            }
+          ]
+        },
+        {
+          "id": "outcome-level",
+          "heading": "3. VIS, PRQs and epics at the level of the outcome",
+          "slices": [
+            {
+              "file": "slices/outcome-level.md"
+            }
+          ]
+        },
+        {
+          "id": "capability",
+          "heading": "4. A row names a capability, not its caller",
+          "slices": [
+            {
+              "file": "slices/capability.md"
+            }
+          ]
+        },
+        {
+          "id": "simplest",
+          "heading": "5. The simplest mechanism that holds today",
+          "slices": [
+            {
+              "file": "slices/simplest.md"
+            }
+          ]
+        },
+        {
+          "id": "wording",
+          "heading": "6. Wording",
+          "slices": [
+            {
+              "file": "slices/wording.md"
+            }
+          ]
+        },
+        {
+          "id": "approve-loop",
+          "heading": "7. The draft-and-approve loop",
+          "slices": [
+            {
+              "file": "slices/approve-loop.md"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

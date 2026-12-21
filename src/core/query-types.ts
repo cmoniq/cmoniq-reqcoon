@@ -1,0 +1,168 @@
+/**
+ * The shapes of the questions reqcoon asks: what it searches for and what it shows.
+ *
+ * They live in a module of their own, because the query of a workspace is long enough
+ * without them; `query.ts` re-exports them, so that every caller keeps one import.
+ */
+
+import type { OntologyValidity, RequirementRef } from "./ontology.js"
+import type { WorkspaceRecords } from "../records/workspace-records.js"
+import type { AlignmentReviewView, RequirementReviewView } from "./review-states.js"
+import type { AlignmentState, FileHashEntry, SrqTestStatus, SystemAlignmentReport, TestCaseResult } from "./types.js"
+
+/**
+ * The kinds of node the query of a workspace knows.
+ *
+ * The vision statement sits above the product requirements: it is the tier that says
+ * what the project is for, and a product requirement names it upward.
+ */
+export type QueryNodeKind = "VIS" | "PRQ" | "UC" | "SRQ"
+
+/** The kinds a search can be narrowed to — the order the chain is read in. */
+export const QUERY_NODE_KINDS: readonly QueryNodeKind[] = ["VIS", "PRQ", "UC", "SRQ"]
+
+export interface SearchRequirementsOptions {
+  readonly project?: string
+  readonly query?: string
+  readonly path?: string
+  readonly kind?: QueryNodeKind
+  readonly limit?: number
+  readonly allowProjects?: ReadonlySet<string>
+}
+
+export interface SearchMatch {
+  readonly project: string
+  readonly kind: QueryNodeKind
+  readonly id: string
+  readonly summary: string
+  readonly state: string
+  readonly file: string
+  readonly matchedOn: readonly string[]
+  /** The hash of the id and the wording alone — absent for a vision statement (SRQ-REQ-088). */
+  readonly textHash?: string
+}
+
+export interface SearchRequirementsResult {
+  /** The legacy text of the same fact as `ontology` — old clients read this one. */
+  readonly ontologyWarning?: string
+  /** The state of the workspace ontology: absent, invalid or valid. */
+  readonly ontology: OntologyValidity
+  readonly generatedAt: string
+  readonly readOnly: true
+  readonly project?: string
+  readonly query?: string
+  readonly path?: string
+  readonly totalMatches: number
+  readonly returned: number
+  readonly matches: readonly SearchMatch[]
+}
+
+export interface ShowRequirementsOptions {
+  readonly ids: readonly string[]
+  readonly project?: string
+  readonly chain?: boolean
+  readonly tests?: boolean
+  readonly allowProjects?: ReadonlySet<string>
+  /** The records of the service — the reviews live there, nowhere else. */
+  readonly records?: WorkspaceRecords
+}
+
+export interface ChainNodeRef {
+  readonly id: string
+  readonly title: string
+  readonly file: string
+  readonly state?: string
+}
+
+export interface RequirementChainInfo {
+  /** The vision statements above the product requirements — the top of the chain. */
+  readonly visions: readonly ChainNodeRef[]
+  readonly prqs: readonly ChainNodeRef[]
+  readonly epics: readonly ChainNodeRef[]
+  readonly ucs: readonly ChainNodeRef[]
+  readonly srqs: readonly {
+    readonly id: string
+    readonly requirement: string
+    readonly alignmentState: AlignmentState
+    readonly testStatus: SrqTestStatus
+  }[]
+  readonly edges: readonly {
+    readonly from: string
+    readonly to: string
+    readonly kind: string
+    readonly srq?: string
+    readonly note?: string
+  }[]
+}
+
+export interface RequirementTestsInfo {
+  readonly testStatus: SrqTestStatus | SystemAlignmentReport["testStatus"]
+  readonly linkedTestFiles: readonly { readonly path: string; readonly exists: boolean }[]
+  readonly projectCommand?: string
+  readonly projectCwd?: string
+  readonly caseCommands: readonly { readonly srq: string; readonly command: string }[]
+  readonly lastRun?: {
+    readonly generatedAt: string
+    readonly status: string
+    readonly exitCode: number
+    readonly durationMs: number
+    readonly cases: readonly TestCaseResult[]
+    readonly outputTail?: string
+  }
+}
+
+export interface ShownRequirementItem {
+  readonly dependsOn?: readonly RequirementRef[]
+  readonly requiredBy?: readonly RequirementRef[]
+  readonly project: string
+  readonly kind: QueryNodeKind
+  readonly id: string
+  /** The hash of the id and the wording alone — absent for a vision statement (SRQ-REQ-088). */
+  readonly textHash?: string
+  readonly title?: string
+  readonly area?: string
+  readonly requirement?: string
+  readonly verification?: string
+  readonly docState?: string
+  readonly draftState?: string
+  readonly alignmentState?: AlignmentState
+  /** The requirement review of the requirement: the human one and the agentic one, apart. */
+  readonly requirementReview?: RequirementReviewView
+  /** The alignment review of the requirement: the human one and the agentic one, apart. */
+  readonly alignmentReview?: AlignmentReviewView
+  readonly testStatus?: SrqTestStatus
+  readonly isAiDraft?: boolean
+  readonly aiReason?: string
+  readonly serves?: readonly string[]
+  /**
+   * The vision statements of this node.
+   *
+   * For a product requirement: the vision statements it names upward. For a vision
+   * statement: the product requirements that name it — the other end of the same link.
+   */
+  readonly visions?: readonly string[]
+  readonly prqs?: readonly string[]
+  readonly epics?: readonly string[]
+  readonly realised?: readonly string[]
+  readonly needs?: string
+  readonly file: string
+  readonly content?: string
+  readonly impl?: readonly { readonly path: string; readonly exists: boolean }[]
+  readonly tests?: readonly { readonly path: string; readonly exists: boolean }[]
+  readonly docs?: readonly { readonly path: string; readonly exists: boolean }[]
+  readonly references?: readonly FileHashEntry[]
+  readonly staleReasons?: readonly string[]
+  readonly chain?: RequirementChainInfo
+  readonly testsInfo?: RequirementTestsInfo
+}
+
+export interface ShowRequirementsResult {
+  /** The legacy text of the same fact as `ontology` — old clients read this one. */
+  readonly ontologyWarning?: string
+  /** The state of the workspace ontology: absent, invalid or valid. */
+  readonly ontology: OntologyValidity
+  readonly generatedAt: string
+  readonly readOnly: true
+  readonly items: readonly ShownRequirementItem[]
+  readonly notFound: readonly string[]
+}

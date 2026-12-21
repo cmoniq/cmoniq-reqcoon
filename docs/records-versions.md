@@ -1,0 +1,135 @@
+# The records of a system version
+
+A system version is the exact state of a system at a moment: the commit of each repository it
+is made of, a snapshot of what those commits contain, the test reports of the runs against it,
+the audit reports of the audits of it and the release notes the developer wrote for it.
+
+## 1. The system version
+
+| Field | Meaning |
+|---|---|
+| `system` | The id of the system (the prefix of its requirements). |
+| `commits` | One entry per repository: the name of the repository and the full commit it points at. |
+| `snapshot` | The nodes of the commits and the links between them (optional). |
+| `name` | The name the developer gives the version (optional, added once). |
+
+**The identity of a version is its system and its commits.** The name and the snapshot are not
+part of it: the name may be added once, and the snapshot is fixed with the first write. A second
+write with the same commits and a different content is refused — the service compares the
+snapshot with the one that is stored and shows the difference.
+
+**The head of a branch is stored as the commit it points at**, never as the name of the branch:
+a branch moves, a commit does not.
+
+## 2. The snapshot
+
+The snapshot holds the **nodes** of the commits and the **links** between them:
+
+| Kind of node | What it holds | What it does not hold |
+|---|---|---|
+| `requirement` | The id of the requirement, its hash, the text of the requirement and of its verification | — |
+| `implementation` | The path of the file, its hash | The content of the file |
+| `test` | The path of the file, its hash | The content of the file |
+| `document` | The path of the file, its hash | The content of the file |
+
+**No code, no file content and no secret is ever in a snapshot.**
+The hashes are the sha256 of the content, cut to 16 characters — the same hash the Cockpit
+computes, so that "outdated" can be calculated from the hashes and never stored.
+
+### The snapshot comes from the commits, not from the working folder
+
+The command reads the files **at the commit** (`git show`, `git ls-tree`), never from the disk.
+So uncommitted changes, untracked files and ignored files cannot get into a snapshot, and the
+same commits always give the same snapshot. A missing repository or a missing commit is an
+error — the command does not build a version out of a guess.
+
+### The check before sending
+
+Before a snapshot is sent, every text of it is checked: the ids, the texts of the requirements
+and the links. The check knows the shapes of a credential (a private key, an AWS key, a forge
+token, an OpenAI key, an assignment of a password, a secret, a token or an API key).
+
+A hit stops the command **without showing the content**: the answer names the category
+(`credential`), never the text that was found.
+
+## 3. The test report
+
+| Field | Meaning |
+|---|---|
+| `systemVersionId` | The version the run was made against. |
+| `kindOfTest` | `unit` or `deployment`. |
+| `results` | Every result of the run: the run of the whole system first, then one result per test of a requirement. |
+| `ranAt` | When the run happened. |
+| `command` | The command that ran the tests of the system. |
+
+A report holds **one run** and never changes. A run that was stopped is an `error` and never a
+pass; a test that did not run is not in the report — the view of the version names the
+requirement that no test covers.
+
+A test report is sent **only for an exact, clean version**: the version has to be stored before
+the report, so that a report can never hang in the air.
+
+## 4. The release notes
+
+The release notes are the text of the developer for one version. A correction is a **new entry**
+and the old one stays — the notes of a version grow, they do not change.
+
+The changelogs of the tools stay in Git and are only linked. The tool **never generates release
+notes**: it writes what the developer wrote.
+
+## 5. The view of a version
+
+The view of a version shows **everything it has and everything it does not have**:
+
+- the audit reports of the version (they never change),
+- the test reports of the version (they never change),
+- the release notes of the version (every correction is its own entry),
+- and what is missing: no name, no release notes, no test report, no audit report for a
+  requirement, no test result for a requirement.
+
+**What is missing is never shown as good.** A version without an audit of one of its
+requirements is not complete, and the view says so.
+
+The view reads only the records of the service that belong to the version, so it cannot show a
+record of another version by accident.
+
+## 6. The commands
+
+The tool is `reqcoon-records` (the bin of the package). The service is named with `--url` or
+`REQCOON_RECORDS_URL`; the accesses come from the access directory (see
+`docs/records-access.md`). No access is ever printed.
+
+| Command | What it does | Which access it uses |
+|---|---|---|
+| `snapshot --system <id> --workspace <dir> [--repository name=path] [--commit <ref>] [--dry-run]` | Builds the snapshot of the version from the commits and sends it. | `recorder` |
+| `test --system <id> --workspace <dir> [--commit <ref>] [--dry-run]` | Runs the tests of the system and sends the report of the run. | `recorder` |
+| `release-notes --system-version <id> --file <path> [--name <text>] [--author <name>]` | Adds the name of the version and sends the release notes. | `developer` |
+| `show <version-id> [--json]` | Shows the version with everything it has and everything it does not have. | `cli` |
+
+`--dry-run` builds and prints the record without sending it.
+
+## 7. The code and the tests
+
+| File | What it holds |
+|---|---|
+| `src/records/git.ts` | The reader of the commits: the sha of a ref, the paths at a commit, the content of a file at a commit. It never reads the working folder. |
+| `src/records/secret-check.ts` | The check that runs before something is sent: it knows the shapes of a credential. |
+| `src/records/snapshot.ts` | The builder of the snapshot of a version. |
+| `src/records/version-test-report.ts` | The builder of the report of a run. |
+| `src/records/version-view.ts` | The view of a version and its text. |
+| `src/records/records-cli.ts` | The command line. |
+
+| Test | What it shows |
+|---|---|
+| `test/records-snapshot.test.ts` | The same commits give the same snapshot; uncommitted, untracked and ignored files never get in; the snapshot holds the text of a requirement and never the content of a file; a missing repository or commit is an error; the head is stored as the commit it points to; a snapshot with a credential is not built. |
+| `test/records-secret-check.test.ts` | The check finds the credentials and never carries the content it found. |
+| `test/records-test-report.test.ts` | The report holds the run of the system and of every test; a failing test and a stopped run are never a pass; the same run has the same id. |
+| `test/records-version-view.test.ts` | The view shows what the version has; what is missing is named and never shown as good; a record of another version is not shown. |
+
+## 8. What is not in this task
+
+- The audits write their reports to the service — that is task 6.
+- The Cockpit, the CLI and the agents read the records of the service — that is task 4.
+- The rights per client are task 2; the recording of the versions is this task.
+
+Nothing of this is landed, released or deployed: the chain waits for the one question of task 12.
