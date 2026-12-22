@@ -107,6 +107,10 @@ export async function runCli(argv: string[]): Promise<number> {
 
 /** The linked files that are not on disk — the proof that a requirement is not there. */
 async function runCommand(argv: string[]): Promise<number> {
+  if (argv[0] === "ide") {
+    const { runIdeAdapterCli } = await import("@cmoniq/cmoniq-ide-adapter")
+    return runIdeAdapterCli(argv.slice(1))
+  }
   // The level of the command line is resolved before anything runs: the tool answers the
   // usage of the level it was called at, and it refuses a word it does not know there.
   const tokens = tokenize(argv, REQCOON_VALUE_FLAGS)

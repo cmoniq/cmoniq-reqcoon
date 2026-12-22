@@ -4,7 +4,8 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import test from "node:test"
 import { readCmoniqToolsRegistry } from "@cmoniq/cmoniq-config"
-import { registerReqcoonPermissions } from "../src/core/agent-permissions.js"
+import { registerReqcoon, registerReqcoonPermissions } from "../src/core/agent-permissions.js"
+import { runCli } from "../src/cli.js"
 
 /**
  * The entry of reqcoon in the registry of the tools of the machine.
@@ -67,6 +68,44 @@ test("a registry without an entry of reqcoon is left alone", () => {
     assert.equal(registerReqcoonPermissions({}, machine.registryPath), false)
     assert.equal(readFileSync(machine.registryPath, "utf8"), before, "the registry was written again")
   } finally {
+    rmSync(machine.root, { recursive: true, force: true })
+  }
+})
+
+test("registerReqcoon records neutral read-only mcpServer metadata idempotently", () => {
+  const machine = newMachine()
+  try {
+    assert.equal(registerReqcoon("/tmp/reqcoon/rizzdeck", {}, machine.registryPath), true)
+    const entry = readCmoniqToolsRegistry(machine.registryPath).tools["reqcoon"]!
+    assert.deepEqual(entry.mcpServer, { command: "reqcoon", args: ["mcp", "--readonly"] })
+    const before = readFileSync(machine.registryPath, "utf8")
+    assert.equal(registerReqcoon("/tmp/reqcoon/rizzdeck", {}, machine.registryPath), false)
+    assert.equal(readFileSync(machine.registryPath, "utf8"), before)
+  } finally {
+    rmSync(machine.root, { recursive: true, force: true })
+  }
+})
+
+test("reqcoon ide delegates tools status to @cmoniq/cmoniq-ide-adapter", async () => {
+  const machine = newMachine()
+  const prevTools = process.env.CMONIQ_TOOLS_FILE
+  process.env.CMONIQ_TOOLS_FILE = machine.registryPath
+  let out = ""
+  const origWrite = process.stdout.write.bind(process.stdout)
+  process.stdout.write = ((chunk: string | Uint8Array) => {
+    out += String(chunk)
+    return true
+  }) as typeof process.stdout.write
+  try {
+    registerReqcoon("/tmp/reqcoon/rizzdeck", {}, machine.registryPath)
+    const code = await runCli(["ide", "tools", "status", "--json"])
+    assert.equal(code, 0)
+    const doc = JSON.parse(out) as { tools: Array<{ name: string; hasMcpServer: boolean }> }
+    assert.equal(doc.tools.some((t) => t.name === "reqcoon" && t.hasMcpServer), true)
+  } finally {
+    process.stdout.write = origWrite
+    if (prevTools === undefined) delete process.env.CMONIQ_TOOLS_FILE
+    else process.env.CMONIQ_TOOLS_FILE = prevTools
     rmSync(machine.root, { recursive: true, force: true })
   }
 })

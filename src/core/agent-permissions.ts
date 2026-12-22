@@ -10,6 +10,7 @@ import {
   readCmoniqToolsRegistry,
   upsertCmoniqToolEntry,
   type AgentPermissions,
+  type CmoniqMcpServer,
 } from "@cmoniq/cmoniq-config"
 
 /** The name of reqcoon in the registry of the tools of the machine. */
@@ -22,6 +23,12 @@ export const REQCOON_PACKAGE = "@cmoniq/cmoniq-reqcoon"
 export const REQCOON_AGENT_PERMISSIONS: AgentPermissions = [
   { kind: "mcp", resource: "reqcoon/*", effect: "allow" },
 ]
+
+/** Neutral read-only MCP server declaration for `ide-adapter mcp` wiring. */
+export const REQCOON_MCP_SERVER: CmoniqMcpServer = {
+  command: "reqcoon",
+  args: ["mcp", "--readonly"],
+}
 
 /** Whether the entry of reqcoon names exactly these permissions. */
 function namesAgentPermissions(named: AgentPermissions | undefined): boolean {
@@ -75,7 +82,8 @@ export function registerReqcoon(
     existing !== undefined &&
     existing.package === REQCOON_PACKAGE &&
     existing.rizzdeck === deckFolder &&
-    namesAgentPermissions(existing.agentPermissions)
+    namesAgentPermissions(existing.agentPermissions) &&
+    JSON.stringify(existing.mcpServer) === JSON.stringify(REQCOON_MCP_SERVER)
   ) {
     return false
   }
@@ -85,6 +93,7 @@ export function registerReqcoon(
     enabled: existing?.enabled ?? true,
     rizzdeck: deckFolder,
     agentPermissions: REQCOON_AGENT_PERMISSIONS,
+    mcpServer: REQCOON_MCP_SERVER,
   })
   return true
 }

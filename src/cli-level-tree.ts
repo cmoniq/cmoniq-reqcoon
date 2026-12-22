@@ -151,6 +151,13 @@ const REQCOON_COMMANDS: readonly LevelNode[] = [
     children: [],
   },
   {
+    name: "ide",
+    summary: "manage IDE MCP wiring, permissions, and Cmoniq registry toggles",
+    usage: "<mcp|tools|settings> <command> [options]",
+    flags: [],
+    children: [],
+  },
+  {
     name: "propose",
     summary: "propose a change of a requirement",
     usage: "--target <ID> (--text <text> | --text-file <path>) --reason <text> [--root <dir>] [--system <id>] [--proposer <name>]",

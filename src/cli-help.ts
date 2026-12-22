@@ -33,6 +33,7 @@ Usage:
   reqcoon update  [--ide <ide>] [--dry-run] [--json]
   reqcoon doctor  [--ide <ide>] [--json]
   reqcoon uninstall [--purge] [--dry-run] [--json]
+  reqcoon ide     <mcp|tools|settings> <command> [options]
   reqcoon reqflect <command> [options]
   reqcoon help
 
