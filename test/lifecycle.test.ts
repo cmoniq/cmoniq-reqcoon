@@ -10,6 +10,7 @@ import {
   readCmoniqToolsRegistry,
   upsertCmoniqToolEntry,
 } from "@cmoniq/cmoniq-config"
+import { runLifecycleCommand } from "../src/cli-lifecycle.js"
 
 const CLI = fileURLToPath(new URL("../src/cli.js", import.meta.url))
 const home = mkdtempSync(join(tmpdir(), "reqcoon-lifecycle-"))
@@ -99,11 +100,19 @@ describe("reqcoon init and reqcoon uninstall lifecycle", () => {
     assert.equal(badInit.code, 2)
     assert.match(badInit.stderr, /^REFUSED:/)
     assert.match(badInit.stderr, /opencode/)
+  })
 
+  it("refuses the flag the uninstall level does not take", () => {
     const badUninstall = run(["uninstall", "--ide", "opencode"])
     assert.equal(badUninstall.code, 2)
     assert.match(badUninstall.stderr, /^REFUSED:/)
-    assert.match(badUninstall.stderr, /does not accept "--ide"/)
+    assert.match(badUninstall.stderr, /unknown flag: --ide/)
+    assert.match(badUninstall.stderr, /flags of this level: --purge, --dry-run, --json/)
+  })
+
+  it("refuses a flag the lifecycle command does not take in the API as well", async () => {
+    const code = await runLifecycleCommand("uninstall", ["--ide", "opencode"], async () => {}, ideEnv)
+    assert.equal(code, 2)
   })
 
   it("previews uninstall on --dry-run and removes skills + registry entry while preserving project files", () => {

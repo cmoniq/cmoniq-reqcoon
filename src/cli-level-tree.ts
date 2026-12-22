@@ -266,11 +266,19 @@ const REQCOON_COMMANDS: readonly LevelNode[] = [
   {
     name: "uninstall",
     summary: "remove installed reqcoon skills and unregister reqcoon from the Cmoniq tools registry",
-    usage: "[--purge] [--ide <ide>] [--dry-run] [--json]",
-    flags: ["--purge", "--ide", "--dry-run", "--json"],
+    usage: "[--purge] [--dry-run] [--json]",
+    flags: ["--purge", "--dry-run", "--json"],
     children: [],
   },
 ]
+
+/**
+ * The levels another tool answers for.
+ *
+ * `reqcoon ide` is the command line of the ide-adapter: the words are handed over to it,
+ * so the level prints the usage of the other tool and not its own.
+ */
+export const REQCOON_DELEGATED_LEVELS: readonly string[] = ["ide"]
 
 /**
  * The pilot of reqflect inside the command line of Reqcoon.

@@ -56,6 +56,7 @@ The package installs three binaries (`reqcoon` / `alignment`, `reqcoon-records`,
 | `reqcoon update` | `[--ide <ide>] [--dry-run] [--json]` | Refresh `tools.reqcoon` registry metadata and compiled IDE skills idempotently |
 | `reqcoon doctor` | `[--ide <ide>] [--json]` | Verify shipped rizzdeck, `tools.reqcoon` registry entry, and installed IDE skills |
 | `reqcoon uninstall` | `[--purge] [--dry-run] [--json]` | Remove installed `reqcoon` skills/rizzplays and unregister `tools.reqcoon` from `cmoniq-tools.json` (`--purge` also deletes user `~/.config/reqcoon/config.json`; `.specify/` and `.reqcoon/` stay intact) |
+| `reqcoon ide` | `<mcp\|tools\|settings> <command> [options]` | Manage IDE MCP wiring, agent permissions, and Cmoniq registry toggles (the command line of `@cmoniq/cmoniq-ide-adapter`) |
 | `reqcoon reqflect` | `<command> [options]` | Delegate to the `reqflect` companion CLI |
 
 ### `reqcoon-records` & `reqcoon-records-access`
@@ -113,6 +114,19 @@ The MCP server exposes exactly five read-only tools scoped to the explicit `--al
 | `reqcoon_check_drift` | Inspect specific drift findings with evidence and linked nodes |
 | `reqcoon_search` | Search requirements by keyword, file path, kind, or ontology concept |
 | `reqcoon_show` | Return full requirement details, chains, tests, and `textHash` digests |
+
+### The `overallState` of `reqcoon_check_drift`
+
+`reqcoon_check_drift` answers with one `overallState` for everything it checked. The first of these that applies wins, so the state names the worst of the checked projects:
+
+1. `unknown` — the records could not be read: the answer is unavailable, never empty and never "nothing is wrong".
+2. `drifted` — a checked requirement drifted.
+3. `outdated` — nothing drifted, but an audit speaks about hashes the version no longer has.
+4. `not-audited` — nothing drifted and nothing outdated, but a requirement was never audited.
+5. `unknown` — a checked project has no known version.
+6. `aligned` — every checked requirement is audited and aligned.
+
+A requirement that nobody audited is never counted as `aligned`: the states of the gaps (`drifted`, `outdated`, `not-audited`, `unknown`) come before it.
 
 ---
 

@@ -6,6 +6,10 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { handleMcpMessage } from "../src/bridge/mcp-server.js"
+import type { LevelNode } from "../src/cli-levels.js"
+import { REQCOON_DELEGATED_LEVELS, REQCOON_LEVELS } from "../src/cli-level-tree.js"
+import { ACCESS_LEVELS } from "../src/records/access-level-tree.js"
+import { RECORDS_LEVELS } from "../src/records/records-level-tree.js"
 
 /**
  * The command lines of Reqcoon — the levels of the tools.
@@ -25,60 +29,48 @@ interface Tool {
   readonly levels: readonly (readonly string[])[]
 }
 
+/**
+ * The levels of a command line: every level of its tree, with the words that lead to it.
+ *
+ * The list comes from the tree itself, so that a command added to the tree is covered
+ * without a hand-written list that can drift away from it. A level the tree shares with
+ * another path is covered once: the reqflect pilot holds the same commands, and the level
+ * answers the same way under both paths. The levels another tool answers for are left
+ * out: they print the usage of that tool, not their own.
+ */
+function levelsOf(tree: LevelNode, delegated: readonly string[]): readonly (readonly string[])[] {
+  const paths: (readonly string[])[] = [[]]
+  const seen = new Set<LevelNode>()
+  const walk = (node: LevelNode, prefix: readonly string[]): void => {
+    for (const child of node.children) {
+      if (prefix.length === 0 && delegated.includes(child.name)) continue
+      if (seen.has(child)) continue
+      seen.add(child)
+      const path = [...prefix, child.name]
+      paths.push(path)
+      walk(child, path)
+    }
+  }
+  walk(tree, [])
+  return paths
+}
+
 /** The three command lines of the suite of Reqcoon. */
 const TOOLS: readonly Tool[] = [
   {
     name: "reqcoon",
     binary: "../src/cli.js",
-    levels: [
-      [],
-      ["version"],
-      ["report"],
-      ["search"],
-      ["show"],
-      ["test"],
-      ["ui"],
-      ["cockpit"],
-      ["bridge"],
-      ["bridge", "summary"],
-      ["bridge", "gaps"],
-      ["bridge", "drift"],
-      ["mcp"],
-      ["propose"],
-      ["import-reviews"],
-      ["help"],
-      ["attest"],
-      ["review"],
-      ["record-audit"],
-      ["cache-status"],
-      ["sync"],
-      ["init"],
-      ["uninstall"],
-      ["reqflect"],
-      ["reqflect", "feedback"],
-    ],
+    levels: levelsOf(REQCOON_LEVELS, REQCOON_DELEGATED_LEVELS),
   },
   {
     name: "reqcoon-records",
     binary: "../src/records/records-cli.js",
-    levels: [
-      [],
-      ["snapshot"],
-      ["test"],
-      ["release-notes"],
-      ["show"],
-      ["serve"],
-      ["switch"],
-      ["switch", "rehearse"],
-      ["switch", "compare"],
-      ["switch", "run"],
-      ["help"],
-    ],
+    levels: levelsOf(RECORDS_LEVELS, []),
   },
   {
     name: "reqcoon-records-access",
     binary: "../src/records/access-cli.js",
-    levels: [[], ["add"], ["list"], ["help"]],
+    levels: levelsOf(ACCESS_LEVELS, []),
   },
 ]
 

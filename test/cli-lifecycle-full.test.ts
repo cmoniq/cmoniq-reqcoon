@@ -78,7 +78,7 @@ test("reqcoon init, doctor --json, update, and uninstall --purge obey the 4-comm
 
     const refusedIde = run(machine.env, ["uninstall", "--ide", "claude-code", "--json"])
     assert.equal(refusedIde.status, 2)
-    assert.match(refusedIde.stderr, /does not accept "--ide"/)
+    assert.match(refusedIde.stderr, /unknown flag: --ide/)
 
     const uninstallKeep = run(machine.env, ["uninstall", "--json"])
     assert.equal(uninstallKeep.status, 0, uninstallKeep.stderr)

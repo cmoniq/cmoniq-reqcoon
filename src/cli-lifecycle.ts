@@ -1,12 +1,14 @@
 /**
- * Lifecycle commands for Reqcoon: `reqcoon init` and `reqcoon uninstall`.
+ * Lifecycle commands for Reqcoon: `reqcoon init`, `update`, `doctor`, and `uninstall`.
  *
  * - `reqcoon init` previews changes unless `--yes` is given (and never writes with `--dry-run`).
  *   When applied, it registers `tools.reqcoon` (package, deck path, MCP agent permissions) in
  *   the Cmoniq tools registry and delivers compiled Reqcoon skills through `@cmoniq/cmoniq-rizzler`.
+ * - `reqcoon update` refreshes the registry entry and the installed skills of the same shape.
+ * - `reqcoon doctor` reports the deck, the registry entry, and the installed skills.
  * - `reqcoon uninstall` removes installed Reqcoon skills/rizzplays through `@cmoniq/cmoniq-rizzler`
  *   and removes `tools.reqcoon` from the Cmoniq tools registry, while preserving `.specify/`,
- *   `.reqcoon/`, and local records on disk.
+ *   `.reqcoon/`, and local records on disk. It takes no IDE: it always removes them all.
  */
 import { existsSync, rmSync } from "node:fs"
 import { dirname, join } from "node:path"
@@ -25,6 +27,8 @@ import {
   type ToolInstallInput,
 } from "@cmoniq/cmoniq-rizzler"
 import { readFlag } from "./cli-args.js"
+import { tokenize, unknownFlagOf, unknownWordRefusal } from "./cli-levels.js"
+import { REQCOON_LEVELS, REQCOON_VALUE_FLAGS } from "./cli-level-tree.js"
 import {
   REQCOON_PACKAGE,
   REQCOON_TOOL,
@@ -81,7 +85,6 @@ export interface ReqcoonUninstallOptions {
   readonly env?: NodeJS.ProcessEnv
   readonly dryRun?: boolean
   readonly purge?: boolean
-  readonly ide?: ReqcoonIde
 }
 
 /** Result of `runReqcoonUninstall`. */
@@ -115,7 +118,7 @@ function loadValidatedDeck(folder: string) {
   return deck
 }
 
-function unknownIdeRefusal(command: "init" | "update" | "doctor" | "uninstall", value: string): string {
+function unknownIdeRefusal(command: "init" | "update" | "doctor", value: string): string {
   return [
     `REFUSED: the command line of reqcoon ${command} did not accept IDE "${value}".`,
     `  valid IDEs: ${SUPPORTED_IDES.join(", ")}`,
@@ -263,20 +266,39 @@ export async function runLifecycleCommand(
   writeOut: (text: string) => Promise<void>,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<number> {
-  const ideRaw = readFlag(rest, "--ide")
-  let ide: ReqcoonIde | undefined
-  if (rest.includes("--ide")) {
-    if (cmd === "uninstall") {
+  // The flags of the level are the flags of the command: a word the level does not know
+  // is refused with the words of that level, on the command line and in the API alike.
+  const level = REQCOON_LEVELS.children.find((child) => child.name === cmd)
+  if (level !== undefined) {
+    const unknownFlag = unknownFlagOf(level, tokenize(rest, REQCOON_VALUE_FLAGS))
+    if (unknownFlag !== undefined) {
       reportRefusal(
-        [
-          'REFUSED: "reqcoon uninstall" does not accept "--ide".',
-          "Uninstall always removes all recorded reqcoon skills/rizzplays and unregisters tools.reqcoon.",
-          "Way out: reqcoon uninstall [--purge] [--dry-run] [--json]",
-        ].join("\n"),
+        unknownWordRefusal("reqcoon", [cmd], level, unknownFlag, "flag"),
         eventOf("reqcoon", "cli", "refused"),
       )
       return 2
     }
+  }
+
+  const asJson = rest.includes("--json")
+  const dryRun = rest.includes("--dry-run")
+
+  // The uninstall takes no IDE: it always removes every recorded skill and unregisters
+  // the tool, so there is nothing to choose.
+  if (cmd === "uninstall") {
+    const result = runReqcoonUninstall({
+      env,
+      dryRun,
+      purge: rest.includes("--purge"),
+    })
+    if (asJson) await writeOut(`${JSON.stringify(result, null, 2)}\n`)
+    else printResult(renderReqcoonUninstall(result))
+    return 0
+  }
+
+  const ideRaw = readFlag(rest, "--ide")
+  let ide: ReqcoonIde | undefined
+  if (rest.includes("--ide")) {
     if (!ideRaw) {
       reportRefusal(unknownIdeRefusal(cmd, "(missing)"), eventOf("reqcoon", "cli", "refused"))
       return 2
@@ -288,9 +310,6 @@ export async function runLifecycleCommand(
     }
     ide = matched
   }
-
-  const asJson = rest.includes("--json")
-  const dryRun = rest.includes("--dry-run")
 
   if (cmd === "init") {
     const result = runReqcoonInit({
@@ -315,22 +334,11 @@ export async function runLifecycleCommand(
     return 0
   }
 
-  if (cmd === "doctor") {
-    const result = runReqcoonDoctor({
-      env,
-      ...(ide === undefined ? {} : { ide }),
-    })
-    if (asJson) await writeOut(`${JSON.stringify(result, null, 2)}\n`)
-    else printResult(renderReqcoonDoctor(result))
-    return result.ok ? 0 : 1
-  }
-
-  const result = runReqcoonUninstall({
+  const result = runReqcoonDoctor({
     env,
-    dryRun,
-    purge: rest.includes("--purge"),
+    ...(ide === undefined ? {} : { ide }),
   })
   if (asJson) await writeOut(`${JSON.stringify(result, null, 2)}\n`)
-  else printResult(renderReqcoonUninstall(result))
-  return 0
+  else printResult(renderReqcoonDoctor(result))
+  return result.ok ? 0 : 1
 }

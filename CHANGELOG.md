@@ -63,7 +63,7 @@ All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 ### Documentation
 
 - Document `reqcoon init` and `reqcoon uninstall` in `README.md`, `docs/quickstart.md`, `docs/reference.md`, and `llms.txt`.
-- Document `check_drift` `overallState` precedence in `docs/bridge-answers.md`.
+- Document `check_drift` `overallState` precedence in `docs/reference.md`.
 
 ## 0.2.0 - 2026-12-21
 

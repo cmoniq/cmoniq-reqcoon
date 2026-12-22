@@ -38,7 +38,7 @@ import {
   unknownFlagOf,
   unknownWordRefusal,
 } from "./cli-levels.js"
-import { REQCOON_LEVELS, REQCOON_VALUE_FLAGS } from "./cli-level-tree.js"
+import { REQCOON_DELEGATED_LEVELS, REQCOON_LEVELS, REQCOON_VALUE_FLAGS } from "./cli-level-tree.js"
 import { runMcpCommand } from "./cli-mcp.js"
 import { runLifecycleCommand } from "./cli-lifecycle.js"
 import { runOntology } from "./cli-ontology.js"
@@ -107,7 +107,7 @@ export async function runCli(argv: string[]): Promise<number> {
 
 /** The linked files that are not on disk — the proof that a requirement is not there. */
 async function runCommand(argv: string[]): Promise<number> {
-  if (argv[0] === "ide") {
+  if (argv[0] !== undefined && REQCOON_DELEGATED_LEVELS.includes(argv[0])) {
     const { runIdeAdapterCli } = await import("@cmoniq/cmoniq-ide-adapter")
     return runIdeAdapterCli(argv.slice(1))
   }
