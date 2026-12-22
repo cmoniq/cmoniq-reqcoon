@@ -1,6 +1,6 @@
 # reqcoon & reqoncile Offline Mode: Snapshot, Outbox, and Auto-Sync
 
-**Status:** Adopted on 2026-12-03 (aligns with D61 in `05_documentation/03_practice/process-decisions.md` and mirrors `08_devOps_projects/rattorney/docs/offline-mode.md`); extended on 2026-12-04 with the records of the service (`records`).
+**Status:** Adopted on 2026-12-03 (mirrors `08_devOps_projects/rattorney/docs/offline-mode.md`); extended on 2026-12-04 with the records of the service (`records`).
 **Scope:** Local offline cache and automatic reconnect sync for reqcoon's records (`records`, `audits`, `tasks`, `test-results`, `reviews`).
 
 ## 1. The Offline Promise
