@@ -72,7 +72,7 @@ export async function runSwitchRehearse(options: { readonly json: boolean }): Pr
  * Compare the old reviews with the records of the service.
  *
  * The comparison writes nothing and shows counts and ids: the content of a review is
- * not printed, because reading the real reviews is Simon's decision.
+ * not printed, because reading the real reviews is the reviewer's decision.
  */
 export async function runSwitchCompare(options: {
   readonly reviewDirectories: readonly string[]

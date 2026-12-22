@@ -86,7 +86,7 @@ reqcoon-records switch rehearse --json
 
 `reqcoon-records switch compare --reviews <dir>` compares the old reviews with the
 records of the service and prints counts and ids. It writes nothing and prints no
-content: reading the real reviews is Simon's decision, and the switch needs the ids.
+content: reading the real reviews is the reviewer's decision, and the switch needs the ids.
 
 ## 7. The run of the switch
 

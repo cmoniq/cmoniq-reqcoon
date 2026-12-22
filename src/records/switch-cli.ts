@@ -25,7 +25,7 @@ async function commandSwitchRehearse(args: Arguments): Promise<void> {
  * Compare the old reviews with the records of the service.
  *
  * The comparison writes nothing and shows counts and ids: the content of a review is
- * not printed, because reading the real reviews is Simon's decision.
+ * not printed, because reading the real reviews is the reviewer's decision.
  */
 async function commandSwitchCompare(args: Arguments): Promise<void> {
   const settings = clientSettings(args, "developer")
