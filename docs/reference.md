@@ -53,7 +53,9 @@ The package installs three binaries (`reqcoon` / `alignment`, `reqcoon-records`,
 | `reqcoon import-reviews` | `[--from <dir> ...] [--apply]` | Compare and optionally import legacy human reviews into the records store |
 | `reqcoon config migrate` | `[--root <dir>] [--dir <path>] [--apply] [--json]` | Plan or execute migration from legacy TOML configs to JSON |
 | `reqcoon init` | `[--yes] [--ide <ide>] [--dry-run] [--json]` | Preview or apply machine setup: register `tools.reqcoon` (including MCP agent permissions) in `cmoniq-tools.json` and install compiled IDE skills via `@cmoniq/cmoniq-rizzler` |
-| `reqcoon uninstall` | `[--ide <ide>] [--dry-run] [--json]` | Remove installed `reqcoon` skills/rizzplays and unregister `tools.reqcoon` from `cmoniq-tools.json` while keeping `.specify/` and `.reqcoon/` intact |
+| `reqcoon update` | `[--ide <ide>] [--dry-run] [--json]` | Refresh `tools.reqcoon` registry metadata and compiled IDE skills idempotently |
+| `reqcoon doctor` | `[--ide <ide>] [--json]` | Verify shipped rizzdeck, `tools.reqcoon` registry entry, and installed IDE skills |
+| `reqcoon uninstall` | `[--purge] [--ide <ide>] [--dry-run] [--json]` | Remove installed `reqcoon` skills/rizzplays and unregister `tools.reqcoon` from `cmoniq-tools.json` (`--purge` also deletes user `~/.config/reqcoon/config.json`; `.specify/` and `.reqcoon/` stay intact) |
 | `reqcoon reqflect` | `<command> [options]` | Delegate to the `reqflect` companion CLI |
 
 ### `reqcoon-records` & `reqcoon-records-access`

@@ -32,8 +32,8 @@ npm install -g @cmoniq/cmoniq-reqcoon
 reqcoon init --yes
 
 # 2. Verify installation
+reqcoon doctor --json
 reqcoon version
-reqcoon help
 
 # 3. Inspect a workspace with .reqcoon/workspace.json or a standalone alignment.json
 reqcoon report --json
@@ -113,6 +113,8 @@ reqcoon config migrate --apply    # Write .reqcoon/*.json and alignment.json
 ```bash
 # 1. Remove installed IDE skills and unregister reqcoon from cmoniq-tools.json
 reqcoon uninstall
+# Pass --purge to also remove ~/.config/reqcoon/config.json (keeps .specify/ and .reqcoon/)
+reqcoon uninstall --purge --json
 
 # 2. Uninstall the global CLI package
 npm uninstall -g @cmoniq/cmoniq-reqcoon

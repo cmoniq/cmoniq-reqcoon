@@ -141,7 +141,7 @@ async function runCommand(argv: string[]): Promise<number> {
     return 0
   }
 
-  if (cmd === "init" || cmd === "uninstall") {
+  if (cmd === "init" || cmd === "update" || cmd === "doctor" || cmd === "uninstall") {
     return await runLifecycleCommand(cmd, rest, writeOut)
   }
 

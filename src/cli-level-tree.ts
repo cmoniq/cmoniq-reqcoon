@@ -243,10 +243,24 @@ const REQCOON_COMMANDS: readonly LevelNode[] = [
     children: [],
   },
   {
-    name: "uninstall",
-    summary: "remove installed reqcoon skills and unregister reqcoon from the Cmoniq tools registry",
+    name: "update",
+    summary: "refresh reqcoon registry metadata and compiled IDE skills",
     usage: "[--ide <ide>] [--dry-run] [--json]",
     flags: ["--ide", "--dry-run", "--json"],
+    children: [],
+  },
+  {
+    name: "doctor",
+    summary: "verify reqcoon deck, tools registry entry, and installed IDE skills",
+    usage: "[--ide <ide>] [--json]",
+    flags: ["--ide", "--json"],
+    children: [],
+  },
+  {
+    name: "uninstall",
+    summary: "remove installed reqcoon skills and unregister reqcoon from the Cmoniq tools registry",
+    usage: "[--purge] [--ide <ide>] [--dry-run] [--json]",
+    flags: ["--purge", "--ide", "--dry-run", "--json"],
     children: [],
   },
 ]

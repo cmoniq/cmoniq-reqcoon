@@ -21,4 +21,6 @@ Local-first, strictly report-only requirement traceability engine, content-hash 
 - `reqcoon propose --target <ID> (--text <text> | --text-file <path>) --reason <text>`
 - `reqcoon config migrate [--root <dir>] [--apply] [--json]`
 - `reqcoon init [--yes] [--ide <ide>] [--dry-run] [--json]`
-- `reqcoon uninstall [--ide <ide>] [--dry-run] [--json]`
+- `reqcoon update [--ide <ide>] [--dry-run] [--json]`
+- `reqcoon doctor [--ide <ide>] [--json]`
+- `reqcoon uninstall [--purge] [--ide <ide>] [--dry-run] [--json]`

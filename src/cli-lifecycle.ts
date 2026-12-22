@@ -8,13 +8,14 @@
  *   and removes `tools.reqcoon` from the Cmoniq tools registry, while preserving `.specify/`,
  *   `.reqcoon/`, and local records on disk.
  */
-import { existsSync } from "node:fs"
+import { existsSync, rmSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import {
   cmoniqToolsPath,
   readCmoniqToolsRegistry,
   removeCmoniqToolEntry,
+  xdgConfigHome,
 } from "@cmoniq/cmoniq-config"
 import {
   installToolSkills,
@@ -29,6 +30,12 @@ import {
   REQCOON_TOOL,
   registerReqcoon,
 } from "./core/agent-permissions.js"
+import {
+  renderReqcoonDoctor,
+  renderReqcoonUpdate,
+  runReqcoonDoctor,
+  runReqcoonUpdate,
+} from "./cli-lifecycle-doctor.js"
 import { eventOf } from "./logging/events.js"
 import { printResult, reportRefusal } from "./logging/output.js"
 
@@ -73,6 +80,7 @@ export interface ReqcoonInitResult {
 export interface ReqcoonUninstallOptions {
   readonly env?: NodeJS.ProcessEnv
   readonly dryRun?: boolean
+  readonly purge?: boolean
   readonly ide?: ReqcoonIde
 }
 
@@ -84,6 +92,7 @@ export interface ReqcoonUninstallResult {
   readonly registryRemoved: boolean
   readonly removed: readonly string[]
   readonly absent: readonly string[]
+  readonly purged: readonly string[]
   readonly dryRun: boolean
 }
 
@@ -106,7 +115,7 @@ function loadValidatedDeck(folder: string) {
   return deck
 }
 
-function unknownIdeRefusal(command: "init" | "uninstall", value: string): string {
+function unknownIdeRefusal(command: "init" | "update" | "doctor" | "uninstall", value: string): string {
   return [
     `REFUSED: the command line of reqcoon ${command} did not accept IDE "${value}".`,
     `  valid IDEs: ${SUPPORTED_IDES.join(", ")}`,
@@ -195,6 +204,12 @@ export function runReqcoonUninstall(options: ReqcoonUninstallOptions = {}): Reqc
   const registryPath = cmoniqToolsPath(env)
   const report = removeToolSkills({ tool: REQCOON_TOOL, env, dryRun })
   const registryRemoved = dryRun ? false : removeCmoniqToolEntry(registryPath, REQCOON_TOOL)
+  const purged: string[] = []
+  const userConfig = join(xdgConfigHome(env), "reqcoon", "config.json")
+  if (options.purge === true && existsSync(userConfig)) {
+    if (!dryRun) rmSync(userConfig, { force: true })
+    purged.push(userConfig)
+  }
   return {
     ok: true,
     tool: REQCOON_TOOL,
@@ -202,6 +217,7 @@ export function runReqcoonUninstall(options: ReqcoonUninstallOptions = {}): Reqc
     registryRemoved,
     removed: report.removed,
     absent: report.absent,
+    purged,
     dryRun,
   }
 }
@@ -234,14 +250,15 @@ export function renderReqcoonUninstall(result: ReqcoonUninstallResult): string {
       : result.registryRemoved
         ? `  registry: removed reqcoon from ${result.registryPath}`
         : `  registry: reqcoon was not registered in ${result.registryPath}`,
+    ...result.purged.map((file) => `  ${result.dryRun ? "would purge" : "purged"}: ${file}`),
     '  kept: repository .specify/ and .reqcoon/ directories stay untouched; run "npm uninstall -g @cmoniq/cmoniq-reqcoon" to remove the CLI itself',
   ]
   return lines.join("\n")
 }
 
-/** Dispatch `reqcoon init` or `reqcoon uninstall` from the CLI. */
+/** Dispatch `reqcoon init`, `update`, `doctor`, or `uninstall` from the CLI. */
 export async function runLifecycleCommand(
-  cmd: "init" | "uninstall",
+  cmd: "init" | "update" | "doctor" | "uninstall",
   rest: readonly string[],
   writeOut: (text: string) => Promise<void>,
   env: NodeJS.ProcessEnv = process.env,
@@ -276,9 +293,31 @@ export async function runLifecycleCommand(
     return 0
   }
 
+  if (cmd === "update") {
+    const result = runReqcoonUpdate({
+      env,
+      dryRun,
+      ...(ide === undefined ? {} : { ide }),
+    })
+    if (asJson) await writeOut(`${JSON.stringify(result, null, 2)}\n`)
+    else printResult(renderReqcoonUpdate(result))
+    return 0
+  }
+
+  if (cmd === "doctor") {
+    const result = runReqcoonDoctor({
+      env,
+      ...(ide === undefined ? {} : { ide }),
+    })
+    if (asJson) await writeOut(`${JSON.stringify(result, null, 2)}\n`)
+    else printResult(renderReqcoonDoctor(result))
+    return result.ok ? 0 : 1
+  }
+
   const result = runReqcoonUninstall({
     env,
     dryRun,
+    purge: rest.includes("--purge"),
     ...(ide === undefined ? {} : { ide }),
   })
   if (asJson) await writeOut(`${JSON.stringify(result, null, 2)}\n`)

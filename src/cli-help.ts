@@ -30,7 +30,9 @@ Usage:
   reqcoon import-reviews --from <dir> [--from <dir> ...] [--apply]
   reqcoon config migrate [--dir <path>] [--apply] [--json]
   reqcoon init    [--yes] [--ide <ide>] [--dry-run] [--json]
-  reqcoon uninstall [--ide <ide>] [--dry-run] [--json]
+  reqcoon update  [--ide <ide>] [--dry-run] [--json]
+  reqcoon doctor  [--ide <ide>] [--json]
+  reqcoon uninstall [--purge] [--ide <ide>] [--dry-run] [--json]
   reqcoon reqflect <command> [options]
   reqcoon help
 
