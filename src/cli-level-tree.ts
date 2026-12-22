@@ -103,8 +103,8 @@ const REQCOON_COMMANDS: readonly LevelNode[] = [
   {
     name: "show",
     summary: "the requirements of the given ids",
-    usage: "<ID...> [--root <dir>] [--project <id>] [--chain | --tree] [--tests] [--json]",
-    flags: ["--root", "--project", "--chain", "--tree", "--tests", "--json"],
+    usage: "<ID...> [--root <dir>] [--project <id>] [--chain | --tree] [--tests] [--hashes-only] [--json]",
+    flags: ["--root", "--project", "--chain", "--tree", "--tests", "--hashes-only", "--json"],
     children: [],
   },
   {

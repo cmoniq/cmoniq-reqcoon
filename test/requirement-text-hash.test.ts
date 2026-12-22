@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { searchRequirements, showRequirements } from "../src/index.js"
+import { readRequirementTextHashes, searchRequirements, showRequirements } from "../src/index.js"
 import { handleMcpMessage } from "../src/bridge/mcp-server.js"
 import { reqcoonSearch, reqcoonShow } from "../src/bridge/readonly-bridge.js"
 import {
@@ -213,3 +213,48 @@ test("the read-only bridge answers the text hash in the search and the show, and
     rmSync(ws, { recursive: true, force: true })
   }
 })
+
+test(
+  "readRequirementTextHashes and `reqcoon show --hashes-only` match showRequirements exactly across SRQ, UC, and PRQ",
+  withWorkspace(async (ws) => {
+    writeWorkspace(ws, FIRST_ROW, FIRST_PAGE)
+    const prqId = "PRQ-TXT-001"
+    const prqPath = join(ws, "repos", "txt", ".specify", "intent", `${prqId}.md`)
+    mkdirSync(join(ws, "repos", "txt", ".specify", "intent"), { recursive: true })
+    writeFileSync(prqPath, `# ${prqId} — Protect writes\n\nAll writes must be gated.\n`)
+
+    // Add a second unrelated project to verify prefix narrowing keeps exact parity.
+    const otherProj = join(ws, "repos", "oth")
+    mkdirSync(join(otherProj, ".specify", "system-requirements"), { recursive: true })
+    writeFileSync(
+      join(otherProj, ".specify", "system-requirements", "core.md"),
+      "| ID | Requirement | Verification | Serves | State |\n|---|---|---|---|---|\n| SRQ-OTH-001 | Other rule. | Test | UC-OTH-001 | open |\n",
+    )
+    writeConfig(join(ws, ".reqcoon", "projects", "oth.json"), {
+      system: { id: "oth", name: "oth", prefix: "OTH", mode: "internal", root: "../../repos/oth" },
+      links: [],
+    })
+
+    const ids = [SRQ_ID, UC_ID, prqId, "SRQ-TXT-404"]
+    const full = showRequirements(ws, { ids })
+    const fast = readRequirementTextHashes(ws, ids)
+    assert.deepEqual(fast.notFound, full.notFound)
+    assert.deepEqual(
+      fast.items.map((item) => ({ id: item.id, project: item.project, kind: item.kind, textHash: item.textHash })),
+      full.items.map((item) => ({ id: item.id, project: item.project, kind: item.kind, textHash: item.textHash })),
+    )
+    assert.equal(fast.items.find((item) => item.id === prqId)?.sourcePath, prqPath)
+
+    const cliJson = await runCli(["show", "--root", ws, "--hashes-only", "--json", ...ids])
+    assert.equal(cliJson.code, 0, cliJson.stderr)
+    const parsed = JSON.parse(cliJson.stdout) as { items: Array<{ id: string; textHash: string; sourcePath: string }>; notFound: string[] }
+    assert.deepEqual(parsed.notFound, ["SRQ-TXT-404"])
+    assert.equal(parsed.items.length, 3)
+    assert.equal(parsed.items.find((item) => item.id === SRQ_ID)?.textHash, hashRequirementText(SRQ_ID, SRQ_WORDING))
+
+    const cliText = await runCli(["show", "--root", ws, "--hashes-only", SRQ_ID, "SRQ-TXT-404"])
+    assert.equal(cliText.code, 0, cliText.stderr)
+    assert.match(cliText.stdout, new RegExp(`${SRQ_ID} ${hashRequirementText(SRQ_ID, SRQ_WORDING)} \\(txt\\)`))
+    assert.match(cliText.stdout, /Not found: SRQ-TXT-404/)
+  }),
+)

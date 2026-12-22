@@ -22,6 +22,14 @@ export { QUERY_NODE_KINDS } from "./query-types.js"
 
 export { searchRequirements, formatSearchText } from "./search.js"
 export { showRequirements } from "./show.js"
+export {
+  formatRequirementHashesText,
+  readRequirementTextHashes,
+  selectManifestsForIds,
+  type RequirementTextHashItem,
+  type RequirementTextHashesOptions,
+  type RequirementTextHashesResult,
+} from "./requirement-hashes.js"
 
 /**
  * The text of `reqcoon show`.

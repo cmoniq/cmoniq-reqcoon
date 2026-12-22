@@ -42,7 +42,7 @@ The package installs three binaries (`reqcoon` / `alignment`, `reqcoon-records`,
 | `reqcoon version` | — | Print the package version from `package.json` |
 | `reqcoon report` | `[--root <dir>] [--json]` | Compute alignment report, hashes, test results, and ontology status |
 | `reqcoon search` | `[--root <dir>] [--project <id>] [--path <file>] [--kind <VIS\|PRQ\|UC\|SRQ>] [--limit <n>] [--json] [<query...>]` | Search requirements by keywords (AND within one row), linked file, tier, or ontology concept |
-| `reqcoon show` | `<ID...> [--root <dir>] [--project <id>] [--chain \| --tree] [--tests] [--json]` | Inspect one or more requirement IDs with `textHash`, dependencies, chain, and linked tests |
+| `reqcoon show` | `<ID...> [--root <dir>] [--project <id>] [--chain \| --tree] [--tests] [--hashes-only] [--json]` | Inspect one or more requirement IDs with `textHash`, dependencies, chain, and linked tests (`--hashes-only` returns text hashes directly without full alignment or remote review lookups) |
 | `reqcoon ontology` | `[<term or SRQ> \| --check] [--root <dir>] [--json]` | Query or validate `.reqcoon/ontology.json` concepts, aliases, and `dependsOn` edges |
 | `reqcoon test` | `[--root <dir>] [--project <id>]` | Execute declared functional test commands and store verdicts in `.reqcoon/test-results/` |
 | `reqcoon ui` | `[--root <dir>] [--manifest <path>] [--host <h>] [--port <p>] [--no-open] [--report-file <path>] [--report-interval <s>]` | Serve the interactive Topology Cockpit HTTP UI |

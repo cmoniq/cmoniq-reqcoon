@@ -18,7 +18,7 @@ Usage:
   reqcoon report  [--root <dir>] [--json]
   reqcoon ontology [<term or SRQ> | --check] [--root <dir>] [--json]
   reqcoon search  [--root <dir>] [--project <id>] [--path <file>] [--kind <VIS|PRQ|UC|SRQ>] [--limit <n>] [--json] [<query...>]
-  reqcoon show    <ID...> [--root <dir>] [--project <id>] [--chain | --tree] [--tests] [--json]
+  reqcoon show    <ID...> [--root <dir>] [--project <id>] [--chain | --tree] [--tests] [--hashes-only] [--json]
   reqcoon test    [--root <dir>] [--project <id>]
   reqcoon ui      [--root <dir>] [--manifest <path>] [--host <h>] [--port <p>] [--no-open]
                  [--report-file <path>] [--report-interval <s>]

@@ -19,6 +19,7 @@ import type {
 } from "./query-types.js"
 import { ontologyNeighbors, ontologyWarning } from "./ontology.js"
 import { evaluateWorkspace } from "./report.js"
+import { selectManifestsForIds } from "./requirement-hashes.js"
 import { filterSystems } from "./search.js"
 import type { SystemAlignmentReport, SystemManifest } from "./types.js"
 
@@ -36,16 +37,25 @@ export function showRequirements(
   workspaceRoot: string,
   options: ShowRequirementsOptions,
 ): ShowRequirementsResult {
-  const report = evaluateWorkspace(workspaceRoot, undefined, undefined, options.records)
+  const allManifestPaths = discoverWorkspaceManifests(workspaceRoot)
+  const allManifests = allManifestPaths.map(loadSystemManifest)
+  const visible = new Set(
+    allManifests
+      .filter((m) => (!options.project || m.id === options.project) && (!options.allowProjects || options.allowProjects.has(m.id)))
+      .map((m) => m.id),
+  )
+  const targetManifestPaths = options.chain
+    ? undefined
+    : selectManifestsForIds(allManifests, options.ids, {
+        ...(options.project ? { project: options.project } : {}),
+        ...(options.allowProjects ? { allowProjects: options.allowProjects } : {}),
+      }).map((m) => m.manifestPath)
+  const report = evaluateWorkspace(workspaceRoot, targetManifestPaths, undefined, options.records)
   const systems = filterSystems(report, options.project, options.allowProjects)
   const ontology = report.ontology
-  const visible = new Set(systems.map(sys => sys.id))
   const manifestsById = new Map<string, SystemManifest>()
   if (options.tests) {
-    for (const p of discoverWorkspaceManifests(workspaceRoot)) {
-      const m = loadSystemManifest(p)
-      manifestsById.set(m.id, m)
-    }
+    for (const m of allManifests) manifestsById.set(m.id, m)
   }
 
   const items: ShownRequirementItem[] = []
