@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process"
 import { existsSync, readFileSync, realpathSync } from "node:fs"
 import { join, relative, resolve } from "node:path"
 import { discoverWorkspaceManifests, loadSystemManifest } from "../core/manifest.js"
@@ -8,6 +7,11 @@ import { readRecordsAs, writeRecordsRecord } from "./records-connection.js"
 import type { Arguments } from "./cli-args.js"
 import type { RecordsDelivery } from "./client.js"
 import { changedPathsBetween, GitReadError, resolveRepositoryRoot } from "./git.js"
+import {
+  resolveLandingAuditStateDir,
+  scheduleLandingAuditJob,
+  type LandingAuditScheduleResult,
+} from "./landing-audits-worker.js"
 import { buildSystemVersionSnapshot } from "./snapshot.js"
 
 /**
@@ -207,11 +211,36 @@ export async function storeLandingSnapshots(
   return { primary, projects: snapshotted, queuedCount }
 }
 
+/** Outcome of scheduling background audit planning after a landing. */
+export type LandingAuditsOutcome =
+  | { readonly status: "disabled"; readonly spawned: 0 }
+  | LandingAuditScheduleResult
+
 /**
- * Start the audits of the nodes that changed with the landed commit.
+ * Schedule one detached, serialized workspace-wide audit-planning pass for the landed
+ * commit range (SRQ-HRN-111).
  *
- * The audits run in the background: the landing never waits for them. The rules decide
- * whether they start at all.
+ * Overlapping landings coalesce behind a repository lock rather than spawning one
+ * detached `reqoncile plan-audits` process per project.
+ */
+export function scheduleLandingAudits(
+  rules: LandingRecordsRules,
+  repoRoot: string,
+  base: string,
+  commit: string,
+): LandingAuditsOutcome {
+  if (!rules.automaticAudits) return { status: "disabled", spawned: 0 }
+  const workspaceRoot = resolve(repoRoot, rules.workspace)
+  const auditor = resolve(repoRoot, rules.auditor)
+  const stateDir = resolveLandingAuditStateDir(repoRoot, workspaceRoot)
+  return scheduleLandingAuditJob({ stateDir, workspaceRoot, auditor, base, commit })
+}
+
+/**
+ * Start the background workspace-wide audit planning pass for the landed commit range.
+ *
+ * Returns the number of detached worker processes spawned (`1` when started, `0` when
+ * disabled or coalesced into an already-running serialized worker).
  */
 export function startLandingAudits(
   rules: LandingRecordsRules,
@@ -219,28 +248,5 @@ export function startLandingAudits(
   base: string,
   commit: string,
 ): number {
-  if (!rules.automaticAudits) return 0
-  const workspaceRoot = resolve(repoRoot, rules.workspace)
-  const auditor = resolve(repoRoot, rules.auditor)
-  for (const project of rules.projects) {
-    const child = spawn(
-      process.execPath,
-      [
-        auditor,
-        "plan-audits",
-        "--from",
-        base,
-        "--to",
-        commit,
-        "--root",
-        workspaceRoot,
-        "--project",
-        project,
-        "--plan-batch",
-      ],
-      { detached: true, stdio: "ignore", cwd: workspaceRoot },
-    )
-    child.unref()
-  }
-  return rules.projects.length
+  return scheduleLandingAudits(rules, repoRoot, base, commit).spawned
 }

@@ -86,6 +86,24 @@ export function evaluateSystem(
   // The ongoing work of `rattorney`: another tool owns those records, Reqcoon only reads.
   const rattorneyData = loadSystemRattorneyData(manifest.id, rattorneyOngoing)
   const wipRequests = rattorneyData?.requests ?? []
+  const trackedIncompleteSrqs = new Set<string>()
+  if (rattorneyOngoing?.available) {
+    for (const req of wipRequests) {
+      for (const id of req.srqs) trackedIncompleteSrqs.add(id)
+    }
+    for (const record of rattorneyOngoing.records) {
+      for (const req of record.requests) {
+        for (const ref of req.requirements) {
+          for (const id of ref.srqs) trackedIncompleteSrqs.add(id)
+        }
+      }
+    }
+    for (const task of rattorneyOngoing.tasks ?? []) {
+      for (const ref of task.requirements) {
+        for (const id of ref.srqs) trackedIncompleteSrqs.add(id)
+      }
+    }
+  }
   const seenSrqIds = new Set<string>()
   const evaluatedSrqs: EvaluatedSrqNode[] = []
   const claimedImplToSrqs = new Map<string, Set<string>>()
@@ -107,6 +125,20 @@ export function evaluateSystem(
     })
     evaluatedSrqs.push(evaluation.node)
     findings.push(...evaluation.findings)
+    // SRQ-REQ-091: warn on `partial` or `open` SRQs with no active request or unfinished non-audit task.
+    if (
+      rattorneyOngoing?.available &&
+      (raw.docState === "partial" || raw.docState === "open") &&
+      !trackedIncompleteSrqs.has(raw.id)
+    ) {
+      findings.push({
+        severity: "warning",
+        kind: "untracked-incomplete-srq",
+        nodeId: raw.id,
+        path: raw.file,
+        message: `${raw.id}: state "${raw.docState}" is cited by neither an active rattorney request nor an unfinished non-audit-plans task`,
+      })
+    }
     for (const path of evaluation.claimedImplPaths) {
       const set = claimedImplToSrqs.get(path) ?? new Set<string>()
       set.add(raw.id)

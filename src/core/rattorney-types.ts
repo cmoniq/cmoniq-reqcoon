@@ -110,6 +110,14 @@ export interface OngoingRecord {
   readonly requests: readonly OngoingRequest[]
 }
 
+/** One unfinished non-`audit-plans` task of `rattorney`, reduced to project, status, and cited requirements. */
+export interface OngoingTask {
+  readonly id: string
+  readonly project: string
+  readonly status: string
+  readonly requirements: readonly OngoingRequirementRefs[]
+}
+
 /**
  * The ongoing work of `rattorney`, as the clients see it.
  *
@@ -127,12 +135,16 @@ export interface RattorneyOngoing {
   readonly uiUrl?: string
   /** The records that carry work in flight. */
   readonly records: readonly OngoingRecord[]
+  /** Unfinished non-`audit-plans` tasks reduced strictly to id, project, status, and cited requirement IDs. */
+  readonly tasks?: readonly OngoingTask[]
 }
 
 /** The ongoing work of `rattorney` for one system of the workspace. */
 export interface SystemRattorneyData {
   /** The requests that are still in flight and bound to the system. */
   readonly requests: readonly RattorneyWipRequest[]
+  /** Unfinished non-`audit-plans` tasks associated with the system or citing its requirements. */
+  readonly tasks?: readonly OngoingTask[]
   /** False when the service of `rattorney` could not be read. */
   readonly available: boolean
   /** Why the ongoing work is unavailable — a kind of failure, never a secret. */

@@ -120,7 +120,8 @@ The MCP server exposes exactly five read-only tools scoped to the explicit `--al
 
 - **Local default:** zero-config embedded SQLite (`records.db`) stores snapshots, reviews, proposals, and benchmark records locally.
 - **Offline outbox & sync:** when a remote records service is configured via `REQCOON_RECORDS_URL` and is temporarily unreachable, `reqcoon` queues records in a durable local outbox and replays them cleanly once reachable. See [docs/offline-mode.md](offline-mode.md) and [docs/records-service.md](records-service.md).
-- **Optional `rattorney` read-only lane:** setting `REQCOON_RATTORNEY_URL` and `REQCOON_RATTORNEY_READ_TOKEN` lets `reqcoon` read `GET /read/ongoing` to badge in-flight requests in reports and the Cockpit without ever writing to `rattorney`.
+- **Optional `rattorney` read-only lane:** setting `REQCOON_RATTORNEY_URL` and `REQCOON_RATTORNEY_READ_TOKEN` lets `reqcoon` read `GET /read/ongoing` to badge in-flight requests in reports and the Cockpit and emit report-only `untracked-incomplete-srq` warnings for `partial` or `open` system requirements cited by neither an active request nor an unfinished non-`audit-plans` task (silent when unconnected or unavailable) without ever writing to `rattorney`.
+- **Serialized post-landing audit planning (`landing-records`):** when `.reqcoon/records.json` enables `"automatic_audits": "on"`, `reqcoon landing-records` stores the landed snapshots and schedules one detached, serialized workspace-wide `reqoncile plan-audits` pass behind a repository lock, coalescing overlapping landings instead of spawning one process per project.
 - **Logging:** structured run archives write through `@cmoniq/cmoniq-logging` under `$CMON_LOG_DIR` or `~/.local/state/cmon-logging/reqcoon/`.
 
 <!-- generated: public-kit.docs-footer -->

@@ -2,7 +2,7 @@ import { readArguments, text } from "./records/cli-args.js"
 import {
   LandingRecordsError,
   readLandingRecordsRules,
-  startLandingAudits,
+  scheduleLandingAudits,
   storeLandingSnapshots,
 } from "./records/landing-records.js"
 import { eventOf } from "./logging/events.js"
@@ -72,11 +72,13 @@ export async function runLandingRecordsCommand(rest: string[], root: string): Pr
     return 1
   }
 
-  const audits = startLandingAudits(rules, root, base, commit)
+  const audits = scheduleLandingAudits(rules, root, base, commit)
   printResult(
-    audits > 0
-      ? `the audits of ${audits} project(s) run in the background`
-      : "the rules of this repository ask for no audits",
+    audits.status === "started"
+      ? "workspace audit planning runs in the background"
+      : audits.status === "coalesced"
+        ? "workspace audit planning is coalesced into the active background pass"
+        : "the rules of this repository ask for no audits",
   )
   return 0
 }

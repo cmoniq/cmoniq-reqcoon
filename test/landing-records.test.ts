@@ -8,6 +8,7 @@ import { useTestCache } from "./cache-env.js"
 import {
   LandingRecordsError,
   readLandingRecordsRules,
+  scheduleLandingAudits,
   startLandingAudits,
   storeLandingSnapshot,
 } from "../src/records/landing-records.js"
@@ -227,25 +228,25 @@ describe("the records of a landing (SRQ-HRN-111)", () => {
     }
   })
 
-  test("the audits run for the changed nodes, one for every project", async () => {
+  test("SRQ-HRN-111: the audits run in one serialized workspace-wide pass regardless of project count", async () => {
     const { root } = makeLandedRepo("simon-workbench", {
       system: "simon-workbench",
       workspace: ".",
-      projects: ["simon-workbench", "reqcoon"],
+      projects: ["simon-workbench", "reqcoon", "rattorney"],
       automatic_audits: "on",
       auditor: "auditor.mjs",
     })
     const log = join(root, "the-audits.log")
     makeAuditor(root, log)
-    const rules = rulesOf(root, "simon-workbench", "auditor.mjs", ["simon-workbench", "reqcoon"])
+    const rules = rulesOf(root, "simon-workbench", "auditor.mjs", ["simon-workbench", "reqcoon", "rattorney"])
     const started = startLandingAudits(rules, root, "the-base", "the-commit")
-    assert.equal(started, 2)
-    const calls = await waitForAudits(log, 2)
-    assert.equal(calls.length, 2)
-    // The audits start in the background: the order of the calls is the order in which the
-    // children wrote them, not the order of the projects. Every call is therefore compared
-    // with the calls the rules ask for, and not with a place in the list.
-    const wanted = ["simon-workbench", "reqcoon"].map((project) => [
+    assert.equal(started, 1)
+    const calls = await waitForAudits(log, 1)
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    const afterWait = readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line) as string[])
+    assert.equal(calls.length, 1)
+    assert.equal(afterWait.length, 1)
+    assert.deepEqual(calls[0], [
       "plan-audits",
       "--from",
       "the-base",
@@ -253,14 +254,63 @@ describe("the records of a landing (SRQ-HRN-111)", () => {
       "the-commit",
       "--root",
       root,
-      "--project",
-      project,
       "--plan-batch",
     ])
-    assert.deepEqual(
-      calls.map((call) => JSON.stringify(call)).sort(),
-      wanted.map((call) => JSON.stringify(call)).sort(),
+  })
+
+  test("SRQ-HRN-111: overlapping landings coalesce into one serialized follow-up pass", async () => {
+    const { root } = makeLandedRepo("simon-workbench", {
+      system: "simon-workbench",
+      workspace: ".",
+      projects: ["simon-workbench", "reqcoon"],
+      automatic_audits: "on",
+      auditor: "auditor-slow.mjs",
+    })
+    const log = join(root, "coalesce.log")
+    writeFileSync(
+      join(root, "auditor-slow.mjs"),
+      [
+        "import { appendFileSync } from 'node:fs'",
+        "const args = process.argv.slice(2)",
+        "const from = args[args.indexOf('--from') + 1]",
+        "const to = args[args.indexOf('--to') + 1]",
+        "appendFileSync(process.env.COALESCE_LOG, JSON.stringify({ ev: 'start', from, to }) + '\\n')",
+        "setTimeout(() => {",
+        "  appendFileSync(process.env.COALESCE_LOG, JSON.stringify({ ev: 'end', from, to }) + '\\n')",
+        "}, 300)",
+        "",
+      ].join("\n"),
     )
+    const prevLog = process.env.COALESCE_LOG
+    process.env.COALESCE_LOG = log
+    try {
+      const rules = rulesOf(root, "simon-workbench", "auditor-slow.mjs", ["simon-workbench", "reqcoon"])
+      const first = scheduleLandingAudits(rules, root, "sha-0", "sha-1")
+      assert.deepEqual(first, { status: "started", spawned: 1 })
+      // Wait until pass 1 has actually started running so pass 2 & 3 queue behind it.
+      await waitForAudits(log, 1)
+      const second = scheduleLandingAudits(rules, root, "sha-1", "sha-2")
+      const third = scheduleLandingAudits(rules, root, "sha-2", "sha-3")
+      assert.deepEqual(second, { status: "coalesced", spawned: 0 })
+      assert.deepEqual(third, { status: "coalesced", spawned: 0 })
+
+      const events = (await waitForAudits(log, 4)) as unknown as Array<{ ev: string; from: string; to: string }>
+      await new Promise((resolve) => setTimeout(resolve, 250))
+      const finalEvents = readFileSync(log, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line) as { ev: string; from: string; to: string })
+      assert.equal(events.length, 4)
+      assert.deepEqual(finalEvents, [
+        { ev: "start", from: "sha-0", to: "sha-1" },
+        { ev: "end", from: "sha-0", to: "sha-1" },
+        { ev: "start", from: "sha-1", to: "sha-3" },
+        { ev: "end", from: "sha-1", to: "sha-3" },
+      ])
+    } finally {
+      if (prevLog === undefined) delete process.env.COALESCE_LOG
+      else process.env.COALESCE_LOG = prevLog
+    }
   })
 
   test("the audits do not run when the rules keep them off", async () => {

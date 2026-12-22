@@ -5,6 +5,7 @@ import type {
   OngoingRecord,
   OngoingRequest,
   OngoingRequirementRefs,
+  OngoingTask,
   RattorneyOngoing,
   RattorneyWipRequest,
   SystemRattorneyData,
@@ -113,9 +114,37 @@ function readRecords(parsed: unknown): readonly OngoingRecord[] | undefined {
   return records
 }
 
+/** One unfinished non-`audit-plans` task, read defensively. */
+function readTask(raw: unknown): OngoingTask | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined
+  const record = raw as Record<string, unknown>
+  const id = asString(record.id)
+  const project = asString(record.project)
+  if (!id || !project) return undefined
+  return {
+    id,
+    project,
+    status: asString(record.status) ?? "open",
+    requirements: readRequirements(record.requirements),
+  }
+}
+
+/** The unfinished tasks of the answer of the service, read defensively (empty when omitted). */
+function readTasks(parsed: unknown): readonly OngoingTask[] {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return []
+  const record = parsed as Record<string, unknown>
+  if (!Array.isArray(record.tasks)) return []
+  const tasks: OngoingTask[] = []
+  for (const raw of record.tasks) {
+    const parsedTask = readTask(raw)
+    if (parsedTask) tasks.push(parsedTask)
+  }
+  return tasks
+}
+
 /** The ongoing work that nobody could read. */
 function unavailable(reason: string): RattorneyOngoing {
-  return { available: false, reason, records: [] }
+  return { available: false, reason, records: [], tasks: [] }
 }
 
 /**
@@ -165,8 +194,9 @@ async function readOngoing(config: WorkspaceRattorneyConfig): Promise<RattorneyO
       return unavailable("the service of rattorney answers with something Reqcoon cannot read")
     }
     const asOf = asString((parsed as Record<string, unknown>).generatedAt)
+    const tasks = readTasks(parsed)
     boundary?.end("answered", { message: "the service of rattorney answered" })
-    return { available: true, records, ...(asOf ? { asOf } : {}) }
+    return { available: true, records, tasks, ...(asOf ? { asOf } : {}) }
   } catch (error) {
     const cause = error instanceof Error ? error : new Error(String(error))
     boundary?.end("failed", {
@@ -235,6 +265,19 @@ export function readRattorneyWipRequests(
   )
 }
 
+/** Unfinished non-`audit-plans` tasks relevant to one project (owned by or citing it). */
+export function readRattorneyOngoingTasks(
+  ongoing: RattorneyOngoing,
+  projectId: string,
+): readonly OngoingTask[] {
+  const tasks = ongoing.tasks ?? []
+  return tasks.filter(
+    (task) =>
+      task.project === projectId ||
+      task.requirements.some((ref) => ref.project === projectId),
+  )
+}
+
 /**
  * The ongoing work of `rattorney` for one system.
  *
@@ -248,6 +291,7 @@ export function loadSystemRattorneyData(
   if (!ongoing) return undefined
   return {
     requests: readRattorneyWipRequests(ongoing, systemId),
+    tasks: readRattorneyOngoingTasks(ongoing, systemId),
     available: ongoing.available,
     ...(ongoing.reason ? { reason: ongoing.reason } : {}),
     ...(ongoing.asOf ? { asOf: ongoing.asOf } : {}),

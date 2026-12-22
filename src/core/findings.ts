@@ -33,6 +33,7 @@ export interface AlignmentFinding {
     | "stale-test-result"
     | "missing-instruction"
     | "missing-project"
+    | "untracked-incomplete-srq"
   readonly nodeId?: string
   readonly path?: string
   readonly message: string
