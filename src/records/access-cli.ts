@@ -2,6 +2,7 @@
 import { realpathSync } from "node:fs"
 import { createInterface } from "node:readline"
 import { pathToFileURL } from "node:url"
+import { VERSION } from "../cli-help.js"
 import {
   asksForUsage,
   levelUsage,
@@ -159,6 +160,10 @@ async function runAccessCommand(args: readonly string[]): Promise<number> {
   }
   if (asksForUsage(tokens)) {
     printResult(levelUsage("reqcoon-records-access", path, level))
+    return 0
+  }
+  if (path.length === 0 && tokens.some((t) => t.kind === "flag" && (t.text === "--version" || t.text === "-V"))) {
+    printResult(VERSION)
     return 0
   }
   const unknownFlag = unknownFlagOf(level, tokens)

@@ -2,6 +2,7 @@
 import { readFileSync, realpathSync } from "node:fs"
 import { dirname, relative, resolve } from "node:path"
 import { discoverWorkspaceManifests, loadSystemManifest } from "../core/manifest.js"
+import { VERSION } from "../cli-help.js"
 import {
   asksForUsage,
   levelUsage,
@@ -297,6 +298,10 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   if (asksForUsage(tokens)) {
     printResult(levelUsage("reqcoon-records", path, level))
+    return 0
+  }
+  if (path.length === 0 && tokens.some((t) => t.kind === "flag" && (t.text === "--version" || t.text === "-V"))) {
+    printResult(VERSION)
     return 0
   }
   const unknownFlag = unknownFlagOf(level, tokens)
