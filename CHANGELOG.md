@@ -2,6 +2,30 @@
 
 All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
+## 0.4.0 - 2026-12-22
+
+### added
+
+- add lightweight requirement text-hash lookup and --hashes-only show mode (SRQ-REQ-088)
+
+### changed
+
+- ship verbatim FSL-1.1-ALv2 LICENSE (SRQ-HRN-116)
+
+### fixed
+
+- isolate REQCOON_CACHE_DIR in bridge, landing-records, and snapshot tests (SRQ-REQ-080)
+- route queued records through their rightful writer role during read fallback and skip unauthorized kinds instead of parking (SRQ-REQ-061, SRQ-REQ-064)
+- support --version and -V in reqcoon records CLIs and remove owner-specific phrasing (SRQ-HRN-093, SRQ-HRN-116)
+
+### quality
+
+- split node-detail.ts and ui/server.ts into single-responsibility modules (SRQ-REQ-007, SRQ-REQ-010, SRQ-REQ-015, SRQ-REQ-020, SRQ-REQ-049, SRQ-REQ-050, SRQ-REQ-080, SRQ-REQ-085)
+
+### Documentation
+
+- document --hashes-only on reqcoon show in reference (SRQ-REQ-088)
+
 ## 0.3.0 - 2026-12-22
 
 ### Added
