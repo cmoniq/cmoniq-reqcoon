@@ -106,9 +106,7 @@ reqcoon config migrate            # Preview plan without writing files
 reqcoon config migrate --apply    # Write .reqcoon/*.json and alignment.json
 ```
 
----
-
-## Clean Uninstall
+### Clean Uninstall
 
 ```bash
 # 1. Remove installed IDE skills and unregister reqcoon from cmoniq-tools.json
