@@ -83,8 +83,7 @@ The records of the service have their own tool:
 
 ## 7. The handover into the service
 
-The switch from the old reviews to the service takes the outboxes of the checkouts in
-([records-switch.md](records-switch.md)):
+When handing queued outbox records over to the records service:
 
 - a queued record is delivered to the service one at a time;
 - the id of a record is the hash of its content, so a record that is delivered twice

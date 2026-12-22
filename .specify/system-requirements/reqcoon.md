@@ -183,7 +183,7 @@ partly built: the verification then starts with "Partly built:" and says what is
 | SRQ-REQ-017 | SRQ-REQ-018 → SRQ-REQ-007 |
 | SRQ-REQ-021 | SRQ-REQ-003 |
 | SRQ-REQ-023 | removed: SRQ-REQ-008 uses the audits |
-| SRQ-REQ-025, 027, 029, 030, 031, 033, 035 and 036 | `docs/cockpit-ui-v2-design-brief.md` |
+| SRQ-REQ-025, 027, 029, 030, 031, 033, 035 and 036 | retired design brief (live UI styles in `src/ui/page/styles/`) |
 | SRQ-REQ-028 | removed: the behaviour and its test stay |
 | SRQ-REQ-034 | merged into SRQ-REQ-010 (Wave B2, 2026-12-10) |
 | SRQ-REQ-037 | SRQ-REQ-057 |

@@ -89,8 +89,7 @@ read-only.
 
 The answers come from the records and from nowhere else: every answer names the version of
 the system, its time, what is outdated and what is missing, and it says *unavailable* when
-the records could not be read. What the bridge answers is described in
-[bridge-answers.md](bridge-answers.md).
+the records could not be read. See [reference.md](reference.md) for the MCP bridge tools.
 
 ## 5. The import of the old reviews
 
