@@ -16,10 +16,10 @@
   "main": "./dist/src/index.js",
   "types": "./dist/src/index.d.ts",
   "bin": {
-    "reqcoon": "./dist/src/cli.js",
-    "alignment": "./dist/src/cli.js",
-    "reqcoon-records-access": "./dist/src/records/access-cli.js",
-    "reqcoon-records": "./dist/src/records/records-cli.js"
+    "reqcoon": "dist/src/cli.js",
+    "alignment": "dist/src/cli.js",
+    "reqcoon-records-access": "dist/src/records/access-cli.js",
+    "reqcoon-records": "dist/src/records/records-cli.js"
   },
   "exports": {
     ".": {
