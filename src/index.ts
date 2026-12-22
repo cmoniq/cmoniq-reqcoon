@@ -1,4 +1,5 @@
 export * from "./core/agent-permissions.js"
+export * from "./cli-lifecycle.js"
 export * from "./core/types.js"
 export * from "./core/element-types.js"
 export * from "./core/config/config-paths.js"

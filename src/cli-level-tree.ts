@@ -42,6 +42,7 @@ export const REQCOON_VALUE_FLAGS: readonly string[] = [
   "--base",
   "--commit",
   "--url",
+  "--ide",
 ]
 
 /** The read-only bridge of the records — the commands below `bridge`. */
@@ -232,6 +233,20 @@ const REQCOON_COMMANDS: readonly LevelNode[] = [
     summary: "synchronise the offline cache with the service",
     usage: "[--root <dir>] [--dry-run] [--json]",
     flags: ["--root", "--dry-run", "--json"],
+    children: [],
+  },
+  {
+    name: "init",
+    summary: "register reqcoon in the Cmoniq tools registry and install its IDE skills",
+    usage: "[--yes] [--ide <ide>] [--dry-run] [--json]",
+    flags: ["--yes", "--ide", "--dry-run", "--json"],
+    children: [],
+  },
+  {
+    name: "uninstall",
+    summary: "remove installed reqcoon skills and unregister reqcoon from the Cmoniq tools registry",
+    usage: "[--ide <ide>] [--dry-run] [--json]",
+    flags: ["--ide", "--dry-run", "--json"],
     children: [],
   },
 ]

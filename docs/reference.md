@@ -52,6 +52,8 @@ The package installs three binaries (`reqcoon` / `alignment`, `reqcoon-records`,
 | `reqcoon propose` | `--target <ID> (--text <text> \| --text-file <path>) --reason <text> [--root <dir>] [--system <id>] [--proposer <name>]` | Submit a requirement wording proposal to the records store or offline outbox |
 | `reqcoon import-reviews` | `[--from <dir> ...] [--apply]` | Compare and optionally import legacy human reviews into the records store |
 | `reqcoon config migrate` | `[--root <dir>] [--dir <path>] [--apply] [--json]` | Plan or execute migration from legacy TOML configs to JSON |
+| `reqcoon init` | `[--yes] [--ide <ide>] [--dry-run] [--json]` | Preview or apply machine setup: register `tools.reqcoon` (including MCP agent permissions) in `cmoniq-tools.json` and install compiled IDE skills via `@cmoniq/cmoniq-rizzler` |
+| `reqcoon uninstall` | `[--ide <ide>] [--dry-run] [--json]` | Remove installed `reqcoon` skills/rizzplays and unregister `tools.reqcoon` from `cmoniq-tools.json` while keeping `.specify/` and `.reqcoon/` intact |
 | `reqcoon reqflect` | `<command> [options]` | Delegate to the `reqflect` companion CLI |
 
 ### `reqcoon-records` & `reqcoon-records-access`

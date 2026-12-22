@@ -52,6 +52,8 @@ const TOOLS: readonly Tool[] = [
       ["record-audit"],
       ["cache-status"],
       ["sync"],
+      ["init"],
+      ["uninstall"],
       ["reqflect"],
       ["reqflect", "feedback"],
     ],
@@ -134,6 +136,16 @@ test("TST-HRN-094: a word the level does not know is refused by its name", () =>
   assert.ok(unknownFlag.stderr.includes("at the level: reqcoon report"))
   assert.ok(unknownFlag.stderr.includes("flags of this level:"))
   assert.ok(unknownFlag.stderr.includes("--root"))
+
+  const badInitFlag = run(reqcoon, ["init", "--bogus"])
+  assert.equal(badInitFlag.status, 2)
+  assert.ok(badInitFlag.stderr.includes("unknown flag: --bogus"))
+  assert.ok(badInitFlag.stderr.includes("--yes"))
+
+  const badUninstallFlag = run(reqcoon, ["uninstall", "--bogus"])
+  assert.equal(badUninstallFlag.status, 2)
+  assert.ok(badUninstallFlag.stderr.includes("unknown flag: --bogus"))
+  assert.ok(badUninstallFlag.stderr.includes("--dry-run"))
 })
 
 test("the console of a refusal shows one verdict per line", () => {

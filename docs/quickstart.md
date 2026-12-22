@@ -27,8 +27,9 @@ Requirements drift silently when specification tables, code files, tests, and hu
 Requires **Node.js >= 20**.
 
 ```bash
-# 1. Install globally
+# 1. Install globally and initialize skills + Cmoniq tool registry entry
 npm install -g @cmoniq/cmoniq-reqcoon
+reqcoon init --yes
 
 # 2. Verify installation
 reqcoon version
@@ -110,10 +111,14 @@ reqcoon config migrate --apply    # Write .reqcoon/*.json and alignment.json
 ## Clean Uninstall
 
 ```bash
+# 1. Remove installed IDE skills and unregister reqcoon from cmoniq-tools.json
+reqcoon uninstall
+
+# 2. Uninstall the global CLI package
 npm uninstall -g @cmoniq/cmoniq-reqcoon
 ```
 
-Your repository specifications (`.specify/`), JSON manifests (`.reqcoon/`), and local SQLite records remain untouched on disk.
+Your repository specifications (`.specify/`), JSON manifests (`.reqcoon/`), and local SQLite records remain untouched on disk. Pass `reqcoon uninstall --dry-run` to preview what would be removed without changing any files.
 
 <!-- generated: public-kit.docs-footer -->
 ---

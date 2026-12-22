@@ -40,6 +40,7 @@ import {
 } from "./cli-levels.js"
 import { REQCOON_LEVELS, REQCOON_VALUE_FLAGS } from "./cli-level-tree.js"
 import { runMcpCommand } from "./cli-mcp.js"
+import { runLifecycleCommand } from "./cli-lifecycle.js"
 import { runOntology } from "./cli-ontology.js"
 import { runReportCommand } from "./cli-report.js"
 import { runReqflectCommand } from "./cli-reqflect.js"
@@ -138,6 +139,10 @@ async function runCommand(argv: string[]): Promise<number> {
   if (cmd === "version" || cmd === "--version" || cmd === "-v") {
     printResult(VERSION)
     return 0
+  }
+
+  if (cmd === "init" || cmd === "uninstall") {
+    return await runLifecycleCommand(cmd, rest, writeOut)
   }
 
   const root = resolve(readFlag(rest, "--root") ?? process.cwd())

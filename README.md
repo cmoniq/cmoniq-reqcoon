@@ -30,7 +30,7 @@
 - **Why** — Two orthogonal status sets · Zero-config local SQLite & JSON manifests · Concept-aware search & text hashes · Strictly read-only MCP bridge → [more](#why-reqcoon)
 - **Better with** — <img src="./assets/companions/rattorney.svg" alt="" width="20" height="20" align="absmiddle" /> rattorney · <img src="./assets/companions/reqflect.svg" alt="" width="20" height="20" align="absmiddle" /> reqflect · <img src="./assets/companions/tracehound.svg" alt="" width="20" height="20" align="absmiddle" /> tracehound → [gains](#better-with-cmoniq)
 - **Start** — `npm install -g @cmoniq/cmoniq-reqcoon` then `reqcoon report --json` → [Get Started](#get-started)
-- **Surface** — `reqcoon report` · `reqcoon search` · `reqcoon show <ID...>` · `reqcoon ontology` · `reqcoon test` · `reqcoon ui` / `cockpit` · `reqcoon mcp --readonly` / `bridge` · `reqcoon propose` · `reqcoon config migrate` · `reqcoon-records` / `reqcoon-records-access` → [Interface Surface](#interface-surface)
+- **Surface** — `reqcoon report` · `reqcoon search` · `reqcoon show <ID...>` · `reqcoon ontology` · `reqcoon test` · `reqcoon ui` / `cockpit` · `reqcoon mcp --readonly` / `bridge` · `reqcoon propose` · `reqcoon config migrate` · `reqcoon init` / `uninstall` · `reqcoon-records` / `reqcoon-records-access` → [Interface Surface](#interface-surface)
 <!-- /generated -->
 
 ```text
@@ -130,6 +130,7 @@ reqcoon ui                                         # 5. Open the interactive Top
 | `reqcoon mcp --readonly` / `bridge` | Run the strictly read-only JSON-RPC MCP server or CLI bridge for coding agents |
 | `reqcoon propose` | Submit a wording-change proposal (`--target`, `--text`, `--reason`) for human decision |
 | `reqcoon config migrate` | Plan or apply migration from legacy TOML manifests to pure JSON (`--apply`) |
+| `reqcoon init` / `uninstall` | Register `reqcoon` and its MCP agent permissions in `cmoniq-tools.json`, install or remove its compiled IDE skills |
 | `reqcoon-records` / `reqcoon-records-access` | Snapshot system versions, manage access credentials, and serve or sync the records store |
 
 <!-- generated: public-kit.readme-footer -->

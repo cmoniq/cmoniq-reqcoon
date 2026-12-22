@@ -50,10 +50,10 @@
   },
   "dependencies": {
     "@cmoniq/cmoniq-config": "^0.2.0",
-    "@cmoniq/cmoniq-logging": "^0.4.0"
+    "@cmoniq/cmoniq-logging": "^0.4.0",
+    "@cmoniq/cmoniq-rizzler": "^0.2.0"
   },
   "devDependencies": {
-    "@cmoniq/cmoniq-rizzler": "^0.2.0",
     "@types/node": "^22.0.0",
     "linkedom": "^0.18.15",
     "typescript": "^5.7.0"

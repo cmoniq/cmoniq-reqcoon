@@ -20,3 +20,5 @@ Local-first, strictly report-only requirement traceability engine, content-hash 
 - `reqcoon mcp --readonly [--client <id>] [--root <dir>] [--allow <csv>]`
 - `reqcoon propose --target <ID> (--text <text> | --text-file <path>) --reason <text>`
 - `reqcoon config migrate [--root <dir>] [--apply] [--json]`
+- `reqcoon init [--yes] [--ide <ide>] [--dry-run] [--json]`
+- `reqcoon uninstall [--ide <ide>] [--dry-run] [--json]`
