@@ -120,6 +120,37 @@
           ]
         }
       ]
+    },
+    {
+      "id": "install-reqcoon",
+      "license": "Apache-2.0",
+      "title": "Install reqcoon",
+      "description": {
+        "base": "Install, initialize, verify, update, or uninstall @cmoniq/cmoniq-reqcoon on a developer machine using non-interactive CLI commands with --json output."
+      },
+      "rizzplay": {
+        "always": false,
+        "priority": "normal",
+        "triggers": [
+          {
+            "promptMatches": "(install|setup|bootstrap|uninstall|upgrade).*\\breqcoon\\b|\\breqcoon\\b.*(install|init|uninstall|doctor)"
+          }
+        ],
+        "forms": {
+          "brief": "Install and verify @cmoniq/cmoniq-reqcoon with --json lifecycle commands: check Node >= 22, preview init, run reqcoon init --yes --json, verify with reqcoon doctor --json, update via reqcoon update --json, and remove cleanly with reqcoon uninstall [--purge] --json.",
+          "nudge": "Use reqcoon init --yes --json, doctor --json, update --json, and uninstall [--purge] --json."
+        }
+      },
+      "sections": [
+        {
+          "id": "bootstrap",
+          "slices": [
+            {
+              "file": "slices/install.md"
+            }
+          ]
+        }
+      ]
     }
   ]
 }
