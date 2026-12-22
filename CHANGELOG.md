@@ -4,19 +4,20 @@ All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
 ## 0.3.0 - 2026-12-22
 
-### added
+### Added
 
-- add reqcoon init and uninstall lifecycle commands (SRQ-HRN-093)
+- Add `reqcoon init` (`[--yes] [--ide <ide>] [--dry-run] [--json]`) to preview or apply machine setup: register `tools.reqcoon` (including MCP agent permissions) in `cmoniq-tools.json` and install compiled IDE skills.
+- Add `reqcoon uninstall` (`[--ide <ide>] [--dry-run] [--json]`) to remove installed `reqcoon` skills and unregister `tools.reqcoon` from `cmoniq-tools.json` while keeping `.specify/` and `.reqcoon/` intact.
 
-### fixed
+### Fixed
 
-- resolve symlinks via realpathSync in CLI entrypoint guards (SRQ-HRN-093)
-- report not-audited or unknown in check_drift overallState instead of aligned (SRQ-REQ-008, SRQ-REQ-041)
+- Resolve symlinks via `realpathSync` in CLI entrypoint guards so globally installed npm bin symlinks invoke `reqcoon` and `reqcoon-records-access` reliably.
+- Report `not-audited` or `unknown` in `check_drift` `overallState` instead of `aligned` when audited requirements are missing or indeterminate.
 
 ### Documentation
 
-- document reqcoon init and uninstall commands (SRQ-HRN-093)
-- document check_drift overallState precedence in bridge-answers (SRQ-REQ-008, SRQ-REQ-041)
+- Document `reqcoon init` and `reqcoon uninstall` in `README.md`, `docs/quickstart.md`, `docs/reference.md`, and `llms.txt`.
+- Document `check_drift` `overallState` precedence in `docs/bridge-answers.md`.
 
 ## 0.2.0 - 2026-12-21
 
