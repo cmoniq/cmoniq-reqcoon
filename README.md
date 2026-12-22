@@ -10,7 +10,7 @@
 <p align="center"><strong>Track every requirement from product intent to code, tests, and docs in a zero-config local graph — catching drift, gaps, and stale human reviews automatically.</strong></p>
 
 <p align="center">
-  <img src="./assets/badges.svg" alt="FSL-1.1-ALv2 · Node.js >= 22 · Report-Only · Read-Only MCP" width="602" />
+  <img src="./assets/badges.svg" alt="Apache-2.0 · Node.js >= 22 · Report-Only · Read-Only MCP" width="586" />
 </p>
 
 <p align="center">
@@ -145,7 +145,7 @@ reqcoon ui                                         # 5. Open the interactive Top
 ## License
 
 > [!NOTE]
-> Licensed under **Functional Source License 1.1 (`FSL-1.1-ALv2`)** — 100% readable source running locally on your machine, free for personal and internal work use, converting automatically to Apache-2.0 two years after each release.
+> Licensed under **Apache License 2.0 (`Apache-2.0`)** — free, local, open source software running on your machine.
 
 ---
 

@@ -3,14 +3,14 @@
   "tool": "reqcoon",
   "version": "0.1.0",
   "sourceRizzdeck": "rizzdeck/rizzdeck.json",
-  "inputHash": "7cb212f428196c08010e8f57feb86bf96c15af9aad61c1a6f75103bdfdd0eaa8",
+  "inputHash": "c750c05824bbc246295541aed8ec2d5ed4b67555ca14bfe5745173f10f9594a1",
   "readOnly": true,
   "skills": [
     {
       "id": "req-house-style",
       "title": "Simon's House Style for Requirements",
       "description": "How Simon wants his requirements written and brought to approval - few rows, no rows for principles or the obvious, combined rows, no decision and no other row named in a row, outcome-level VIS, PRQs and epics, rows that name a capability and not its caller, the simplest mechanism, a proposed adjustment when a detail makes the code disproportionately hard, his wording kept, and the draft-and-approve loop. Use whenever a VIS, PRQ, epic, use case or SRQ is written or reviewed for Simon; where it differs from general requirement practice, it wins.",
-      "license": "FSL-1.1-ALv2",
+      "license": "Apache-2.0",
       "always": false,
       "priority": "high",
       "triggers": [

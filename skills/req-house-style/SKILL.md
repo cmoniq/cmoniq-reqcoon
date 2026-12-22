@@ -1,7 +1,7 @@
 ---
 name: "req-house-style"
 description: "How Simon wants his requirements written and brought to approval - few rows, no rows for principles or the obvious, combined rows, no decision and no other row named in a row, outcome-level VIS, PRQs and epics, rows that name a capability and not its caller, the simplest mechanism, a proposed adjustment when a detail makes the code disproportionately hard, his wording kept, and the draft-and-approve loop. Use whenever a VIS, PRQ, epic, use case or SRQ is written or reviewed for Simon; where it differs from general requirement practice, it wins."
-license: "FSL-1.1-ALv2"
+license: "Apache-2.0"
 ---
 
 # Simon's House Style for Requirements
