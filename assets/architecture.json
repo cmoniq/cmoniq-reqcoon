@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "theme": "ligne-claire",
+  "title": "reqcoon Local Traceability Graph",
+  "subtitle": "Report-only alignment linking specs, code, tests, and signed human reviews",
+  "ariaLabel": "reqcoon ecosystem: Markdown Specs govern Code Tests and Docs, feeding Topology Cockpit and Read-Only MCP over a shared SQLite graph",
+  "footer": {
+    "label": "Orthogonal Statuses",
+    "detail": "Automated alignment never overwrites human review sign-off",
+    "accent": "teal"
+  },
+  "archetype": "ecosystem",
+  "nodes": [
+    {
+      "id": "specs",
+      "label": "Markdown Specs",
+      "badge": "INTENT",
+      "lines": [
+        "VIS -> PRQ -> UC -> SRQ",
+        "ontology & textHash"
+      ],
+      "accent": "cobalt"
+    },
+    {
+      "id": "proof",
+      "label": "Code, Tests & Docs",
+      "badge": "ARTEFACTS",
+      "lines": [
+        "linked file hashes",
+        "declared test suites"
+      ],
+      "accent": "emerald"
+    },
+    {
+      "id": "cockpit",
+      "label": "Topology Cockpit",
+      "badge": "HUMAN REVIEW",
+      "lines": [
+        "signed human reviews",
+        "orthogonal status sets"
+      ],
+      "accent": "teal"
+    },
+    {
+      "id": "mcp",
+      "label": "Read-Only MCP",
+      "badge": "AGENT BRIDGE",
+      "lines": [
+        "5 lookup tools only",
+        "explicit project allowlist"
+      ],
+      "accent": "violet"
+    }
+  ],
+  "edges": [
+    {
+      "from": "specs",
+      "to": "proof",
+      "label": "governs",
+      "accent": "cobalt"
+    },
+    {
+      "from": "specs",
+      "to": "cockpit",
+      "label": "textHash + chain",
+      "accent": "teal"
+    },
+    {
+      "from": "proof",
+      "to": "mcp",
+      "label": "drift & gaps",
+      "accent": "emerald"
+    },
+    {
+      "from": "cockpit",
+      "to": "mcp",
+      "label": "shared SQLite",
+      "bidirectional": true,
+      "accent": "violet"
+    }
+  ]
+}

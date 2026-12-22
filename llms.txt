@@ -9,6 +9,7 @@ Local-first, strictly report-only requirement traceability engine, content-hash 
 - [Quickstart](docs/quickstart.md): 5-minute install, copy-paste agent setup prompt, core commands, and Topology Cockpit usage.
 - [Technical Reference](docs/reference.md): Complete CLI commands (`reqcoon`, `reqcoon-records`, `reqcoon-records-access`), two-status alignment model, JSON workspace/project manifests, ontology lookup, read-only MCP bridge, and records store.
 - [Install skill](skills/install-reqcoon/SKILL.md): Self-contained bootstrap procedure for install, `init`, `doctor`, `update`, and `uninstall`.
+- [Architecture diagram spec](assets/architecture.json): Machine-readable local traceability graph (Markdown specs, code/tests/docs, Topology Cockpit, read-only MCP bridge).
 
 ## Core Commands
 - `reqcoon report [--root <dir>] [--json]`

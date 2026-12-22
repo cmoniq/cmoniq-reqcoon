@@ -39,6 +39,11 @@
 - **Surface** — `reqcoon report` · `reqcoon search` · `reqcoon show <ID...>` · `reqcoon ontology` · `reqcoon test` · `reqcoon ui` / `cockpit` · `reqcoon mcp --readonly` / `bridge` · `reqcoon propose` · `reqcoon config migrate` · `reqcoon init` / `uninstall` · `reqcoon-records` / `reqcoon-records-access` → [Interface Surface](#interface-surface)
 <!-- /generated -->
 
+<!-- diagram-spec: ./assets/architecture.json -->
+<p align="center">
+  <img src="./assets/architecture.svg" alt="reqcoon ecosystem: Markdown Specs govern Code Tests and Docs, feeding Topology Cockpit and Read-Only MCP over a shared SQLite graph" width="840" />
+</p>
+
 ```text
 WITHOUT reqcoon — scattered spec docs and stale checklists:
   specs drift from code -> tests fail or move -> nobody knows which human review still holds
