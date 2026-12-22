@@ -2,7 +2,11 @@
 
 All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
-## 0.2.1 - 2026-12-22
+## 0.3.0 - 2026-12-22
+
+### added
+
+- add reqcoon init and uninstall lifecycle commands (SRQ-HRN-093)
 
 ### fixed
 
@@ -11,6 +15,7 @@ All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
 ### Documentation
 
+- document reqcoon init and uninstall commands (SRQ-HRN-093)
 - document check_drift overallState precedence in bridge-answers (SRQ-REQ-008, SRQ-REQ-041)
 
 ## 0.2.0 - 2026-12-21
