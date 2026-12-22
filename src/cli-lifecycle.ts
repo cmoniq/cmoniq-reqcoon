@@ -266,6 +266,17 @@ export async function runLifecycleCommand(
   const ideRaw = readFlag(rest, "--ide")
   let ide: ReqcoonIde | undefined
   if (rest.includes("--ide")) {
+    if (cmd === "uninstall") {
+      reportRefusal(
+        [
+          'REFUSED: "reqcoon uninstall" does not accept "--ide".',
+          "Uninstall always removes all recorded reqcoon skills/rizzplays and unregisters tools.reqcoon.",
+          "Way out: reqcoon uninstall [--purge] [--dry-run] [--json]",
+        ].join("\n"),
+        eventOf("reqcoon", "cli", "refused"),
+      )
+      return 2
+    }
     if (!ideRaw) {
       reportRefusal(unknownIdeRefusal(cmd, "(missing)"), eventOf("reqcoon", "cli", "refused"))
       return 2
@@ -318,7 +329,6 @@ export async function runLifecycleCommand(
     env,
     dryRun,
     purge: rest.includes("--purge"),
-    ...(ide === undefined ? {} : { ide }),
   })
   if (asJson) await writeOut(`${JSON.stringify(result, null, 2)}\n`)
   else printResult(renderReqcoonUninstall(result))

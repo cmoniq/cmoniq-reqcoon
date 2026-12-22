@@ -55,7 +55,7 @@ The package installs three binaries (`reqcoon` / `alignment`, `reqcoon-records`,
 | `reqcoon init` | `[--yes] [--ide <ide>] [--dry-run] [--json]` | Preview or apply machine setup: register `tools.reqcoon` (including MCP agent permissions) in `cmoniq-tools.json` and install compiled IDE skills via `@cmoniq/cmoniq-rizzler` |
 | `reqcoon update` | `[--ide <ide>] [--dry-run] [--json]` | Refresh `tools.reqcoon` registry metadata and compiled IDE skills idempotently |
 | `reqcoon doctor` | `[--ide <ide>] [--json]` | Verify shipped rizzdeck, `tools.reqcoon` registry entry, and installed IDE skills |
-| `reqcoon uninstall` | `[--purge] [--ide <ide>] [--dry-run] [--json]` | Remove installed `reqcoon` skills/rizzplays and unregister `tools.reqcoon` from `cmoniq-tools.json` (`--purge` also deletes user `~/.config/reqcoon/config.json`; `.specify/` and `.reqcoon/` stay intact) |
+| `reqcoon uninstall` | `[--purge] [--dry-run] [--json]` | Remove installed `reqcoon` skills/rizzplays and unregister `tools.reqcoon` from `cmoniq-tools.json` (`--purge` also deletes user `~/.config/reqcoon/config.json`; `.specify/` and `.reqcoon/` stay intact) |
 | `reqcoon reqflect` | `<command> [options]` | Delegate to the `reqflect` companion CLI |
 
 ### `reqcoon-records` & `reqcoon-records-access`

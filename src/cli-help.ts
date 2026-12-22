@@ -32,7 +32,7 @@ Usage:
   reqcoon init    [--yes] [--ide <ide>] [--dry-run] [--json]
   reqcoon update  [--ide <ide>] [--dry-run] [--json]
   reqcoon doctor  [--ide <ide>] [--json]
-  reqcoon uninstall [--purge] [--ide <ide>] [--dry-run] [--json]
+  reqcoon uninstall [--purge] [--dry-run] [--json]
   reqcoon reqflect <command> [options]
   reqcoon help
 

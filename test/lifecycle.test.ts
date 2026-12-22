@@ -100,9 +100,10 @@ describe("reqcoon init and reqcoon uninstall lifecycle", () => {
     assert.match(badInit.stderr, /^REFUSED:/)
     assert.match(badInit.stderr, /opencode/)
 
-    const badUninstall = run(["uninstall", "--ide", "emacs"])
+    const badUninstall = run(["uninstall", "--ide", "opencode"])
     assert.equal(badUninstall.code, 2)
     assert.match(badUninstall.stderr, /^REFUSED:/)
+    assert.match(badUninstall.stderr, /does not accept "--ide"/)
   })
 
   it("previews uninstall on --dry-run and removes skills + registry entry while preserving project files", () => {
@@ -117,7 +118,7 @@ describe("reqcoon init and reqcoon uninstall lifecycle", () => {
     writeFileSync(reqcoonCfg, "{}\n")
     writeFileSync(devSkill, "# developer skill\n")
 
-    const dry = run(["uninstall", "--ide", "opencode", "--dry-run", "--json"], workspace)
+    const dry = run(["uninstall", "--dry-run", "--json"], workspace)
     assert.equal(dry.code, 0, dry.stderr)
     const dryReport = JSON.parse(dry.stdout) as {
       ok: boolean
@@ -132,7 +133,7 @@ describe("reqcoon init and reqcoon uninstall lifecycle", () => {
     assert.equal(existsSync(skillFile), true)
     assert.ok(readCmoniqToolsRegistry(registryPath).tools["reqcoon"])
 
-    const removed = run(["uninstall", "--ide", "opencode", "--json"], workspace)
+    const removed = run(["uninstall", "--json"], workspace)
     assert.equal(removed.code, 0, removed.stderr)
     const report = JSON.parse(removed.stdout) as {
       ok: boolean

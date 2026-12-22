@@ -76,13 +76,17 @@ test("reqcoon init, doctor --json, update, and uninstall --purge obey the 4-comm
     mkdirSync(join(machine.xdgConfig, "reqcoon"), { recursive: true })
     writeFileSync(userConfig, '{"ok":true}\n', "utf8")
 
-    const uninstallKeep = run(machine.env, ["uninstall", "--ide", "claude-code", "--json"])
+    const refusedIde = run(machine.env, ["uninstall", "--ide", "claude-code", "--json"])
+    assert.equal(refusedIde.status, 2)
+    assert.match(refusedIde.stderr, /does not accept "--ide"/)
+
+    const uninstallKeep = run(machine.env, ["uninstall", "--json"])
     assert.equal(uninstallKeep.status, 0, uninstallKeep.stderr)
     assert.equal(existsSync(userConfig), true, "uninstall without --purge must keep user config")
     const afterKeep = JSON.parse(readFileSync(machine.registryPath, "utf8")) as { tools: Record<string, unknown> }
     assert.equal(afterKeep.tools["reqcoon"], undefined)
 
-    const uninstallPurge = run(machine.env, ["uninstall", "--purge", "--ide", "claude-code", "--json"])
+    const uninstallPurge = run(machine.env, ["uninstall", "--purge", "--json"])
     assert.equal(uninstallPurge.status, 0, uninstallPurge.stderr)
     const purgePayload = JSON.parse(uninstallPurge.stdout) as { purged: string[] }
     assert.deepEqual(purgePayload.purged, [userConfig])
