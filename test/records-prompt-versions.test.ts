@@ -199,33 +199,40 @@ test("prompt-version filtering works across SQLite, HTTP, RecordsClient, and fai
         boundary.close()
       }
 
-      // Older peer advertising only benchmarkRecordsV1 must fail closed with RecordsCapabilityError.
-      const legacyClient = new RecordsClient({
-        endpoint: http.url,
-        access: SAMPLE_ACCESS.cli.token,
-        fetchImpl: async (input, init) => {
-          const url = typeof input === "string" ? input : input.toString()
-          if (url.endsWith("/records/version")) {
-            return new Response(
-              JSON.stringify({
-                ok: true,
-                value: {
-                  protocolVersion: 1,
-                  schemaVersion: 1,
-                  operations: ["health", "version", "putRecord", "getRecord", "listRecords"],
-                  capabilities: ["benchmarkRecordsV1"],
-                },
-              }),
-              { status: 200, headers: { "content-type": "application/json" } },
-            )
-          }
-          return fetch(input, init)
-        },
+      // Older peer advertising only benchmarkRecordsV1 fails closed on listPromptVersions, prompt ID, and version-name queries.
+      const legacyHttp = await startRecordsHttpService({
+        service: Object.assign(Object.create(Object.getPrototypeOf(service)), service, {
+          version: async () => ({
+            protocolVersion: 1,
+            schemaVersion: 1,
+            operations: ["health", "version", "putRecord", "getRecord", "listRecords"],
+            capabilities: ["benchmarkRecordsV1"],
+          }),
+        }),
+        accesses: recordsAccessRegistry(Object.values(SAMPLE_ACCESS)),
       })
-      await assert.rejects(
-        () => legacyClient.listPromptVersions({ system: "cmoniq-site" }),
-        (error: unknown) => error instanceof RecordsCapabilityError && error.kind === "schema_version",
-      )
+      try {
+        const legacyClient = new RecordsClient({ endpoint: legacyHttp.url, access: SAMPLE_ACCESS.cli.token })
+        await assert.rejects(
+          () => legacyClient.listPromptVersions({ system: "cmoniq-site" }),
+          (error: unknown) => error instanceof RecordsCapabilityError && error.kind === "schema_version",
+        )
+        const legacyBoundary = await openBenchmarkRecords("benchhound", {
+          endpoint: legacyHttp.url,
+          access: SAMPLE_ACCESS.benchhound.token,
+        })
+        await assert.rejects(
+          () => legacyBoundary.read({ id: a.id }),
+          (error: unknown) => error instanceof RecordsCapabilityError && error.kind === "schema_version",
+        )
+        await assert.rejects(
+          () => legacyBoundary.read({ kind: "system-version", system: "reqcoon", name: "0.4.0" }),
+          (error: unknown) => error instanceof RecordsCapabilityError && error.kind === "schema_version",
+        )
+        legacyBoundary.close()
+      } finally {
+        await legacyHttp.close()
+      }
     } finally {
       await http.close()
       store.close()

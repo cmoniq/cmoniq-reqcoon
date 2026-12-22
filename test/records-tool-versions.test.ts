@@ -296,3 +296,26 @@ test("version CLI set, resolve, and list work against the local workspace store"
     rmSync(repo.path, { recursive: true, force: true })
   }
 })
+
+test("RecordsClient retries once on stale keep-alive socket reset without queueing", async () => {
+  let calls = 0
+  const client = new RecordsClient({
+    endpoint: "http://127.0.0.1:1",
+    access: SAMPLE_ACCESS.cli.token,
+    fetchImpl: async () => {
+      calls += 1
+      if (calls === 1) {
+        const err = new TypeError("fetch failed")
+        ;(err as { cause?: unknown }).cause = { code: "UND_ERR_SOCKET" }
+        throw err
+      }
+      return new Response(
+        JSON.stringify({ ok: true, value: { ok: true, backend: "sqlite" } }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      )
+    },
+  })
+  const health = await client.health()
+  assert.equal(health.ok, true)
+  assert.equal(calls, 2)
+})

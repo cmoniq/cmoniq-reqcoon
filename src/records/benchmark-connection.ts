@@ -200,6 +200,8 @@ function assertPromptVersions(version: RecordsServiceVersion): void {
 function asksForPromptVersions(query: BenchmarkRecordsQuery): boolean {
   return (
     query.kind === "prompt-version" ||
+    (query.id !== undefined && query.id.startsWith("prompt-version:")) ||
+    query.name !== undefined ||
     query.promptId !== undefined ||
     query.version !== undefined ||
     query.profile !== undefined ||

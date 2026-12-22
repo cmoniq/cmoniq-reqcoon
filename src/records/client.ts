@@ -74,6 +74,19 @@ export interface RecordsDelivery {
   readonly record: RecordsRecord
 }
 
+/** Whether a fetch error is a closed/reset pooled keep-alive socket safe to retry once. */
+function isStaleSocketError(error: unknown): boolean {
+  const codeOf = (value: unknown): string | undefined => {
+    if (typeof value !== "object" || value === null) return undefined
+    const code = (value as { code?: unknown }).code
+    return typeof code === "string" ? code : undefined
+  }
+  const code =
+    codeOf(error) ??
+    codeOf((error as { cause?: unknown } | null)?.cause)
+  return code === "UND_ERR_SOCKET" || code === "ECONNRESET" || code === "EPIPE"
+}
+
 /** Turn the kind of a failure back into the failure it belongs to. */
 function toError(kind: RecordsErrorKind, message: string, issues: readonly RecordsIssue[]): RecordsError {
   switch (kind) {
@@ -147,9 +160,8 @@ export class RecordsClient {
 
   /** The call of the operation, without the line of the boundary. */
   private async ask<T>(operation: RecordsOperation, body: unknown): Promise<T> {
-    let response: Response
-    try {
-      response = await this.fetchImpl(`${this.endpoint}${recordsOperationPath(operation)}`, {
+    const send = (): Promise<Response> =>
+      this.fetchImpl(`${this.endpoint}${recordsOperationPath(operation)}`, {
         method: "POST",
         headers: {
           authorization: `Bearer ${this.access}`,
@@ -161,8 +173,19 @@ export class RecordsClient {
         body: JSON.stringify(body ?? {}),
         signal: AbortSignal.timeout(this.timeoutMs),
       })
-    } catch {
-      throw new RecordsUnavailableError("the service of the records could not be reached")
+    let response: Response
+    try {
+      response = await send()
+    } catch (error) {
+      // Retry once on a stale closed keep-alive socket (every operation is idempotent).
+      if (!isStaleSocketError(error)) {
+        throw new RecordsUnavailableError("the service of the records could not be reached")
+      }
+      try {
+        response = await send()
+      } catch {
+        throw new RecordsUnavailableError("the service of the records could not be reached")
+      }
     }
 
     const answer = (await response.json().catch(() => undefined)) as
