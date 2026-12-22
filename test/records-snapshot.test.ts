@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { buildSystemVersionSnapshot, RecordsSnapshotError } from "../src/records/snapshot.js"
-import { GitReadError, resolveCommitSha } from "../src/records/git.js"
+import { GitReadError, resolveCommitSha, resolveRepositoryRoot } from "../src/records/git.js"
 
 /**
  * The snapshot of a system version, made from a real repository.
@@ -219,6 +219,31 @@ test("a missing repository or commit is an error", () => {
       (error: unknown) => error instanceof GitReadError,
     )
   } finally {
+    rmSync(repo.path, { recursive: true, force: true })
+  }
+})
+
+test("a missing git binary fails loudly instead of claiming the path is not a git repository", () => {
+  const repo = makeRepository()
+  const savedPath = process.env.PATH
+  try {
+    process.env.PATH = ""
+    assert.throws(
+      () => resolveRepositoryRoot(repo.path),
+      (error: unknown) =>
+        error instanceof GitReadError &&
+        /git could not be executed/i.test(error.message) &&
+        /ENOENT/i.test(error.message),
+    )
+    assert.throws(
+      () => resolveCommitSha(repo.path, "HEAD"),
+      (error: unknown) =>
+        error instanceof GitReadError &&
+        /git could not be executed/i.test(error.message) &&
+        /ENOENT/i.test(error.message),
+    )
+  } finally {
+    process.env.PATH = savedPath
     rmSync(repo.path, { recursive: true, force: true })
   }
 })

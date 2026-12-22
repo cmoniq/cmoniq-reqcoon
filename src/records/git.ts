@@ -34,7 +34,10 @@ function runGit(repoPath: string, args: readonly string[]): GitOutcome {
     maxBuffer: 64 * 1024 * 1024,
   })
   if (result.error) {
-    return { ok: false, stdout: "", stderr: result.error.message }
+    throw new GitReadError(
+      "git",
+      `git could not be executed for ${repoPath}: ${result.error.message}`,
+    )
   }
   return {
     ok: result.status === 0,
@@ -66,6 +69,10 @@ export function resolveRepositoryRoot(repoPath: string): string {
   const outcome = runGit(repoPath, ["rev-parse", "--show-toplevel"])
   const root = outcome.stdout.trim()
   if (!outcome.ok || root === "") {
+    const detail = outcome.stderr.trim()
+    if (detail !== "" && !/not a git repository/i.test(detail)) {
+      throw new GitReadError("the repository", `git failed for ${repoPath}: ${detail}`)
+    }
     throw new GitReadError(
       "the repository",
       `${repoPath} is not inside a git repository`,
@@ -111,7 +118,13 @@ export function readFileAtCommit(repoPath: string, sha: string, path: string): B
   const result = spawnSync("git", ["-C", repoPath, "show", `${sha}:${path}`], {
     maxBuffer: 64 * 1024 * 1024,
   })
-  if (result.error || result.status !== 0) {
+  if (result.error) {
+    throw new GitReadError(
+      "git",
+      `git could not be executed for ${repoPath}: ${result.error.message}`,
+    )
+  }
+  if (result.status !== 0) {
     throw new GitReadError(
       `the file ${path}`,
       `the file ${path} is not in the commit ${sha}`,
