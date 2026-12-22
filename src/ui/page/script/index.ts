@@ -16,6 +16,8 @@ import { SCRIPT_EXPLANATION } from "./explanation.js"
 import { SCRIPT_EXTENSIONS } from "./extensions.js"
 import { SCRIPT_FILTERS } from "./filters.js"
 import { SCRIPT_INFO_DIALOG } from "./info-dialog.js"
+import { SCRIPT_INSTRUCTION_PANEL } from "./instruction-panel.js"
+import { SCRIPT_NODE_DETAIL_ARTEFACTS } from "./node-detail-artefacts.js"
 import { SCRIPT_NODE_DETAIL } from "./node-detail.js"
 import { SCRIPT_OVERHEAD_PROJECTOR } from "./overhead-projector.js"
 import { SCRIPT_OVERVIEW } from "./overview.js"
@@ -64,6 +66,8 @@ export function pageScript(
     SCRIPT_EXTENSIONS,
     SCRIPT_EXPLANATION,
     SCRIPT_NODE_DETAIL,
+    SCRIPT_NODE_DETAIL_ARTEFACTS,
+    SCRIPT_INSTRUCTION_PANEL,
     SCRIPT_PROPOSALS,
     SCRIPT_PANELS,
     SCRIPT_OVERVIEW,

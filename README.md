@@ -10,7 +10,7 @@
 <p align="center"><strong>Track every requirement from product intent to code, tests, and docs in a zero-config local graph — catching drift, gaps, and stale human reviews automatically.</strong></p>
 
 <p align="center">
-  <img src="./assets/badges.svg" alt="FSL-1.1-ALv2 · Node.js >= 20 · Report-Only · Read-Only MCP" width="602" />
+  <img src="./assets/badges.svg" alt="FSL-1.1-ALv2 · Node.js >= 22 · Report-Only · Read-Only MCP" width="602" />
 </p>
 
 <p align="center">
@@ -104,7 +104,7 @@ tracehound summary --program reqcoon --json
 
 ## Get Started
 
-Requires **Node.js >= 20**. Runs 100% locally against your repository's Markdown requirements and JSON alignment manifests.
+Requires **Node.js >= 22**. Runs 100% locally against your repository's Markdown requirements and JSON alignment manifests.
 
 ```bash
 npm install -g @cmoniq/cmoniq-reqcoon              # 1. Install reqcoon globally

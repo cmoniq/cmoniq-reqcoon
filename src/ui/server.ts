@@ -1,38 +1,22 @@
 import { randomBytes } from "node:crypto"
-import type { IncomingMessage } from "node:http"
 import type { AddressInfo } from "node:net"
-import { loadSystemManifest } from "../core/manifest.js"
 import { evaluateWorkspace } from "../core/report.js"
 import { loadRattorneyOngoing } from "../core/rattorney-bridge.js"
-import type { EvaluatedSrqNode } from "../core/types.js"
-import { expectedRecordId, RECORDS_SCHEMA_VERSION } from "../records/model.js"
-import type { RecordsHumanAlignmentReviewRecord } from "../records/review-model.js"
-import {
-  RECORDS_SERVICE_URL_ENV,
-  readRecordsAs,
-  writeRecordsRecord,
-} from "../records/records-connection.js"
-import { assertSwitchWindowClosed, switchWindowPath } from "../records/switch-window.js"
-import { renderCockpitHtml } from "./page.js"
-import {
-  CockpitLogin,
-  cockpitClearedSessionCookie,
-  cockpitSessionCookie,
-  cockpitSessionIdFromCookie,
-  renderCockpitLoginPage,
-} from "./login.js"
+import { RECORDS_SERVICE_URL_ENV, readRecordsAs } from "../records/records-connection.js"
 import { recordsAccessDirectory } from "../records/access-config.js"
+import { createRequestServer } from "../logging/http-request.js"
+import { ROUTE_SRQ_MAP, srqsForRoute } from "../reqflect-map.js"
+import { handleAlignmentReview } from "./alignment-review-endpoint.js"
 import { loadCockpitDeveloperAccess } from "./cockpit-access.js"
-import { findReviewableRequirements } from "./review-rules.js"
-import { parseReviewRequest } from "./review-request.js"
-import { handleRequirementReview } from "./requirement-review-endpoint.js"
+import { readJson, sendJson, sendWriteError } from "./http-json.js"
+import { CockpitLogin, cockpitSessionIdFromCookie, renderCockpitLoginPage } from "./login.js"
+import { handleCockpitLogin, handleCockpitLogout } from "./login-endpoint.js"
+import { renderCockpitHtml } from "./page.js"
 import { handleProposalDecision } from "./proposal-endpoint.js"
 import { proposalReplayGuard } from "./proposal-guard.js"
 import { proposalViewsOfWorkspace } from "./proposal-view.js"
-import { readJson, sendJson, sendWriteError } from "./http-json.js"
-import { createRequestServer } from "../logging/http-request.js"
 import { createReqflectMount } from "./reqflect-mount.js"
-import { ROUTE_SRQ_MAP, srqsForRoute } from "../reqflect-map.js"
+import { handleRequirementReview } from "./requirement-review-endpoint.js"
 
 export interface StartCockpitServerOptions {
   readonly workspaceRoot: string
@@ -73,17 +57,6 @@ export interface RunningCockpitServer {
   close(): Promise<void>
 }
 
-/**
- * The address of the client that the server sees.
- *
- * The lockout of the wrong logins counts this address. A header cannot change it: a
- * proxy in front of the Cockpit is one client for the lockout, and a visitor that
- * writes a header chooses nothing.
- */
-function clientAddress(req: IncomingMessage): string {
-  return req.socket.remoteAddress ?? "unknown"
-}
-
 export async function startCockpitServer(options: StartCockpitServerOptions): Promise<RunningCockpitServer> {
   const host = options.host ?? "127.0.0.1"
   const port = options.port ?? 0
@@ -115,12 +88,6 @@ export async function startCockpitServer(options: StartCockpitServerOptions): Pr
     ...(options.reqflectModule ? { modulePath: options.reqflectModule } : {}),
   })
 
-  // The ongoing work of `rattorney` is read from its service with the read-only access.
-  // A service that cannot be read leaves the work unavailable — the Cockpit never
-  // depends on it.
-  //
-  // The records are shown to the developer that is logged in and to nobody else: an
-  // open page of the Cockpit shows the requirements and the links of the workspace.
   // The records of the service. While the service is away the local cache answers, so
   // that the reviews of the last visit are still there. The guard of the replay holds a
   // queued decision back when the facts of its proposal have changed since it was made.
@@ -213,164 +180,46 @@ export async function startCockpitServer(options: StartCockpitServerOptions): Pr
       }
 
       if (urlPath === "/login") {
-        const body = (await readJson(req)) as { user?: unknown; password?: unknown }
-        const attempt = body.password
-        const outcome = login.login(
-          typeof body.user === "string" ? body.user : "",
-          typeof attempt === "string" ? attempt : "",
-          clientAddress(req),
-        )
-        if (!outcome.ok) {
-          const error =
-            outcome.reason === "locked"
-              ? "Too many wrong logins. Try again later."
-              : outcome.reason === "no-credential"
-                ? "The Cockpit has no login configured."
-                : "Wrong name or password."
-          sendJson(res, outcome.reason === "locked" ? 429 : 401, { ok: false, error })
-          return
-        }
-        const ttl = Math.max(1, Math.floor(login.sessionTtlMs / 1000))
-        res.writeHead(200, {
-          "Content-Type": "application/json; charset=utf-8",
-          "Cache-Control": "no-store",
-          "Set-Cookie": cockpitSessionCookie(outcome.session, ttl),
-        })
-        res.end(JSON.stringify({ ok: true, clientId: outcome.session.clientId }))
+        await handleCockpitLogin(req, res, login)
         return
       }
 
       if (urlPath === "/logout") {
-        login.logout(cockpitSessionIdFromCookie(req.headers.cookie))
-        res.writeHead(200, {
-          "Content-Type": "application/json; charset=utf-8",
-          "Cache-Control": "no-store",
-          "Set-Cookie": cockpitClearedSessionCookie(),
-        })
-        res.end(JSON.stringify({ ok: true }))
+        handleCockpitLogout(req, res, login)
         return
       }
 
-      // The review is the one thing a human does in the Cockpit, and it goes into the
-      // service of the records — never into a file.
-      if (urlPath === "/api/review") {
-        // Only the developer that is logged in may record a review: the review is the one
-        // thing a human does in the Cockpit. Without a login the Cockpit shows the
-        // requirements and the links of the workspace and changes nothing.
+      // Only the developer that is logged in may record reviews or proposal decisions.
+      if (
+        urlPath === "/api/review" ||
+        urlPath === "/api/requirement-review" ||
+        urlPath === "/api/proposal-decision"
+      ) {
         if (!session) {
           sendJson(res, 401, { ok: false, error: "The developer must be logged in at /login." })
           return
         }
         try {
-          const parsed = parseReviewRequest(await readJson(req))
-          if (!parsed.ok) {
-            sendJson(res, 400, { ok: false, error: parsed.error })
-            return
-          }
-          const request = parsed.value
-
-          const current = await buildReport(Boolean(session))
-          const sys = current.systems.find((s) => s.id === request.systemId)
-          if (!sys) {
-            sendJson(res, 404, { ok: false, error: `Unknown system "${request.systemId}"` })
-            return
-          }
-
-          const byId = new Map(sys.srqs.map((s) => [s.id, s]))
-          let targets: readonly EvaluatedSrqNode[]
-          if (request.srqIds) {
-            const unknown = request.srqIds.filter((id) => !byId.has(id))
-            if (unknown.length > 0) {
-              sendJson(res, 400, { ok: false, error: `Unknown requirement ids: ${unknown.join(", ")}`, unknownSrqIds: unknown })
-              return
-            }
-            // The decision of the developer is recorded as it is: the evidence against it
-            // stays visible next to the review, it never refuses the review.
-            targets = request.srqIds.map((id) => byId.get(id)!)
-          } else {
-            // Without an explicit selection a fulfilment covers every requirement the
-            // evidence does not speak against; a violation may be recorded for any
-            // requirement.
-            targets = request.status === "fulfilled" ? findReviewableRequirements(sys.srqs, sys.findings) : sys.srqs
-          }
-
-          const now = new Date().toISOString()
-          const records: RecordsHumanAlignmentReviewRecord[] = targets.map((s) => {
-            const content = {
-              schemaVersion: RECORDS_SCHEMA_VERSION,
-              kind: "human-alignment-review" as const,
-              system: sys.id,
-              srq: s.id,
-              status: request.status,
-              reviewedAt: now,
-              reviewer: "simon",
-              ...(request.note ? { note: request.note } : {}),
-              srqHash: s.srqHash,
-              implHash: s.implHash,
-              testHash: s.testHash,
-              docHash: s.docHash,
-            }
-            return { id: expectedRecordId(content), ...content }
-          })
-          let queued = 0
-          for (const record of records) {
-            assertSwitchWindowClosed(switchWindowPath())
-            // The review goes into the service of the records when one is configured, and
-            // into the local store of the workspace when none is.
-            const result = await writeRecordsRecord("developer", record, {
-              ...recordsWay,
-              directory: accessDirectory,
-              workspaceRoot: options.workspaceRoot,
-            })
-            if (result.outcome === "queued") queued++
-          }
-          sendJson(res, 200, {
-            ok: true,
-            count: records.length,
-            queued,
-            report: await buildReport(Boolean(session)),
-          })
-        } catch (err) {
-          sendWriteError(res, err)
-        }
-        return
-      }
-
-      // The requirement review is the second thing a human does in the Cockpit: it says
-      // whether the requirement itself is good, while the alignment review says whether
-      // the product fulfils it. Neither one refuses the other (SRQ-REQ-070).
-      if (urlPath === "/api/requirement-review") {
-        // Only the developer that is logged in may record a review.
-        if (!session) {
-          sendJson(res, 401, { ok: false, error: "The developer must be logged in at /login." })
-          return
-        }
-        try {
-          const answer = await handleRequirementReview(await readJson(req), {
-            workspaceRoot: options.workspaceRoot,
-            records: recordsWay,
-            buildReport,
-          })
-          sendJson(res, answer.status, answer.payload)
-        } catch (err) {
-          sendWriteError(res, err)
-        }
-        return
-      }
-
-      // A proposal is decided by the developer alone: the decision goes into the service
-      // of the records, or into the local outbox when the service is away (SRQ-REQ-078).
-      if (urlPath === "/api/proposal-decision") {
-        if (!session) {
-          sendJson(res, 401, { ok: false, error: "The developer must be logged in at /login." })
-          return
-        }
-        try {
-          const answer = await handleProposalDecision(await readJson(req), {
-            workspaceRoot: options.workspaceRoot,
-            records: recordsWay,
-            buildState,
-          })
+          const body = await readJson(req)
+          const answer =
+            urlPath === "/api/review"
+              ? await handleAlignmentReview(body, {
+                  workspaceRoot: options.workspaceRoot,
+                  accessDirectory,
+                  records: recordsWay,
+                  buildReport,
+                })
+              : urlPath === "/api/requirement-review"
+                ? await handleRequirementReview(body, {
+                    workspaceRoot: options.workspaceRoot,
+                    records: recordsWay,
+                    buildReport,
+                  })
+                : await handleProposalDecision(body, {
+                    workspaceRoot: options.workspaceRoot,
+                    records: recordsWay,
+                    buildState,
+                  })
           sendJson(res, answer.status, answer.payload)
         } catch (err) {
           sendWriteError(res, err)

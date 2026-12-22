@@ -24,7 +24,7 @@ Requirements drift silently when specification tables, code files, tests, and hu
 
 ## 5-Minute Install
 
-Requires **Node.js >= 20**.
+Requires **Node.js >= 22**.
 
 ```bash
 # 1. Install globally and initialize skills + Cmoniq tool registry entry

@@ -46,7 +46,7 @@
     "compile:check": "rizzler compile --check"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   },
   "dependencies": {
     "@cmoniq/cmoniq-config": "^0.2.0",
