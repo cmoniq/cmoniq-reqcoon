@@ -2,6 +2,17 @@
 
 All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
+## 0.2.1 - 2026-12-22
+
+### fixed
+
+- resolve symlinks via realpathSync in CLI entrypoint guards (SRQ-HRN-093)
+- report not-audited or unknown in check_drift overallState instead of aligned (SRQ-REQ-008, SRQ-REQ-041)
+
+### Documentation
+
+- document check_drift overallState precedence in bridge-answers (SRQ-REQ-008, SRQ-REQ-041)
+
 ## 0.2.0 - 2026-12-21
 
 ### Added
