@@ -18,6 +18,7 @@ import {
 } from "./offline-cache.js"
 import type { RecordsReplayGuard } from "./offline-cache.js"
 import type { RecordsRecord } from "./model.js"
+import { WRITER_CLIENT_BY_KIND } from "./records-sync.js"
 import {
   groupRecords,
   readWorkspaceRecords,
@@ -144,6 +145,7 @@ export async function readRecordsAs(
   }
   return readRecordsWithFallback({
     ...options,
+    clientId,
     endpoint: connection.endpoint,
     access: connection.access,
   })
@@ -151,6 +153,12 @@ export async function readRecordsAs(
 
 /** The settings of a reading that has the local cache behind it. */
 export interface ReadRecordsFallbackOptions {
+  /** Optional reader client id so outbox replay routes each record kind to its rightful writer. */
+  readonly clientId?: RecordsClientId
+  /** Optional access directory used to look up writer credentials during outbox replay. */
+  readonly directory?: string
+  /** Optional single-client access file; when set, records owned by other clients stay pending. */
+  readonly accessFile?: string
   /** Where the service listens — without it the local cache answers. */
   readonly endpoint?: string
   /** The access of the client — without it the local cache answers. */
@@ -187,18 +195,44 @@ export async function readRecordsWithFallback(
   if (!options.endpoint || !options.access) {
     return cachedRecords(store, options.reason ?? "no records service is configured")
   }
-  const client = new RecordsClient({
-    endpoint: options.endpoint,
-    access: options.access,
-    cache: store,
-    timeoutMs: options.timeoutMs ?? RECORDS_TIMEOUT_MS,
-    ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
-  })
-  // What waited in the outbox goes to the service first: a record that waited belongs to
-  // the answer of this read, not to the next one.
+  const timeoutMs = options.timeoutMs ?? RECORDS_TIMEOUT_MS
+  const makeClient = (access: string): RecordsClient =>
+    new RecordsClient({
+      endpoint: options.endpoint!,
+      access,
+      cache: store,
+      timeoutMs,
+      ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+    })
+  const client = makeClient(options.access)
+  const writerClients = new Map<RecordsClientId, RecordsClient | null>()
+  if (options.clientId !== undefined) writerClients.set(options.clientId, client)
+  const resolveWriterClient = (record: RecordsRecord): RecordsClient | undefined => {
+    if (options.clientId === undefined) return client
+    const writerId = WRITER_CLIENT_BY_KIND[record.kind]
+    if (writerClients.has(writerId)) return writerClients.get(writerId) ?? undefined
+    // Never deliver another role's queued record under a single-client reader token.
+    if (options.accessFile !== undefined) {
+      writerClients.set(writerId, null)
+      return undefined
+    }
+    const writerConn = recordsConnection(writerId, {
+      endpoint: options.endpoint,
+      ...(options.directory === undefined ? {} : { directory: options.directory }),
+    })
+    const writerClient = writerConn ? makeClient(writerConn.access) : null
+    writerClients.set(writerId, writerClient)
+    return writerClient ?? undefined
+  }
+  // What waited in the outbox goes to the service first: each record is sent under its
+  // rightful writer role, or skipped if this caller lacks that role's credential.
   await replayQueuedRecords(
     store,
-    async (record) => (await client.putRecord(record)).outcome,
+    async (record) => {
+      const writer = resolveWriterClient(record)
+      if (!writer) return "skipped"
+      return (await writer.putRecord(record)).outcome
+    },
     options.guard,
   )
   const records = await readWorkspaceRecords({

@@ -8,6 +8,7 @@ import { makeRecordsToken, recordsAccessRegistry, writeRecordsAccessFile } from 
 import type { RecordsAccess } from "../src/records/access.js"
 import { startRecordsHttpService } from "../src/records/http-service.js"
 import { offlineStore, queueRecord } from "../src/records/offline-cache.js"
+import { readRecordsAs } from "../src/records/records-connection.js"
 import { syncRecordsService } from "../src/records/records-sync.js"
 import { RecordsService } from "../src/records/service.js"
 import type { RecordsRecord } from "../src/records/model.js"
@@ -263,6 +264,59 @@ describe("the sync of the records with the service of the records (SRQ-REQ-064)"
       rmSync(workspace, { recursive: true, force: true })
       rmSync(cacheRoot, { recursive: true, force: true })
       rmSync(accessDirectory, { recursive: true, force: true })
+    }
+  })
+
+  it("readRecordsAs(developer) replays queued audit reports as reqoncile and never parks them under developer", async () => {
+    const workspace = makeTempDir("reqcoon-read-ws-")
+    const cacheRoot = makeTempDir("reqcoon-read-cache-")
+    const fullAccessDir = makeTempDir("reqcoon-read-access-full-")
+    const devOnlyAccessDir = makeTempDir("reqcoon-read-access-dev-")
+    const developer: RecordsAccess = { clientId: "developer", token: makeRecordsToken() }
+    const reqoncile: RecordsAccess = { clientId: "reqoncile", token: makeRecordsToken() }
+    writeRecordsAccessFile(fullAccessDir, developer)
+    writeRecordsAccessFile(fullAccessDir, reqoncile)
+    writeRecordsAccessFile(devOnlyAccessDir, developer)
+    const memory = new MemoryRecordsStore()
+    const service = new RecordsService({ store: memory })
+    const http = await startRecordsHttpService({
+      service,
+      accesses: recordsAccessRegistry([developer, reqoncile]),
+    })
+    try {
+      const store = offlineStore({ workspaceRoot: workspace, env: { [REQCOON_CACHE_DIR_ENV]: cacheRoot } })
+      const audit = auditReportFor(
+        { id: "SRQ-REQ-064", srqHash: "srq-hash", impl: [], tests: [], docs: [] },
+        { system: "reqcoon", result: "aligned", auditedAt: "2026-12-22T10:00:00.000Z" },
+      )
+      queueRecord(store, audit)
+
+      // 1. With only developer access available, reading as developer must leave the audit-report pending (never parked).
+      await readRecordsAs("developer", {
+        endpoint: http.url,
+        directory: devOnlyAccessDir,
+        workspaceRoot: workspace,
+        env: { [REQCOON_CACHE_DIR_ENV]: cacheRoot },
+      })
+      const afterDevOnly = store.outbox.get(RECORDS_COLLECTION, audit.id)
+      assert.equal(afterDevOnly?.state, "pending", "developer read must never park a queued audit-report")
+
+      // 2. With both developer and reqoncile accesses in the directory, reading as developer delivers the audit-report as reqoncile.
+      const records = await readRecordsAs("developer", {
+        endpoint: http.url,
+        directory: fullAccessDir,
+        workspaceRoot: workspace,
+        env: { [REQCOON_CACHE_DIR_ENV]: cacheRoot },
+      })
+      assert.equal(records.available, true)
+      assert.equal(records.auditReports.length, 1)
+      assert.equal(store.outbox.get(RECORDS_COLLECTION, audit.id), undefined)
+    } finally {
+      await http.close()
+      rmSync(workspace, { recursive: true, force: true })
+      rmSync(cacheRoot, { recursive: true, force: true })
+      rmSync(fullAccessDir, { recursive: true, force: true })
+      rmSync(devOnlyAccessDir, { recursive: true, force: true })
     }
   })
 })

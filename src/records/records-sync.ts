@@ -17,7 +17,7 @@ import type { CachedReqcoonStore } from "../store/sync.js"
  * or decisions as `developer` instead of sending every record as `developer`.
  * The benchmark records are delivered as `benchhound`, the only client that holds their right.
  */
-const WRITER_CLIENT_BY_KIND: Readonly<Record<RecordsRecordKind, RecordsClientId>> = {
+export const WRITER_CLIENT_BY_KIND: Readonly<Record<RecordsRecordKind, RecordsClientId>> = {
   "audit-report": "reqoncile",
   "system-version": "recorder",
   "test-report": "recorder",

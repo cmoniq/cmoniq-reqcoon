@@ -145,7 +145,7 @@ export type RecordsReplayGuard = (
  */
 export async function replayQueuedRecords(
   store: CachedReqcoonStore,
-  put: (record: RecordsRecord) => Promise<RecordsPutOutcome>,
+  put: (record: RecordsRecord) => Promise<RecordsPutOutcome | "skipped">,
   guard?: RecordsReplayGuard,
 ): Promise<{ written: number; pending: number; parked: number }> {
   const outboxes = store.listOutboxes()
@@ -180,7 +180,7 @@ export async function replayQueuedRecords(
         continue
       }
     }
-    let outcome: RecordsPutOutcome
+    let outcome: RecordsPutOutcome | "skipped"
     try {
       outcome = await put(mapped)
     } catch (error) {
@@ -193,6 +193,7 @@ export async function replayQueuedRecords(
       })
       continue
     }
+    if (outcome === "skipped") continue
     if (outcome === "queued") break
     store.snapshot.putDoc(RECORDS_COLLECTION, mapped.id, mapped)
     outbox.remove(RECORDS_COLLECTION, entry.recordId)
