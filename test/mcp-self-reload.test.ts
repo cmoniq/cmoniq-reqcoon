@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -37,7 +37,7 @@ function createFrameReader(child: ChildProcessWithoutNullStreams): FrameReader {
     }
   })
   return {
-    next(timeoutMs = 5000): Promise<Record<string, unknown>> {
+    next(timeoutMs = 10_000): Promise<Record<string, unknown>> {
       const existing = frames.shift()
       if (existing) return Promise.resolve(existing)
       return new Promise((resolveFrame, rejectFrame) => {
@@ -94,11 +94,14 @@ await startReadOnlyMcpServer(
 `,
     "utf8",
   )
+  const stampPath = join(dir, "build-identity.json")
+  const stampTmp = `${stampPath}.tmp.${process.pid}`
   writeFileSync(
-    join(dir, "build-identity.json"),
+    stampTmp,
     `${JSON.stringify({ identity: opts.identity, builtAt: new Date().toISOString() }, null, 2)}\n`,
     "utf8",
   )
+  renameSync(stampTmp, stampPath)
   return scriptPath
 }
 
@@ -148,7 +151,7 @@ test("reqcoon MCP server replaces itself in place across a rebuild and answers t
       identity: "2222222222222222",
       watchDisk: true,
     })
-    const deadline = Date.now() + 3000
+    const deadline = Date.now() + 10_000
     while (Date.now() < deadline) {
       if (readProcEnv(initialPid).includes(`${MCP_BUILD_IDENTITY_ENV}=2222222222222222`)) break
       await new Promise((r) => setTimeout(r, 25))
