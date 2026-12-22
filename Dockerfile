@@ -1,34 +1,24 @@
-# Build context: the root of the export of the release (the npm workspaces root and the
-# packages of 08_devOps_projects). The packages are workspaces of that root, so they are
-# installed together and the tools resolve each other through the root.
-# Lives under /app so /workspace stays free for the read-only inputs mount.
+# Standalone container image for @cmoniq/cmoniq-reqcoon.
+# Build context: this package directory (or the mirrored cmoniq/cmoniq-reqcoon repository).
+# Lives under /app so /workspace stays free for read-only workspace inputs mounts.
 FROM node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS builder
 
 WORKDIR /app
-COPY package.json package-lock.json /app/
-COPY 08_devOps_projects /app/08_devOps_projects
+COPY package.json tsconfig.json ./
+COPY src ./src
 
-RUN npm ci --ignore-scripts \
- && for pkg in cmoniq-config cmon-logging reqcoon; do \
-      (cd "/app/08_devOps_projects/$pkg" && npx --no-install tsc); \
-    done \
+RUN npm install --ignore-scripts --no-audit --no-fund \
+ && npx --no-install tsc \
  && npm prune --omit=dev
 
 FROM node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS runtime
 
 ENV NODE_ENV=production
-WORKDIR /app/08_devOps_projects/reqcoon
+WORKDIR /app
 
-COPY --from=builder /app/node_modules /app/node_modules
-RUN rm -rf /app/node_modules/@cmoniq && mkdir -p /app/node_modules/@cmoniq \
- && ln -s /app/08_devOps_projects/cmoniq-config /app/node_modules/@cmoniq/cmoniq-config \
- && ln -s /app/08_devOps_projects/cmon-logging /app/node_modules/@cmoniq/cmoniq-logging
-COPY --from=builder /app/08_devOps_projects/cmoniq-config/package.json /app/08_devOps_projects/cmoniq-config/package.json
-COPY --from=builder /app/08_devOps_projects/cmoniq-config/dist /app/08_devOps_projects/cmoniq-config/dist
-COPY --from=builder /app/08_devOps_projects/cmon-logging/package.json /app/08_devOps_projects/cmon-logging/package.json
-COPY --from=builder /app/08_devOps_projects/cmon-logging/dist /app/08_devOps_projects/cmon-logging/dist
-COPY --from=builder /app/08_devOps_projects/reqcoon/package.json /app/08_devOps_projects/reqcoon/package.json
-COPY --from=builder /app/08_devOps_projects/reqcoon/dist/src /app/08_devOps_projects/reqcoon/dist/src
+COPY --from=builder /app/package.json ./package.json
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/dist/src ./dist/src
 
 ARG VERSION=0.0.0
 ARG REVISION=unknown
