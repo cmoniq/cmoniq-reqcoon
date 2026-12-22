@@ -2,6 +2,28 @@
 
 All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
+## 0.5.0 - 2026-12-22
+
+### Added
+
+- Add real tool version records and immutable prompt version tracking (`version` and `prompt` CLI surfaces, storage, and client APIs).
+- Add `update`, `doctor`, and `uninstall --purge` lifecycle commands, declarative `mcpServer` registration, delegated `reqcoon ide` CLI support, and the compiled `install-reqcoon` bootstrap skill.
+- Serialize workspace landing audit planning and warn on untracked incomplete requirements in `reqcoon report`.
+
+### Changed
+
+- Relicense `@cmoniq/cmoniq-reqcoon` from FSL-1.1-ALv2 to Apache-2.0, update package `homepage` to `https://cmoniq.eu/#tool-reqcoon`, add thin GitHub Actions CI workflow and live npm/CI badges, and require `@cmoniq/cmoniq-config` `^0.4.0` and `@cmoniq/cmoniq-ide-adapter` `^0.7.0`.
+
+### Fixed
+
+- Fail closed on prompt and version-name queries and retry stale sockets cleanly.
+- Refuse the unsupported `--ide` flag on `reqcoon uninstall`.
+- Install `git` in the runtime `Dockerfile` and surface `git` spawn errors explicitly.
+
+### Documentation
+
+- Document tool versions, immutable prompt versions, lifecycle commands, serialized landing audits, untracked incomplete requirement warnings, aligned Clean Uninstall instructions, and an embedded architecture diagram.
+
 ## 0.4.0 - 2026-12-22
 
 ### added
