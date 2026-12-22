@@ -3,7 +3,8 @@ import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import test, { describe } from "node:test"
+import test, { beforeEach, describe } from "node:test"
+import { useTestCache } from "./cache-env.js"
 import {
   LandingRecordsError,
   readLandingRecordsRules,
@@ -34,6 +35,10 @@ import { MemoryRecordsStore } from "./records-memory-store.js"
  * commit, the audits of the changed nodes, the audits that are off by default and the
  * failures that are warnings) live here.
  */
+
+beforeEach(() => {
+  useTestCache()
+})
 
 /** A repository of its own, with the rules of the records of a landing. */
 function makeRepo(rules: unknown): string {

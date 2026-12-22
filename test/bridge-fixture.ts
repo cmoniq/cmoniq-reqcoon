@@ -28,12 +28,16 @@ export interface CliResult {
   readonly stderr: string
 }
 
+import { REQCOON_CACHE_DIR_ENV } from "../src/store/index.js"
+import { useTestCache } from "./cache-env.js"
+
 /** Run the command line over a real pipe — without a service of the records. */
 export function runCli(args: string[], stdinText?: string): Promise<CliResult> {
+  const cacheDir = process.env[REQCOON_CACHE_DIR_ENV]?.trim() || useTestCache()
   return new Promise<CliResult>((resolve, reject) => {
     const child = spawn(process.execPath, [CLI, ...args], {
       stdio: ["pipe", "pipe", "pipe"],
-      env: { ...process.env, REQCOON_RECORDS_URL: "" },
+      env: { ...process.env, REQCOON_RECORDS_URL: "", [REQCOON_CACHE_DIR_ENV]: cacheDir },
     })
     let stdout = ""
     let stderr = ""

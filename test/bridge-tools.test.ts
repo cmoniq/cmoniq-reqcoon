@@ -1,8 +1,13 @@
-import test from "node:test"
+import test, { beforeEach } from "node:test"
 import assert from "node:assert/strict"
 import { rmSync } from "node:fs"
 import { handleMcpMessage } from "../src/bridge/mcp-server.js"
 import { emptyWorkspace, runCli } from "./bridge-fixture.js"
+import { useTestCache } from "./cache-env.js"
+
+beforeEach(() => {
+  useTestCache()
+})
 
 /**
  * The tools of the bridge — the MCP server and the command line over real pipes.

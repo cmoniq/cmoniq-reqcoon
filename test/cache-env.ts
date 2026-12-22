@@ -14,11 +14,24 @@ import { REQCOON_CACHE_DIR_ENV } from "../src/store/index.js"
  * The cache of the test is removed when the process ends: the cache of a test is the
  * scratch of the test, and the scratch of a test does not stay behind.
  */
+const allocatedDirs = new Set<string>()
+let exitHookRegistered = false
+
+function registerCleanupHook(): void {
+  if (exitHookRegistered) return
+  exitHookRegistered = true
+  process.on("exit", () => {
+    for (const dir of allocatedDirs) {
+      rmSync(dir, { recursive: true, force: true })
+    }
+    allocatedDirs.clear()
+  })
+}
+
 export function useTestCache(): string {
   const dir = mkdtempSync(join(tmpdir(), "reqcoon-test-cache-"))
+  allocatedDirs.add(dir)
+  registerCleanupHook()
   process.env[REQCOON_CACHE_DIR_ENV] = dir
-  process.on("exit", () => {
-    rmSync(dir, { recursive: true, force: true })
-  })
   return dir
 }

@@ -3,7 +3,8 @@ import { execFileSync, spawnSync } from "node:child_process"
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, relative } from "node:path"
-import test from "node:test"
+import test, { beforeEach } from "node:test"
+import { useTestCache } from "./cache-env.js"
 import { reqcoonProjectSummary } from "../src/bridge/readonly-bridge.js"
 import { systemVersionFor } from "../src/core/system-version.js"
 import {
@@ -19,6 +20,10 @@ import type { WorkspaceRecords } from "../src/records/workspace-records.js"
 import { emptyWorkspace, runCli } from "./bridge-fixture.js"
 
 /** Proves chronological latestVersion, multi-project landing snapshots, cross-repo snapshots, and MCP allowlist separation. */
+
+beforeEach(() => {
+  useTestCache()
+})
 
 const SRQ_TABLE = (id: string, text: string) =>
   `| ID | Requirement | Verification | Serves | State |\n|---|---|---|---|---|\n| ${id} | ${text} | Test. | UC-001 | verified |\n`
