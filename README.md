@@ -14,6 +14,12 @@
 </p>
 
 <p align="center">
+  <a href="https://www.npmjs.com/package/@cmoniq/cmoniq-reqcoon"><img src="https://img.shields.io/npm/v/%40cmoniq%2Fcmoniq-reqcoon?style=flat-square&amp;color=0EB39C&amp;label=npm" alt="npm version" /></a>
+  &nbsp;
+  <a href="https://github.com/cmoniq/cmoniq-reqcoon/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/cmoniq/cmoniq-reqcoon/ci.yml?branch=main&amp;style=flat-square&amp;label=CI" alt="CI status" /></a>
+</p>
+
+<p align="center">
   <a href="docs/quickstart.md"><strong>Quickstart</strong></a>
   &nbsp;&middot;&nbsp;
   <a href="docs/reference.md"><strong>Technical Reference</strong></a>
