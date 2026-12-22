@@ -1,5 +1,7 @@
 #!/usr/bin/env node
+import { realpathSync } from "node:fs"
 import { createInterface } from "node:readline"
+import { pathToFileURL } from "node:url"
 import {
   asksForUsage,
   levelUsage,
@@ -191,10 +193,17 @@ async function runAccessCommand(args: readonly string[]): Promise<number> {
   return 0
 }
 
-const isMain =
-  process.argv[1]?.endsWith("access-cli.js") ||
-  process.argv[1]?.endsWith("reqcoon-records-access")
-if (isMain) {
+function isDirectEntrypoint(): boolean {
+  const entry = process.argv[1]
+  if (!entry) return false
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(entry)).href
+  } catch {
+    return false
+  }
+}
+
+if (isDirectEntrypoint()) {
   void runRecordsAccessCli(process.argv.slice(2)).then((code) => {
     closeLogger(code)
     process.exitCode = code

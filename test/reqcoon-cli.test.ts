@@ -1,7 +1,9 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { handleMcpMessage } from "../src/bridge/mcp-server.js"
 
@@ -217,4 +219,27 @@ test("reqcoon CLI, records CLI, and MCP server report the version from package.j
   assert.ok(mcpInit && "result" in mcpInit)
   const serverInfo = (mcpInit.result as { serverInfo: { version: string } }).serverInfo
   assert.equal(serverInfo.version, expected)
+})
+
+test("reqcoon and reqcoon-records-access CLIs run when invoked through renamed symlinks", () => {
+  const pkgPath = fileURLToPath(new URL("../../package.json", import.meta.url))
+  const expected = (JSON.parse(readFileSync(pkgPath, "utf8")) as { version: string }).version
+  const dir = mkdtempSync(join(tmpdir(), "reqcoon-symlink-"))
+  try {
+    const cliTarget = fileURLToPath(new URL(TOOLS[0].binary, import.meta.url))
+    const cliLink = join(dir, "custom-reqcoon-alias")
+    symlinkSync(cliTarget, cliLink)
+    const cliResult = spawnSync(process.execPath, [cliLink, "version"], { encoding: "utf8" })
+    assert.equal(cliResult.status, 0, cliResult.stderr)
+    assert.equal(cliResult.stdout.trim(), expected)
+
+    const accessTarget = fileURLToPath(new URL(TOOLS[2].binary, import.meta.url))
+    const accessLink = join(dir, "custom-access-alias")
+    symlinkSync(accessTarget, accessLink)
+    const accessResult = spawnSync(process.execPath, [accessLink, "--help"], { encoding: "utf8" })
+    assert.equal(accessResult.status, 0, accessResult.stderr)
+    assert.ok(accessResult.stdout.includes("reqcoon-records-access"), accessResult.stdout)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
