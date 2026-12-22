@@ -2,6 +2,7 @@ import {
   RECORDS_ERROR_KINDS,
   RECORDS_PROTOCOL_VERSION,
   BENCHMARK_RECORDS_CAPABILITY,
+  PROMPT_VERSIONS_CAPABILITY,
   recordsOperationPath,
 } from "./protocol.js"
 import type { RecordsErrorKind, RecordsOperation } from "./protocol.js"
@@ -28,6 +29,7 @@ import {
 } from "./benchmark-reads.js"
 import type { BenchmarkReadRequest, BenchmarkRecordsPage } from "./benchmark-reads.js"
 import { expectedRecordId, type RecordsRecord, type RecordsRecordContent } from "./model.js"
+import { supportsPromptVersions } from "./prompt-model.js"
 import { offlineStore, queueRecord, readPendingRecords } from "./offline-cache.js"
 import { optionalLogger } from "../logging/logger.js"
 import { traceHeaders } from "../logging/trace.js"
@@ -103,6 +105,7 @@ export class RecordsClient {
   private readonly workspaceRoot?: string
   private cache?: CachedReqcoonStore
   private benchmarkRecords?: boolean
+  private promptVersions?: boolean
 
   constructor(options: RecordsClientOptions) {
     this.endpoint = options.endpoint.replace(/\/+$/, "")
@@ -246,6 +249,24 @@ export class RecordsClient {
         `the peer does not offer ${BENCHMARK_RECORDS_CAPABILITY}, so it cannot serve the benchmark records`,
       )
     }
+  }
+
+  /** The peer must name `promptVersionsV1` before serving `prompt-version` queries. */
+  private async requirePromptVersions(): Promise<void> {
+    if (this.promptVersions === undefined) {
+      this.promptVersions = supportsPromptVersions(await this.version())
+    }
+    if (!this.promptVersions) {
+      throw new RecordsCapabilityError(
+        `the peer does not offer ${PROMPT_VERSIONS_CAPABILITY}, so it cannot serve prompt versions`,
+      )
+    }
+  }
+
+  /** Read one page of `prompt-version` records, failing closed on older peers. */
+  async listPromptVersions(request: Omit<RecordsListRequest, "kind"> = {}): Promise<RecordsPage> {
+    await this.requirePromptVersions()
+    return await this.call<RecordsPage>("listRecords", { ...request, kind: "prompt-version" })
   }
 
   /** The records that wait for the service — every one of them is provisional. */

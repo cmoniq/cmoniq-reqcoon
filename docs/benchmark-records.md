@@ -21,7 +21,15 @@ to the canonical `benchhound` contract bundle without duplicating schemas.
   The large binary artifacts stay external and are named by their hash.
 - **Query filters:** `listRecords` adds `setupId` (selecting runs) and `runId` (selecting
   events) across both remote and local SQLite stores, preserving pagination and explicit
-  delivery status — with the read side of the records (`SRQ-REQ-084`).
+  delivery status — with the read side of the records (`SRQ-REQ-084`). `BenchmarkRecordsBoundary`
+  also accepts `system` + `name` (for resolving canonical tool releases, `SRQ-REQ-089`) and
+  `promptId` / `version` / `profile` / `ide` (for `prompt-version` lookups, failing closed on
+  peers without `promptVersionsV1`, `SRQ-REQ-090`).
+- **Optional version bindings on `benchmark-setup`:** Each task may carry an optional
+  `promptVersionId` (`prompt-version:<sha256>`) and each component in `settings.components[]`
+  (plus `runner` / `ide`) may carry an optional `systemVersionId` (`system-version:<sha256>`).
+  When present, `reqcoon` validates that each referenced record exists, has the right kind, and
+  belongs to an authorized system (`SRQ-REQ-090`).
 - **Vision prerequisite:** Native versioned vision entities above PRQs are tracked separately
   in rattorney task `t-a22d46`.
 

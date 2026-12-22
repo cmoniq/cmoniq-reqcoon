@@ -225,6 +225,7 @@ function replayDepth(entry: OutboxEntry): number {
   const record = entry.latest as { kind?: unknown } | undefined
   switch (record?.kind) {
     case "system-version":
+    case "prompt-version":
       return 0
     case "benchmark-setup":
     case "proposal":

@@ -24,6 +24,7 @@ import {
   checkBenchmarkRunShape,
   checkBenchmarkSetupShape,
 } from "./benchmark-shapes.js"
+import { checkPromptVersionShape } from "./prompt-shapes.js"
 
 /**
  * The checks a record must pass before the service stores it.
@@ -66,6 +67,8 @@ function buildRecord(
       return checkBenchmarkRunShape(input, issues)
     case "benchmark-event":
       return checkBenchmarkEventShape(input, issues)
+    case "prompt-version":
+      return checkPromptVersionShape(input, issues)
   }
 }
 

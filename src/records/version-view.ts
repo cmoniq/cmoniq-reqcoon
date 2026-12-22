@@ -95,6 +95,12 @@ export function renderVersionView(view: RecordsVersionView): string {
   lines.push(`system version ${version.id}`)
   lines.push(`  system: ${version.system}`)
   lines.push(`  name: ${version.name ?? "(none)"}`)
+  if (version.packageName || version.packageVersion) {
+    lines.push(`  package: ${version.packageName ?? "(unknown)"}@${version.packageVersion ?? "(unknown)"}`)
+  }
+  if (version.releaseTag) {
+    lines.push(`  release tag: ${version.releaseTag}`)
+  }
   for (const commit of version.commits) {
     lines.push(`  commit: ${commit.repository} ${commit.commit}`)
   }

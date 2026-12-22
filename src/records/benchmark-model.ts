@@ -62,6 +62,8 @@ export interface RecordsBenchmarkNamedVersion {
   readonly name: string
   /** The version of the part. */
   readonly version: string
+  /** Optional `system-version:<sha256>` record binding this component to an exact reqcoon snapshot. */
+  readonly systemVersionId?: string
 }
 
 /** One model that took part in the benchmark. */
@@ -108,6 +110,8 @@ export interface RecordsBenchmarkTask {
   readonly protocolDigest: string
   /** The dataset the task belongs to. */
   readonly dataset: string
+  /** Optional `prompt-version:<sha256>` record binding this task to an immutable prompt version. */
+  readonly promptVersionId?: string
 }
 
 /** The place an expectation of a benchmark comes from. */

@@ -22,6 +22,7 @@ import {
   sampleBenchmarkSetup,
   sampleBenchmarkStart,
 } from "./records-benchmark-samples.js"
+import { buildPromptVersionRecord } from "../src/records/prompt-model.js"
 
 /**
  * The rights of the clients, as the table of the plan says.
@@ -54,6 +55,7 @@ const KINDS = [
   "benchmark-setup",
   "benchmark-run",
   "benchmark-event",
+  "prompt-version",
 ] as const
 
 /** What every client may write, as the table of the plan says. */
@@ -70,6 +72,7 @@ const TABLE: Readonly<Record<string, Readonly<Record<RecordsRecordKind, boolean>
     "benchmark-setup": false,
     "benchmark-run": false,
     "benchmark-event": false,
+    "prompt-version": true,
   },
   agents: {
     "system-version": false,
@@ -83,6 +86,7 @@ const TABLE: Readonly<Record<string, Readonly<Record<RecordsRecordKind, boolean>
     "benchmark-setup": false,
     "benchmark-run": false,
     "benchmark-event": false,
+    "prompt-version": false,
   },
   cli: {
     "system-version": false,
@@ -96,6 +100,7 @@ const TABLE: Readonly<Record<string, Readonly<Record<RecordsRecordKind, boolean>
     "benchmark-setup": false,
     "benchmark-run": false,
     "benchmark-event": false,
+    "prompt-version": false,
   },
   recorder: {
     "system-version": true,
@@ -109,6 +114,7 @@ const TABLE: Readonly<Record<string, Readonly<Record<RecordsRecordKind, boolean>
     "benchmark-setup": false,
     "benchmark-run": false,
     "benchmark-event": false,
+    "prompt-version": true,
   },
   reqoncile: {
     "system-version": false,
@@ -122,6 +128,7 @@ const TABLE: Readonly<Record<string, Readonly<Record<RecordsRecordKind, boolean>
     "benchmark-setup": false,
     "benchmark-run": false,
     "benchmark-event": false,
+    "prompt-version": false,
   },
   marvin: {
     "system-version": false,
@@ -135,6 +142,7 @@ const TABLE: Readonly<Record<string, Readonly<Record<RecordsRecordKind, boolean>
     "benchmark-setup": false,
     "benchmark-run": false,
     "benchmark-event": false,
+    "prompt-version": false,
   },
   benchhound: {
     "system-version": false,
@@ -148,6 +156,7 @@ const TABLE: Readonly<Record<string, Readonly<Record<RecordsRecordKind, boolean>
     "benchmark-setup": true,
     "benchmark-run": true,
     "benchmark-event": true,
+    "prompt-version": true,
   },
 }
 
@@ -176,6 +185,18 @@ function recordOfKind(kind: RecordsRecordKind): RecordsRecord {
       return sampleBenchmarkRun(sampleBenchmarkSetup().id)
     case "benchmark-event":
       return sampleBenchmarkStart(sampleBenchmarkRun(sampleBenchmarkSetup().id).id)
+    case "prompt-version":
+      return buildPromptVersionRecord({
+        system: "reqcoon",
+        promptId: "discover-cmoniq",
+        promptClass: "discover",
+        version: "1.0.0",
+        profile: "default",
+        ide: "claude-code",
+        turns: ["Help me choose a Cmoniq tool."],
+        previous: null,
+        createdAt: "2026-12-22T18:00:00Z",
+      })
   }
 }
 

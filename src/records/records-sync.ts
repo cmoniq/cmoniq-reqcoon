@@ -29,6 +29,7 @@ export const WRITER_CLIENT_BY_KIND: Readonly<Record<RecordsRecordKind, RecordsCl
   "benchmark-setup": "benchhound",
   "benchmark-run": "benchhound",
   "benchmark-event": "benchhound",
+  "prompt-version": "developer",
 }
 
 /** The client roles tried in order when checking whether any sync access is configured. */

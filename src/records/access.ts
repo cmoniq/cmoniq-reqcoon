@@ -37,6 +37,7 @@ export const RECORDS_RIGHTS = [
   "proposal",
   "decision",
   "benchmark-record",
+  "prompt-version",
 ] as const
 
 /** One right. */
@@ -64,13 +65,21 @@ export type RecordsRight = (typeof RECORDS_RIGHTS)[number]
 export const RECORDS_RIGHTS_BY_CLIENT: Readonly<
   Record<RecordsClientId, readonly RecordsRight[]>
 > = {
-  developer: ["read", "review", "release-notes", "system-version-name", "proposal", "decision"],
+  developer: [
+    "read",
+    "review",
+    "release-notes",
+    "system-version-name",
+    "proposal",
+    "decision",
+    "prompt-version",
+  ],
   agents: ["read", "proposal"],
   cli: ["read", "proposal"],
-  recorder: ["read", "system-version", "test-report"],
+  recorder: ["read", "system-version", "test-report", "prompt-version"],
   reqoncile: ["read", "audit-report", "test-report"],
   marvin: ["read"],
-  benchhound: ["read", "benchmark-record"],
+  benchhound: ["read", "benchmark-record", "prompt-version"],
 }
 
 /** The right that writes a kind of record. */
@@ -86,6 +95,7 @@ export const RECORDS_RIGHT_OF_KIND: Readonly<Record<RecordsRecordKind, RecordsRi
   "benchmark-setup": "benchmark-record",
   "benchmark-run": "benchmark-record",
   "benchmark-event": "benchmark-record",
+  "prompt-version": "prompt-version",
 }
 
 /** The hash of a password, with the salt it was made with. */
@@ -153,7 +163,22 @@ export function isNameOnlyAddition(
       commits: sortCommits(record.commits),
       snapshot: record.snapshot ?? null,
     })
-  return base(stored) === base(incoming)
+  if (base(stored) !== base(incoming)) return false
+  if (
+    incoming.packageName !== undefined &&
+    stored.packageName !== undefined &&
+    incoming.packageName !== stored.packageName
+  ) {
+    return false
+  }
+  if (
+    incoming.packageVersion !== undefined &&
+    stored.packageVersion !== undefined &&
+    incoming.packageVersion !== stored.packageVersion
+  ) {
+    return false
+  }
+  return true
 }
 
 /**

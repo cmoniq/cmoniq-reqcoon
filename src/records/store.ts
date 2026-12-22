@@ -33,6 +33,16 @@ export interface RecordsListFilter {
   readonly kind?: RecordsRecordKind
   /** Only the records of this system. */
   readonly system?: string
+  /** Only the system versions with this canonical release name. */
+  readonly name?: string
+  /** Only the prompt versions with this prompt identifier. */
+  readonly promptId?: string
+  /** Only the prompt versions with this SemVer version. */
+  readonly version?: string
+  /** Only the prompt versions with this profile. */
+  readonly profile?: string
+  /** Only the prompt versions targeting this IDE. */
+  readonly ide?: string
   /** Only the records of these systems — for a client that may read its own projects. */
   readonly systems?: readonly string[]
   /** Only the records of these system versions — for a client that may read its own projects. */

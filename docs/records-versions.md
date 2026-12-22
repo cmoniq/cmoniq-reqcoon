@@ -11,10 +11,15 @@ the audit reports of the audits of it and the release notes the developer wrote 
 | `system` | The id of the system (the prefix of its requirements). |
 | `commits` | One entry per repository: the name of the repository and the full commit it points at. |
 | `snapshot` | The nodes of the commits and the links between them (optional). |
-| `name` | The name the developer gives the version (optional, added once). |
+| `name` | Canonical released version name (for example `0.5.0`, optional, added once, unique per `system`). |
+| `packageName` | Committed package name from `<project>/package.json` (optional, non-identity metadata). |
+| `packageVersion` | Committed package version from `<project>/package.json` (optional, non-identity metadata). |
+| `releaseTag` | Canonical release tag (for example `release/reqcoon-v0.5.0`, optional, added once). |
 
-**The identity of a version is its system and its commits.** The name and the snapshot are not
-part of it: the name may be added once, and the snapshot is fixed with the first write. A second
+**The identity of a version is its system and its commits.** The name, package metadata, release
+tag, and snapshot are not part of it: `name` and `releaseTag` may be added once (and `(system,
+name)` must be unique across commits of the same system — reusing a version name on another
+commit is refused with `409 conflict`), and the snapshot is fixed with the first write. A second
 write with the same commits and a different content is refused — the service compares the
 snapshot with the one that is stored and shows the difference.
 
@@ -104,6 +109,9 @@ The tool is `reqcoon-records` (the bin of the package). The service is named wit
 | `snapshot --system <id> --workspace <dir> [--repository name=path] [--commit <ref>] [--dry-run]` | Builds the snapshot of the version from the commits and sends it. | `recorder` |
 | `test --system <id> --workspace <dir> [--commit <ref>] [--dry-run]` | Runs the tests of the system and sends the report of the run. | `recorder` |
 | `release-notes --system-version <id> --file <path> [--name <text>] [--author <name>]` | Adds the name of the version and sends the release notes. | `developer` |
+| `version set --system <id> --name <semver> [--release-tag <tag>] [--system-version <id>] [--commit <ref>] [--workspace <dir>] [--json]` | Stamps a canonical version name and optional release tag onto a `system-version` (works with `--url` or local `.reqcoon/records.db`). | `developer` / `recorder` |
+| `version resolve --system <id> --name <semver> [--workspace <dir>] [--json]` | Resolves `(system, name)` directly to its stored `system-version` record. | `cli` |
+| `version list [--system <id>] [--named-only] [--workspace <dir>] [--json]` | Lists stored `system-version` records (optionally only named releases). | `cli` |
 | `show <version-id> [--json]` | Shows the version with everything it has and everything it does not have. | `cli` |
 
 `--dry-run` builds and prints the record without sending it.
@@ -115,6 +123,10 @@ The tool is `reqcoon-records` (the bin of the package). The service is named wit
 | `src/records/git.ts` | The reader of the commits: the sha of a ref, the paths at a commit, the content of a file at a commit. It never reads the working folder. |
 | `src/records/secret-check.ts` | The check that runs before something is sent: it knows the shapes of a credential. |
 | `src/records/snapshot.ts` | The builder of the snapshot of a version. |
+| `src/records/snapshot-package.ts` | Committed `packageName`/`packageVersion` extraction from `<project>/package.json`. |
+| `src/records/system-version-merge.ts` | Immutability and one-time release-metadata merge rules for `system-version`. |
+| `src/records/version-rules.ts` | Uniqueness enforcement for `(system, name)` across commits. |
+| `src/records/version-cli.ts` | `reqcoon-records version set\|resolve\|list` command handlers. |
 | `src/records/version-test-report.ts` | The builder of the report of a run. |
 | `src/records/version-view.ts` | The view of a version and its text. |
 | `src/records/records-cli.ts` | The command line. |
@@ -125,6 +137,7 @@ The tool is `reqcoon-records` (the bin of the package). The service is named wit
 | `test/records-secret-check.test.ts` | The check finds the credentials and never carries the content it found. |
 | `test/records-test-report.test.ts` | The report holds the run of the system and of every test; a failing test and a stopped run are never a pass; the same run has the same id. |
 | `test/records-version-view.test.ts` | The view shows what the version has; what is missing is named and never shown as good; a record of another version is not shown. |
+| `test/records-tool-versions.test.ts` | Committed package metadata capture, immutable `name`/`releaseTag` stamping, unique `(system, name)` enforcement, SQLite migration backfill, direct `(system, name)` lookup, and `version set\|resolve\|list`. |
 
 ## 8. What is not in this task
 

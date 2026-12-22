@@ -4,7 +4,8 @@ import { RecordsClient } from "./client.js"
 import type { RecordsDelivery } from "./client.js"
 import { RecordsCapabilityError, RecordsUnavailableError } from "./errors.js"
 import { openLocalRecords } from "./local-records.js"
-import { BENCHMARK_RECORDS_CAPABILITY } from "./protocol.js"
+import { BENCHMARK_RECORDS_CAPABILITY, PROMPT_VERSIONS_CAPABILITY } from "./protocol.js"
+import { supportsPromptVersions } from "./prompt-model.js"
 import {
   RECORDS_SERVICE_URL_ENV,
   recordsConnection,
@@ -38,6 +39,18 @@ export interface BenchmarkRecordsQuery {
   readonly id?: string
   /** Only the records of this kind. */
   readonly kind?: RecordsRecordKind
+  /** Only the records of this system. */
+  readonly system?: string
+  /** Only the system versions with this canonical release name. */
+  readonly name?: string
+  /** Only the prompt versions with this prompt identifier. */
+  readonly promptId?: string
+  /** Only the prompt versions with this SemVer version. */
+  readonly version?: string
+  /** Only the prompt versions with this profile. */
+  readonly profile?: string
+  /** Only the prompt versions targeting this IDE. */
+  readonly ide?: string
   /** Only the runs of this setup. */
   readonly setupId?: string
   /** Only the events of this run. */
@@ -75,6 +88,12 @@ export interface BenchmarkRecordsBoundary {
 function requestOf(query: BenchmarkRecordsQuery): BenchmarkReadRequest {
   return {
     ...(query.kind !== undefined ? { kind: query.kind } : {}),
+    ...(query.system !== undefined ? { system: query.system } : {}),
+    ...(query.name !== undefined ? { name: query.name } : {}),
+    ...(query.promptId !== undefined ? { promptId: query.promptId } : {}),
+    ...(query.version !== undefined ? { version: query.version } : {}),
+    ...(query.profile !== undefined ? { profile: query.profile } : {}),
+    ...(query.ide !== undefined ? { ide: query.ide } : {}),
     ...(query.setupId !== undefined ? { setupId: query.setupId } : {}),
     ...(query.runId !== undefined ? { runId: query.runId } : {}),
     ...(query.systemVersionId !== undefined ? { systemVersionId: query.systemVersionId } : {}),
@@ -171,11 +190,30 @@ async function readLocalRecords(
  * The capability is checked before the first read: an older peer fails closed with a
  * `schema_version` instead of answering a page of records that nobody can decode.
  */
+function assertPromptVersions(version: RecordsServiceVersion): void {
+  if (supportsPromptVersions(version)) return
+  throw new RecordsCapabilityError(
+    `the peer does not offer ${PROMPT_VERSIONS_CAPABILITY}, so it cannot serve prompt versions`,
+  )
+}
+
+function asksForPromptVersions(query: BenchmarkRecordsQuery): boolean {
+  return (
+    query.kind === "prompt-version" ||
+    query.promptId !== undefined ||
+    query.version !== undefined ||
+    query.profile !== undefined ||
+    query.ide !== undefined
+  )
+}
+
 async function readServiceRecords(
   client: RecordsClient,
   query: BenchmarkRecordsQuery,
 ): Promise<readonly BenchmarkDeliveredRecord[]> {
-  assertBenchmarkRecords(await client.version())
+  const version = await client.version()
+  assertBenchmarkRecords(version)
+  if (asksForPromptVersions(query)) assertPromptVersions(version)
   if (query.id !== undefined) {
     return [{ record: await client.getRecord(query.id), delivery: "stored", provisional: false }]
   }

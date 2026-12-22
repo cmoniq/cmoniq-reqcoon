@@ -67,6 +67,18 @@ export interface BenchmarkReadRequest {
   readonly systemVersionId?: string
   /** Only the records of this kind. */
   readonly kind?: RecordsRecordKind
+  /** Only the records of this system. */
+  readonly system?: string
+  /** Only the system versions with this canonical release name. */
+  readonly name?: string
+  /** Only the prompt versions with this prompt identifier. */
+  readonly promptId?: string
+  /** Only the prompt versions with this SemVer version. */
+  readonly version?: string
+  /** Only the prompt versions with this profile. */
+  readonly profile?: string
+  /** Only the prompt versions targeting this IDE. */
+  readonly ide?: string
   /** How many records the page may hold. */
   readonly limit?: number
   /** Where the page starts. */
@@ -88,6 +100,12 @@ export function supportsBenchmarkRecords(version: RecordsServiceVersion): boolea
 export function benchmarkListRequest(request: BenchmarkReadRequest): RecordsListRequest {
   return {
     ...(request.kind !== undefined ? { kind: request.kind } : {}),
+    ...(request.system ? { system: request.system } : {}),
+    ...(request.name ? { name: request.name } : {}),
+    ...(request.promptId ? { promptId: request.promptId } : {}),
+    ...(request.version ? { version: request.version } : {}),
+    ...(request.profile ? { profile: request.profile } : {}),
+    ...(request.ide ? { ide: request.ide } : {}),
     ...(request.systemVersionId ? { systemVersionId: request.systemVersionId } : {}),
     ...(request.setupId ? { setupId: request.setupId } : {}),
     ...(request.runId ? { runId: request.runId } : {}),
@@ -119,6 +137,30 @@ export function matchesBenchmarkRequest(
   if (request.runId !== undefined) {
     const runId = "runId" in record ? record.runId : undefined
     if (runId !== request.runId) return false
+  }
+  if (request.system !== undefined) {
+    const system = "system" in record ? record.system : undefined
+    if (system !== request.system) return false
+  }
+  if (request.name !== undefined) {
+    const name = "name" in record ? record.name : undefined
+    if (name !== request.name) return false
+  }
+  if (request.promptId !== undefined) {
+    const promptId = "promptId" in record ? record.promptId : undefined
+    if (promptId !== request.promptId) return false
+  }
+  if (request.version !== undefined) {
+    const version = "version" in record ? record.version : undefined
+    if (version !== request.version) return false
+  }
+  if (request.profile !== undefined) {
+    const profile = "profile" in record ? record.profile : undefined
+    if (profile !== request.profile) return false
+  }
+  if (request.ide !== undefined) {
+    const ide = "ide" in record ? record.ide : undefined
+    if (ide !== request.ide) return false
   }
   return true
 }

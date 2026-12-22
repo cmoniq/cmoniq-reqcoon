@@ -4,6 +4,7 @@ import {
   checkDigest,
   checkFields,
   checkLocalKey,
+  checkSystemVersionId,
   checkText,
   checkTextOrNothing,
 } from "./benchmark-fields.js"
@@ -113,13 +114,23 @@ function checkNamedVersion(
     return undefined
   }
   for (const key of Object.keys(value)) {
-    if (key !== "name" && key !== "version") {
+    if (key !== "name" && key !== "version" && key !== "systemVersionId") {
       issues.push({ field: `${field}.${key}`, expected: "a field of the part" })
       return undefined
     }
   }
   const name = checkText(value.name, `${field}.name`, issues)
   const version = checkText(value.version, `${field}.version`, issues)
-  if (!name || !version) return undefined
-  return { name, version }
+  const systemVersionId =
+    value.systemVersionId === undefined
+      ? undefined
+      : checkSystemVersionId(value.systemVersionId, `${field}.systemVersionId`, issues)
+  if (!name || !version || (value.systemVersionId !== undefined && !systemVersionId)) {
+    return undefined
+  }
+  return {
+    name,
+    version,
+    ...(systemVersionId !== undefined ? { systemVersionId } : {}),
+  }
 }

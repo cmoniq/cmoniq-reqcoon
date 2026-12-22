@@ -11,6 +11,7 @@ import {
   resolveCommitSha,
 } from "./git.js"
 import { checkRecordsSecrets } from "./secret-check.js"
+import { readPackageMetadataAtCommit } from "./snapshot-package.js"
 import { RECORDS_SCHEMA_VERSION, RECORDS_SNAPSHOT_NODE_KINDS, recordsContentId, recordsIdentityContent } from "./model.js"
 import type { RecordsSnapshotNode, RecordsSystemCommit, RecordsSystemVersionRecord } from "./model.js"
 
@@ -381,6 +382,7 @@ export function buildSystemVersionSnapshot(
     )
   }
 
+  const pkg = readPackageMetadataAtCommit(first.path, sha, manifest.root)
   const content = {
     kind: "system-version" as const,
     schemaVersion: RECORDS_SCHEMA_VERSION,
@@ -388,6 +390,7 @@ export function buildSystemVersionSnapshot(
     commits,
     snapshot: { nodes: nodes as readonly RecordsSnapshotNode[] },
     committedAt,
+    ...pkg,
   }
   const id = recordsContentId("system-version", recordsIdentityContent(content))
   return { ...content, id }

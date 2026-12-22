@@ -17,9 +17,10 @@ One service, one database, of its own:
   not the login, not the code.
 
 The records that live there are the ones the plan names: **system versions, release notes,
-audit reports, test reports, human requirement reviews and human alignment reviews**, and
-the **proposals of new requirement text with the decisions of the developer about them**
-(§2.7, §2.8), and the **benchmark records** of the v1 contract of `benchhound` (§2.9). What
+audit reports, test reports, human requirement reviews and human alignment reviews**, the
+**proposals of new requirement text with the decisions of the developer about them**
+(§2.7, §2.8), the **benchmark records** of the v1 contract of `benchhound` (§2.9), and
+immutable **prompt versions** (§2.10). What
 is *not* in the database: requirements,
 use cases, links, code, tests and documentation (they stay in Git), and the tasks, requests
 and incidents (they stay in `rattorney`).
@@ -34,7 +35,7 @@ Every record carries:
 | `kind` | which kind of record it is |
 | `id` | the identity of the record — see §2.11 |
 
-The eleven kinds:
+The twelve kinds:
 
 ### 2.1 System version (`system-version`)
 
@@ -46,7 +47,10 @@ and optionally a **snapshot** of these commits.
 | `system` | the system the version belongs to (`reqcoon`, `board`, …) |
 | `commits` | the exact commit of each repository: `{ repository, commit }` |
 | `snapshot?` | the snapshot of these commits: nodes with their text, their links and their hashes |
-| `name?` | an optional name for the version |
+| `name?` | canonical released version name (for example `0.5.0`, added once, unique per `system`) |
+| `packageName?` | committed package name from `<project>/package.json` (non-identity metadata) |
+| `packageVersion?` | committed package version from `<project>/package.json` (non-identity metadata) |
+| `releaseTag?` | canonical release tag (for example `release/reqcoon-v0.5.0`, added once) |
 
 - `HEAD` is stored as the commits that it points to — a branch name is never stored.
 - The snapshot holds **no code and no file content**: the nodes, their text, their links and
@@ -271,11 +275,36 @@ benchmark records work, so a client may be told that they exist. A client that n
 asks for the capability first, and a peer that does not name it is an older peer — an
 incompatibility, never an outage (§6).
 
-### 2.10 The kinds at a glance
+### 2.10 Prompt version (`prompt-version`)
+
+An immutable, versioned prompt definition belonging to a system (SRQ-REQ-090).
+
+| Field | Meaning |
+|---|---|
+| `system` | the system the prompt belongs to (for example `cmoniq-site` or `benchhound`) |
+| `promptId` | logical prompt identifier (for example `discover-cmoniq`) |
+| `promptClass` | prompt category (for example `discover`, `install-single`, `functional-trial`) |
+| `version` | SemVer version of the prompt (for example `1.0.0`) |
+| `profile` | prompt profile/variant (for example `default`, `strict`) |
+| `ide` | target IDE/runtime (for example `auto`, `claude-code`, `opencode`, `codex`) |
+| `turns` | ordered non-empty list of prompt turns |
+| `contentHash` | SHA-256 hex digest of `canonicalJson(turns)` — verified on ingest |
+| `expectedPromises?` | optional expected promise IDs asserted by functional trials |
+| `toolVersions?` | optional map of tool versions rendered into the prompt |
+| `previous` | predecessor `prompt-version:<sha256>` ID (must exist) or `null` |
+| `createdAt` | ISO-8601 UTC timestamp (excluded from identity so lockfile syncs are deterministic) |
+
+**What may change:** nothing. Reusing `(system, promptId, profile, ide, version)` for different
+content is refused with `409 conflict`; identical redelivery returns `unchanged`. Every prompt is
+scanned by `checkRecordsSecrets` before storage. The service advertises `promptVersionsV1` in
+`POST /records/version`, and clients requiring prompt versions fail closed with `schema_version`
+when talking to an older peer.
+
+### 2.11 The kinds at a glance
 
 | Kind | Identity | What may change |
 |---|---|---|
-| `system-version` | the commits of the repositories | the name may be added once |
+| `system-version` | the commits of the repositories | `name` and `releaseTag` may be added once (unique `(system, name)`) |
 | `release-notes` | the whole entry | nothing (a correction is a new entry) |
 | `audit-report` | the whole report | nothing |
 | `test-report` | the whole report | nothing |
@@ -286,8 +315,9 @@ incompatibility, never an outage (§6).
 | `benchmark-setup` | the whole body | nothing |
 | `benchmark-run` | the whole body | nothing |
 | `benchmark-event` | the whole body | nothing (a sealed run takes no more events) |
+| `prompt-version` | semantic content without `id` and `createdAt` | nothing (unique `(system, promptId, profile, ide, version)`) |
 
-### 2.11 The identity of a record
+### 2.12 The identity of a record
 
 The id of a record **identifies its content**, so that a repeated delivery is safe by
 itself:
@@ -304,6 +334,7 @@ proposal-decision:<sha256 of the canonical form of { system, proposalId }>
 benchmark-setup:<sha256 of the canonical form of the body without its id>
 benchmark-run:<sha256 of the canonical form of the body without its id>
 benchmark-event:<sha256 of the canonical form of the body without its id>
+prompt-version:<sha256 of the canonical form of the semantic body without id and createdAt>
 ```
 
 The canonical form is the JSON with sorted keys and no whitespace — the same rule the
@@ -367,9 +398,9 @@ client and the service cannot drift apart: an operation that exists on one side 
 call that fails at runtime, and the failure would look like an outage.
 
 The **capabilities** of the service are what it can do beyond the operations of the
-interface. The answer of `version` names `benchmarkRecordsV1` — the read side of the
-benchmark records (§2.9, §6) — and it names it only while the reads work. A client that
-needs the benchmark records asks for the capability before it reads: a peer that does not
+interface. The answer of `version` names `benchmarkRecordsV1` (benchmark records read/write)
+and `promptVersionsV1` (immutable `prompt-version` records and filtered prompt queries). A
+client that needs either capability checks for it before reading: a peer that does not
 name it is an **older peer**, and that is an incompatibility (`schema_version`), not an
 outage (`unavailable`). The two are never the same answer.
 
@@ -487,6 +518,8 @@ A list of the benchmark records is read by the parent it names:
 | `setupId` | the runs of the setup — only a run carries the setup it belongs to |
 | `runId` | the events of the run — only an event carries the run it belongs to |
 | `systemVersionId` | the records of the version |
+| `name` | `system-version` records matching a canonical release name (combined with `system`) |
+| `promptId`, `version`, `profile`, `ide` | `prompt-version` records matching the requested prompt coordinates |
 
 The filters are the same in the **local SQLite store** of a workspace and in the **service**
 over http: the pages, the order and the cursor are the same.

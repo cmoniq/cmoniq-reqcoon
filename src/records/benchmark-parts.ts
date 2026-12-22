@@ -14,6 +14,7 @@ import {
   checkText,
   checkTextOrNothing,
 } from "./benchmark-fields.js"
+import { checkPromptVersionId } from "./prompt-shapes.js"
 import type {
   RecordsBenchmarkArtifact,
   RecordsBenchmarkBilling,
@@ -43,15 +44,16 @@ export function checkTask(
     issues.push({ field, expected: "a task of the benchmark" })
     return undefined
   }
-  const fields = ["taskId", "revision", "baseCommit", "verifierDigest", "protocolDigest", "dataset"]
+  const required = ["taskId", "revision", "baseCommit", "verifierDigest", "protocolDigest", "dataset"]
+  const allowed = [...required, "promptVersionId"]
   let complete = true
   for (const key of Object.keys(value)) {
-    if (!fields.includes(key)) {
+    if (!allowed.includes(key)) {
       issues.push({ field: `${field}.${key}`, expected: "a field of the task" })
       complete = false
     }
   }
-  for (const key of fields) {
+  for (const key of required) {
     if (!(key in value)) {
       issues.push({ field: `${field}.${key}`, expected: "a field of the task" })
       complete = false
@@ -64,10 +66,30 @@ export function checkTask(
   const verifierDigest = checkDigest(value.verifierDigest, `${field}.verifierDigest`, issues)
   const protocolDigest = checkDigest(value.protocolDigest, `${field}.protocolDigest`, issues)
   const dataset = checkText(value.dataset, `${field}.dataset`, issues)
-  if (!taskId || !revision || !baseCommit || !verifierDigest || !protocolDigest || !dataset) {
+  const promptVersionId =
+    value.promptVersionId === undefined
+      ? undefined
+      : checkPromptVersionId(value.promptVersionId, `${field}.promptVersionId`, issues)
+  if (
+    !taskId ||
+    !revision ||
+    !baseCommit ||
+    !verifierDigest ||
+    !protocolDigest ||
+    !dataset ||
+    (value.promptVersionId !== undefined && !promptVersionId)
+  ) {
     return undefined
   }
-  return { taskId, revision, baseCommit, verifierDigest, protocolDigest, dataset }
+  return {
+    taskId,
+    revision,
+    baseCommit,
+    verifierDigest,
+    protocolDigest,
+    dataset,
+    ...(promptVersionId !== undefined ? { promptVersionId } : {}),
+  }
 }
 
 /** Check one expectation of a benchmark. */

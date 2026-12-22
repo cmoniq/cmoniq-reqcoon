@@ -51,6 +51,14 @@ export type RecordsErrorKind = (typeof RECORDS_ERROR_KINDS)[number]
 export const BENCHMARK_RECORDS_CAPABILITY = "benchmarkRecordsV1"
 
 /**
+ * The capability that names immutable `prompt-version` records and filtered prompt queries.
+ *
+ * Clients requiring prompt versions check for this capability first and fail closed with
+ * `schema_version` when talking to an older peer (SRQ-REQ-090).
+ */
+export const PROMPT_VERSIONS_CAPABILITY = "promptVersionsV1"
+
+/**
  * The HTTP status of every kind of failure.
  *
  * The kind decides how the client reads the answer: a conflict is a refusal the caller

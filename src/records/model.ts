@@ -11,6 +11,8 @@ import {
 } from "./proposal-model.js"
 import type { RecordsProposalDecisionRecord, RecordsProposalRecord } from "./proposal-model.js"
 import { benchmarkIdentityContent } from "./benchmark-model.js"
+import { promptVersionIdentityContent } from "./prompt-model.js"
+import { mergeSystemVersion } from "./system-version-merge.js"
 import type {
   RecordsRecord,
   RecordsRecordBase,
@@ -100,6 +102,12 @@ export interface RecordsSystemVersionRecord extends RecordsRecordBase {
   readonly name?: string
   /** ISO-8601 UTC committer timestamp of the primary commit (non-identity metadata). */
   readonly committedAt?: string
+  /** Committed package name from `<project>/package.json` (non-identity metadata). */
+  readonly packageName?: string
+  /** Committed package version from `<project>/package.json` (non-identity metadata). */
+  readonly packageVersion?: string
+  /** Canonical release tag (for example `release/reqcoon-v0.5.0`, non-identity metadata). */
+  readonly releaseTag?: string
 }
 
 /** The text for one system version. A correction is a new entry. */
@@ -278,6 +286,8 @@ export function recordsIdentityContent(record: RecordsRecordContent): unknown {
     case "benchmark-run":
     case "benchmark-event":
       return benchmarkIdentityContent(record)
+    case "prompt-version":
+      return promptVersionIdentityContent(record)
   }
 }
 
@@ -338,50 +348,5 @@ export function mergeRecords(
     }
   }
 
-  const storedCommits = canonicalJson(sortCommits(stored.commits))
-  const incomingCommits = canonicalJson(sortCommits(incoming.commits))
-  if (storedCommits !== incomingCommits) {
-    return {
-      outcome: "conflict",
-      reason: "the commits of the system version differ from the stored ones",
-    }
-  }
-
-  const storedSnapshot = canonicalJson(stored.snapshot ?? null)
-  const incomingSnapshot = canonicalJson(incoming.snapshot ?? null)
-  if (storedSnapshot !== incomingSnapshot) {
-    return {
-      outcome: "conflict",
-      reason:
-        stored.snapshot === undefined
-          ? "the stored system version has no snapshot; the snapshot is fixed with the first write"
-          : "the snapshot does not match the one already stored for the same commits",
-    }
-  }
-
-  const nextCommittedAt = stored.committedAt ?? incoming.committedAt
-  const committedAtAdded = stored.committedAt === undefined && nextCommittedAt !== undefined
-
-  if (stored.name === undefined) {
-    if (incoming.name === undefined && !committedAtAdded) return { outcome: "unchanged", record: stored }
-    return {
-      outcome: "store",
-      record: {
-        ...stored,
-        ...(incoming.name !== undefined ? { name: incoming.name } : {}),
-        ...(nextCommittedAt !== undefined ? { committedAt: nextCommittedAt } : {}),
-      },
-    }
-  }
-  if (incoming.name === undefined || incoming.name === stored.name) {
-    if (!committedAtAdded) return { outcome: "unchanged", record: stored }
-    return {
-      outcome: "store",
-      record: { ...stored, committedAt: nextCommittedAt },
-    }
-  }
-  return {
-    outcome: "conflict",
-    reason: "the name of the system version was already set and may not be changed",
-  }
+  return mergeSystemVersion(stored, incoming)
 }

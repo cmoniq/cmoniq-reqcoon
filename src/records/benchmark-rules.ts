@@ -1,3 +1,4 @@
+import { checkRecordsRead } from "./access.js"
 import type { RecordsAccess } from "./access.js"
 import type { RecordsBenchmarkRecord, RecordsBenchmarkRunRecord, RecordsBenchmarkSetupRecord } from "./benchmark-model.js"
 import { checkEvent } from "./benchmark-event-rules.js"
@@ -60,6 +61,26 @@ async function checkSetup(
       return refused("invalid_request", "tasks", "every task of the setup once")
     }
     taskIds.add(task.taskId)
+    if (task.promptVersionId !== undefined) {
+      const prompt = await reader.read(task.promptVersionId)
+      if (!prompt || prompt.kind !== "prompt-version") {
+        return refused("invalid_request", "tasks.promptVersionId", "a prompt version that is stored")
+      }
+      const right = checkRecordsRead(access, prompt.system)
+      if (!right.ok) {
+        return refused(
+          "forbidden",
+          "tasks.promptVersionId",
+          "a prompt version of a system the client may read",
+        )
+      }
+    }
+  }
+
+  for (const part of [setup.settings.runner, setup.settings.ide, ...setup.settings.components]) {
+    if (part.systemVersionId === undefined) continue
+    const partVersion = await checkVersion(part.systemVersionId, reader, access)
+    if (!partVersion.ok) return partVersion
   }
 
   for (const expectation of setup.expectations) {

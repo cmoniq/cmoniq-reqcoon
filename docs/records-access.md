@@ -22,12 +22,12 @@ The service checks the access of **every** request — a read is a request like 
 
 | Client | May |
 |---|---|
-| Developer in the Cockpit, with login | read, review, add a name and release notes, propose and decide |
+| Developer in the Cockpit, with login | read, review, add a name/releaseTag and release notes, write prompt versions, propose and decide |
 | Agents and the command line | read, propose |
-| Recorder (after a landing or a test run) | read, add system versions and test reports |
+| Recorder (after a landing or a test run) | read, add system versions, test reports, and prompt versions |
 | reqoncile | read, add audit reports and test reports |
 | Marvin | read only its own projects |
-| benchhound (the evaluator of a benchmark) | read, add benchmark records |
+| benchhound (the evaluator of a benchmark) | read, add benchmark records and prompt versions |
 
 What follows from the table:
 
@@ -43,6 +43,8 @@ What follows from the table:
   agent that decides is refused with `forbidden` (SRQ-REQ-052, SRQ-REQ-072);
 - the **benchmark records** are written by `benchhound` alone: it is the evaluator of a
   benchmark, and one evaluator owns one run (SRQ-REQ-083);
+- the **prompt versions** are written by `developer`, `recorder`, and `benchhound`, while
+  all readers may read them (project-scoped for Marvin via `record.system`, SRQ-REQ-090);
 - the **benchmark records** are read by the clients that may read the project they belong
   to: a client that may not read the project of the parent is refused, and a parent that
   is not there is refused too — with the same message, so that the answer says nothing of

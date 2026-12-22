@@ -63,6 +63,31 @@ export class MemoryRecordsStore implements RecordsStore {
           filter.runId === undefined ||
           ("runId" in record ? record.runId : undefined) === filter.runId,
       )
+      .filter(
+        (record) =>
+          filter.name === undefined ||
+          ("name" in record ? record.name : undefined) === filter.name,
+      )
+      .filter(
+        (record) =>
+          filter.promptId === undefined ||
+          ("promptId" in record ? record.promptId : undefined) === filter.promptId,
+      )
+      .filter(
+        (record) =>
+          filter.version === undefined ||
+          ("version" in record ? record.version : undefined) === filter.version,
+      )
+      .filter(
+        (record) =>
+          filter.profile === undefined ||
+          ("profile" in record ? record.profile : undefined) === filter.profile,
+      )
+      .filter(
+        (record) =>
+          filter.ide === undefined ||
+          ("ide" in record ? record.ide : undefined) === filter.ide,
+      )
       .filter((record) => {
         if (filter.systems === undefined && filter.systemVersionIds === undefined) return true
         const systems = filter.systems ?? []

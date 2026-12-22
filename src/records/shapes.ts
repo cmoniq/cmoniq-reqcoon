@@ -153,6 +153,15 @@ export function checkSystemVersionShape(
   if (input.committedAt !== undefined && !isTimestamp(input.committedAt)) {
     issues.push({ field: "committedAt", expected: "an ISO 8601 timestamp" })
   }
+  if (input.packageName !== undefined && !isFilledString(input.packageName)) {
+    issues.push({ field: "packageName", expected: "a non-empty string" })
+  }
+  if (input.packageVersion !== undefined && !isFilledString(input.packageVersion)) {
+    issues.push({ field: "packageVersion", expected: "a non-empty string" })
+  }
+  if (input.releaseTag !== undefined && !isFilledString(input.releaseTag)) {
+    issues.push({ field: "releaseTag", expected: "a non-empty string" })
+  }
   if (!system || !commits) return undefined
   return {
     schemaVersion: Number(input.schemaVersion),
@@ -163,6 +172,9 @@ export function checkSystemVersionShape(
     snapshot,
     name: typeof input.name === "string" ? input.name : undefined,
     ...(typeof input.committedAt === "string" ? { committedAt: input.committedAt } : {}),
+    ...(typeof input.packageName === "string" ? { packageName: input.packageName } : {}),
+    ...(typeof input.packageVersion === "string" ? { packageVersion: input.packageVersion } : {}),
+    ...(typeof input.releaseTag === "string" ? { releaseTag: input.releaseTag } : {}),
   }
 }
 

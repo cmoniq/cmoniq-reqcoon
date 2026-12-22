@@ -33,6 +33,11 @@ export class SqliteRecordsStore implements RecordsStore {
         system_version_id TEXT,
         setup_id TEXT,
         run_id TEXT,
+        version_name TEXT,
+        prompt_id TEXT,
+        prompt_version TEXT,
+        prompt_profile TEXT,
+        prompt_ide TEXT,
         rev INTEGER NOT NULL,
         payload TEXT NOT NULL
       );
@@ -44,6 +49,8 @@ export class SqliteRecordsStore implements RecordsStore {
       CREATE INDEX IF NOT EXISTS idx_records_version ON records(system_version_id);
       CREATE INDEX IF NOT EXISTS idx_records_setup ON records(setup_id);
       CREATE INDEX IF NOT EXISTS idx_records_run ON records(run_id);
+      CREATE INDEX IF NOT EXISTS idx_records_version_name ON records(version_name);
+      CREATE INDEX IF NOT EXISTS idx_records_prompt_id ON records(prompt_id);
     `)
     this.db = db
   }
@@ -61,9 +68,19 @@ export class SqliteRecordsStore implements RecordsStore {
     for (const [name, definition] of [
       ["setup_id", "TEXT"],
       ["run_id", "TEXT"],
+      ["version_name", "TEXT"],
+      ["prompt_id", "TEXT"],
+      ["prompt_version", "TEXT"],
+      ["prompt_profile", "TEXT"],
+      ["prompt_ide", "TEXT"],
     ] as const) {
       if (names.has(name)) continue
       db.exec(`ALTER TABLE records ADD COLUMN ${name} ${definition}`)
+      if (name === "version_name") {
+        db.exec(
+          "UPDATE records SET version_name = json_extract(payload, '$.name') WHERE version_name IS NULL AND kind = 'system-version' AND json_extract(payload, '$.name') IS NOT NULL",
+        )
+      }
     }
   }
 
@@ -115,6 +132,11 @@ export class SqliteRecordsStore implements RecordsStore {
     // the run carries a setup and only the event carries a run.
     const setupId = "setupId" in value && typeof value.setupId === "string" ? value.setupId : null
     const runId = "runId" in value && typeof value.runId === "string" ? value.runId : null
+    const versionName = "name" in value && typeof value.name === "string" ? value.name : null
+    const promptId = "promptId" in value && typeof value.promptId === "string" ? value.promptId : null
+    const promptVersion = "version" in value && typeof value.version === "string" ? value.version : null
+    const promptProfile = "profile" in value && typeof value.profile === "string" ? value.profile : null
+    const promptIde = "ide" in value && typeof value.ide === "string" ? value.ide : null
     const payload = JSON.stringify(value)
 
     if (expectedRev === undefined) {
@@ -122,8 +144,21 @@ export class SqliteRecordsStore implements RecordsStore {
         throw new RecordsConflictError(`the record ${value.id} already exists`)
       }
       db.prepare(
-        "INSERT INTO records (id, kind, system, system_version_id, setup_id, run_id, rev, payload) VALUES (?, ?, ?, ?, ?, ?, 1, ?)",
-      ).run(value.id, value.kind, system, systemVersionId, setupId, runId, payload)
+        "INSERT INTO records (id, kind, system, system_version_id, setup_id, run_id, version_name, prompt_id, prompt_version, prompt_profile, prompt_ide, rev, payload) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)",
+      ).run(
+        value.id,
+        value.kind,
+        system,
+        systemVersionId,
+        setupId,
+        runId,
+        versionName,
+        promptId,
+        promptVersion,
+        promptProfile,
+        promptIde,
+        payload,
+      )
       return { value, rev: "1" }
     }
 
@@ -133,8 +168,22 @@ export class SqliteRecordsStore implements RecordsStore {
     }
     const nextRev = existing.rev + 1
     db.prepare(
-      "UPDATE records SET kind = ?, system = ?, system_version_id = ?, setup_id = ?, run_id = ?, rev = ?, payload = ? WHERE id = ?",
-    ).run(value.kind, system, systemVersionId, setupId, runId, nextRev, payload, value.id)
+      "UPDATE records SET kind = ?, system = ?, system_version_id = ?, setup_id = ?, run_id = ?, version_name = ?, prompt_id = ?, prompt_version = ?, prompt_profile = ?, prompt_ide = ?, rev = ?, payload = ? WHERE id = ?",
+    ).run(
+      value.kind,
+      system,
+      systemVersionId,
+      setupId,
+      runId,
+      versionName,
+      promptId,
+      promptVersion,
+      promptProfile,
+      promptIde,
+      nextRev,
+      payload,
+      value.id,
+    )
     return { value, rev: String(nextRev) }
   }
 
@@ -179,6 +228,26 @@ export class SqliteRecordsStore implements RecordsStore {
     if (filter.runId) {
       where.push("run_id = ?")
       params.push(filter.runId)
+    }
+    if (filter.name) {
+      where.push("version_name = ?")
+      params.push(filter.name)
+    }
+    if (filter.promptId) {
+      where.push("prompt_id = ?")
+      params.push(filter.promptId)
+    }
+    if (filter.version) {
+      where.push("prompt_version = ?")
+      params.push(filter.version)
+    }
+    if (filter.profile) {
+      where.push("prompt_profile = ?")
+      params.push(filter.profile)
+    }
+    if (filter.ide) {
+      where.push("prompt_ide = ?")
+      params.push(filter.ide)
     }
     if (filter.cursor) {
       where.push("id > ?")

@@ -2,6 +2,7 @@ import {
   RECORDS_OPERATIONS,
   RECORDS_PROTOCOL_VERSION,
   BENCHMARK_RECORDS_CAPABILITY,
+  PROMPT_VERSIONS_CAPABILITY,
   DEFAULT_LIST_LIMIT,
   MAX_LIST_LIMIT,
 } from "./protocol.js"
@@ -12,6 +13,8 @@ import { validateRecordsRecord } from "./validation.js"
 import { buildReviewOfAcceptedProposal, checkProposalDecision } from "./proposal-rules.js"
 import type { RecordsProposalRecord } from "./proposal-model.js"
 import { checkBenchmarkRecord } from "./benchmark-rules.js"
+import { checkPromptVersionRules } from "./prompt-rules.js"
+import { checkSystemVersionNameUnique } from "./version-rules.js"
 import type { BenchmarkRecordReader } from "./benchmark-verdict.js"
 import { isBenchmarkRecord } from "./benchmark-model.js"
 import type { RecordsBenchmarkRecord } from "./benchmark-model.js"
@@ -68,6 +71,16 @@ export interface RecordsListRequest {
   readonly kind?: RecordsRecordKind
   /** Only the records of this system. */
   readonly system?: string
+  /** Only the system versions with this canonical release name. */
+  readonly name?: string
+  /** Only the prompt versions with this prompt identifier. */
+  readonly promptId?: string
+  /** Only the prompt versions with this SemVer version. */
+  readonly version?: string
+  /** Only the prompt versions with this profile. */
+  readonly profile?: string
+  /** Only the prompt versions targeting this IDE. */
+  readonly ide?: string
   /** Only the records of this system version — its reports and its release notes. */
   readonly systemVersionId?: string
   /** Only the runs of this setup — the runs carry the setup they belong to. */
@@ -101,13 +114,11 @@ export class RecordsService {
 
   /** The version of the interface and the operations this service knows. */
   async version(): Promise<RecordsServiceVersion> {
-    // The benchmark records are written and read, so the capability is named: a client
-    // that may not read them must not be told that they exist (SRQ-REQ-084).
     return {
       protocolVersion: RECORDS_PROTOCOL_VERSION,
       schemaVersion: RECORDS_SCHEMA_VERSION,
       operations: RECORDS_OPERATIONS,
-      capabilities: [BENCHMARK_RECORDS_CAPABILITY],
+      capabilities: [BENCHMARK_RECORDS_CAPABILITY, PROMPT_VERSIONS_CAPABILITY],
     }
   }
 
@@ -179,6 +190,11 @@ export class RecordsService {
       return { outcome: "unchanged", record: merge.record }
     }
 
+    if (merge.record.kind === "system-version") {
+      await checkSystemVersionNameUnique(this.store, merge.record)
+    } else if (merge.record.kind === "prompt-version") {
+      await checkPromptVersionRules(this.store, access, merge.record)
+    }
     await this.checkBenchmarkRules(access, record)
 
     const result = await this.writeRecord(merge.record, stored?.rev)
@@ -337,14 +353,19 @@ export class RecordsService {
         `the kind is one of ${RECORDS_RECORD_KINDS.join(", ")}`,
       )
     }
-    if (request.cursor !== undefined && request.cursor.trim().length === 0) {
-      throw new RecordsInvalidRequestError("the cursor of a page is not empty")
-    }
-    if (request.setupId !== undefined && request.setupId.trim().length === 0) {
-      throw new RecordsInvalidRequestError("the setup of a page is not empty")
-    }
-    if (request.runId !== undefined && request.runId.trim().length === 0) {
-      throw new RecordsInvalidRequestError("the run of a page is not empty")
+    for (const [label, value] of [
+      ["cursor", request.cursor],
+      ["setupId", request.setupId],
+      ["runId", request.runId],
+      ["name", request.name],
+      ["promptId", request.promptId],
+      ["version", request.version],
+      ["profile", request.profile],
+      ["ide", request.ide],
+    ] as const) {
+      if (value !== undefined && value.trim().length === 0) {
+        throw new RecordsInvalidRequestError(`the ${label} filter of a page is not empty`)
+      }
     }
     const scope = await this.projectScope(access)
     if (scope && request.system !== undefined && !scope.systems.includes(request.system)) {
@@ -358,6 +379,11 @@ export class RecordsService {
       system: request.system,
       limit,
       cursor: request.cursor,
+      ...(request.name ? { name: request.name } : {}),
+      ...(request.promptId ? { promptId: request.promptId } : {}),
+      ...(request.version ? { version: request.version } : {}),
+      ...(request.profile ? { profile: request.profile } : {}),
+      ...(request.ide ? { ide: request.ide } : {}),
       ...(request.systemVersionId ? { systemVersionId: request.systemVersionId } : {}),
       ...(request.setupId ? { setupId: request.setupId } : {}),
       ...(request.runId ? { runId: request.runId } : {}),

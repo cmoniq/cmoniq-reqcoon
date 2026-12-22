@@ -13,6 +13,7 @@ import type {
   RecordsProposalRecord,
 } from "./proposal-model.js"
 import type { RecordsBenchmarkRecord } from "./benchmark-model.js"
+import type { RecordsPromptVersionRecord } from "./prompt-model.js"
 
 /**
  * The kinds of record and the content the id of a record is taken over.
@@ -35,6 +36,7 @@ export const RECORDS_RECORD_KINDS = [
   "benchmark-setup",
   "benchmark-run",
   "benchmark-event",
+  "prompt-version",
 ] as const
 
 /** One kind of record. */
@@ -61,6 +63,7 @@ export type RecordsRecord =
   | RecordsProposalRecord
   | RecordsProposalDecisionRecord
   | RecordsBenchmarkRecord
+  | RecordsPromptVersionRecord
 
 /**
  * A record without its id — the content the id is taken over.

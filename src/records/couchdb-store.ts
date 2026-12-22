@@ -75,6 +75,26 @@ function matchesFilter(record: RecordsRecord, filter: RecordsListFilter): boolea
     const runId = "runId" in record ? record.runId : undefined
     if (runId !== filter.runId) return false
   }
+  if (filter.name !== undefined) {
+    const name = "name" in record ? record.name : undefined
+    if (name !== filter.name) return false
+  }
+  if (filter.promptId !== undefined) {
+    const promptId = "promptId" in record ? record.promptId : undefined
+    if (promptId !== filter.promptId) return false
+  }
+  if (filter.version !== undefined) {
+    const version = "version" in record ? record.version : undefined
+    if (version !== filter.version) return false
+  }
+  if (filter.profile !== undefined) {
+    const profile = "profile" in record ? record.profile : undefined
+    if (profile !== filter.profile) return false
+  }
+  if (filter.ide !== undefined) {
+    const ide = "ide" in record ? record.ide : undefined
+    if (ide !== filter.ide) return false
+  }
   if (filter.systems !== undefined || filter.systemVersionIds !== undefined) {
     const systems = filter.systems ?? []
     const versionIds = filter.systemVersionIds ?? []

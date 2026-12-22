@@ -19,6 +19,8 @@ import { runServeCommand } from "./serve-command.js"
 import { RecordsServeError } from "./serve.js"
 import { isRefusalOfRecords } from "./errors.js"
 import { runSwitchCommand } from "./switch-cli.js"
+import { runVersionCommand } from "./version-cli.js"
+import { runPromptCommand } from "./prompt-cli.js"
 import {
   clientSettings,
   CommandError,
@@ -335,6 +337,20 @@ async function main(argv: readonly string[]): Promise<number> {
       const action = argv[1]
       const switchArgs = readArguments(argv.slice(2))
       await runSwitchCommand(action, switchArgs)
+      return 0
+    }
+    case "version": {
+      const action = argv[1]
+      const versionArgs = readArguments(argv.slice(2))
+      await runVersionCommand(action, versionArgs)
+      return 0
+    }
+    case "prompt": {
+      const action = argv[1]
+      const rest = argv.slice(2)
+      const positionalId = rest[0] && !rest[0].startsWith("--") ? rest[0] : undefined
+      const promptArgs = readArguments(rest)
+      await runPromptCommand(action, promptArgs, undefined, positionalId)
       return 0
     }
     case "help":

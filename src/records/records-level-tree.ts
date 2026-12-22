@@ -20,6 +20,13 @@ Usage:
   reqcoon-records test --system <id> --workspace <dir> [--commit <ref>] [--dry-run]
   reqcoon-records release-notes --system-version <id> --file <path> [--name <text>] [--author <name>]
   reqcoon-records show <version-id> [--json]
+  reqcoon-records version set --system <id> --name <semver> [--release-tag <tag>] [--system-version <id>] [--commit <ref>] [--workspace <dir>] [--json]
+  reqcoon-records version resolve --system <id> --name <semver> [--workspace <dir>] [--json]
+  reqcoon-records version list [--system <id>] [--named-only] [--workspace <dir>] [--json]
+  reqcoon-records prompt put --system <id> --prompt-id <id> --class <class> --version <semver> [--profile <name>] [--ide <name>] (--file <path> | --turn <text>) [--json]
+  reqcoon-records prompt sync --lockfile <path> --system <id> [--workspace <dir>] [--dry-run] [--json]
+  reqcoon-records prompt list [--system <id>] [--prompt-id <id>] [--version <semver>] [--profile <name>] [--ide <name>] [--json]
+  reqcoon-records prompt show <prompt-version-id> [--json]
   reqcoon-records serve [--host <address>] [--port <port>] [--endpoint <url>] [--access-dir <dir>]
   reqcoon-records switch rehearse [--json]
   reqcoon-records switch compare --reviews <dir> [--reviews <dir>] [--json]
@@ -51,6 +58,18 @@ export const RECORDS_VALUE_FLAGS: readonly string[] = [
   "--reviews",
   "--window",
   "--url",
+  "--release-tag",
+  "--prompt-id",
+  "--class",
+  "--version",
+  "--profile",
+  "--ide",
+  "--turn",
+  "--previous",
+  "--expected-promise",
+  "--tool-version",
+  "--lockfile",
+  "--id",
 ]
 
 /** The commands of the records — the words the tool answers to. */
@@ -87,6 +106,108 @@ export const RECORDS_LEVELS: LevelNode = {
       usage: "<version-id> [--json]",
       flags: ["--json"],
       children: [],
+    },
+    {
+      name: "version",
+      summary: "stamp, resolve, and list canonical system versions",
+      usage: "<set|resolve|list>",
+      flags: [],
+      children: [
+        {
+          name: "set",
+          summary: "stamp a canonical version name and optional release tag",
+          usage: "--system <id> --name <semver> [--release-tag <tag>] [--system-version <id>] [--commit <ref>] [--workspace <dir>] [--url <url>] [--access-dir <dir>] [--json]",
+          flags: [
+            "--system",
+            "--system-version",
+            "--name",
+            "--release-tag",
+            "--commit",
+            "--repository",
+            "--workspace",
+            "--url",
+            "--access-dir",
+            "--json",
+          ],
+          children: [],
+        },
+        {
+          name: "resolve",
+          summary: "resolve a canonical version name to its system-version record",
+          usage: "--system <id> --name <semver> [--workspace <dir>] [--url <url>] [--access-dir <dir>] [--json]",
+          flags: ["--system", "--name", "--workspace", "--url", "--access-dir", "--json"],
+          children: [],
+        },
+        {
+          name: "list",
+          summary: "list recorded system versions",
+          usage: "[--system <id>] [--named-only] [--workspace <dir>] [--url <url>] [--access-dir <dir>] [--json]",
+          flags: ["--system", "--named-only", "--workspace", "--url", "--access-dir", "--json"],
+          children: [],
+        },
+      ],
+    },
+    {
+      name: "prompt",
+      summary: "store, sync, list, and show immutable prompt versions",
+      usage: "<put|sync|list|show>",
+      flags: [],
+      children: [
+        {
+          name: "put",
+          summary: "store one immutable prompt version",
+          usage: "--system <id> --prompt-id <id> --class <class> --version <semver> [--profile <name>] [--ide <name>] (--file <path> | --turn <text>) [--previous <id>] [--expected-promise <id>] [--tool-version <tool=ver>] [--workspace <dir>] [--url <url>] [--access-dir <dir>] [--json]",
+          flags: [
+            "--system",
+            "--prompt-id",
+            "--class",
+            "--version",
+            "--profile",
+            "--ide",
+            "--file",
+            "--turn",
+            "--previous",
+            "--expected-promise",
+            "--tool-version",
+            "--workspace",
+            "--url",
+            "--access-dir",
+            "--json",
+          ],
+          children: [],
+        },
+        {
+          name: "sync",
+          summary: "idempotently ingest a prompt lockfile into reqcoon records",
+          usage: "--lockfile <path> --system <id> [--workspace <dir>] [--url <url>] [--access-dir <dir>] [--dry-run] [--json]",
+          flags: ["--lockfile", "--system", "--workspace", "--url", "--access-dir", "--dry-run", "--json"],
+          children: [],
+        },
+        {
+          name: "list",
+          summary: "list stored prompt versions",
+          usage: "[--system <id>] [--prompt-id <id>] [--version <semver>] [--profile <name>] [--ide <name>] [--workspace <dir>] [--url <url>] [--access-dir <dir>] [--json]",
+          flags: [
+            "--system",
+            "--prompt-id",
+            "--version",
+            "--profile",
+            "--ide",
+            "--workspace",
+            "--url",
+            "--access-dir",
+            "--json",
+          ],
+          children: [],
+        },
+        {
+          name: "show",
+          summary: "show one prompt version by ID",
+          usage: "<prompt-version-id> [--workspace <dir>] [--url <url>] [--access-dir <dir>] [--json]",
+          flags: ["--id", "--workspace", "--url", "--access-dir", "--json"],
+          children: [],
+        },
+      ],
     },
     {
       name: "serve",
