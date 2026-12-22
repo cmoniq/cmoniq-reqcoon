@@ -140,14 +140,26 @@ export interface DriftProjectEntry {
   readonly differences: number
 }
 
+export type DriftOverallState = "aligned" | "drifted" | "outdated" | "not-audited" | "unknown"
+
 export interface CheckDriftResult {
   readonly readOnly: true
   /** The state of everything that was checked. */
-  readonly overallState: "aligned" | "drifted" | "outdated" | "unknown"
+  readonly overallState: DriftOverallState
   readonly totalIncidents: number
   readonly projects: readonly DriftProjectEntry[]
   readonly differences: readonly DriftDifference[]
   readonly summaryText: string
+}
+
+/** Roll up project audit counts into one overall state; unaudited or unknown versions never read as aligned. */
+export function overallDriftState(entries: readonly DriftProjectEntry[]): DriftOverallState {
+  if (entries.some((entry) => !entry.state.available)) return "unknown"
+  if (entries.some((entry) => entry.drifted > 0)) return "drifted"
+  if (entries.some((entry) => entry.outdated > 0)) return "outdated"
+  if (entries.some((entry) => entry.notAudited > 0)) return "not-audited"
+  if (entries.some((entry) => entry.state.versionUnknown)) return "unknown"
+  return "aligned"
 }
 
 /** One hit of a search in the records. */

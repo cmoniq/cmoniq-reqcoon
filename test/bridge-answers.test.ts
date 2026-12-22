@@ -12,7 +12,7 @@ import {
   type ShowFileKind,
 } from "../src/bridge/readonly-bridge.js"
 import type { WorkspaceRecords } from "../src/records/workspace-records.js"
-import { emptyWorkspace, MARVIN_COMMIT, marvinVersion, recordsOf } from "./bridge-fixture.js"
+import { auditOf, emptyWorkspace, hermesVersion, MARVIN_COMMIT, marvinVersion, recordsOf } from "./bridge-fixture.js"
 
 /**
  * The answers of the read-only bridge — what every answer must say.
@@ -221,6 +221,73 @@ test("the differences carry their evidence, their nodes and their time", () => {
     assert.equal(difference.auditedAt, "2026-11-30T11:00:00.000Z")
     assert.equal(difference.outdated, false)
     assert.doesNotMatch(drift.summaryText, /external-prim/i)
+  } finally {
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+test("check drift never reports aligned when requirements are unaudited or versions are unknown", () => {
+  const ws = emptyWorkspace()
+  try {
+    const hermes = hermesVersion()
+    const baseRecords: WorkspaceRecords = {
+      available: true,
+      systemVersions: [hermes],
+      auditReports: [],
+      testReports: [],
+      releaseNotes: [],
+      alignmentReviews: [],
+      requirementReviews: [],
+      proposals: [],
+      proposalDecisions: [],
+    }
+
+    // Unaudited requirement with zero differences must report not-audited, never aligned.
+    const allowProjects = ["hermes", "marvin"]
+    const unaudited = reqcoonCheckDrift({ workspaceRoot: ws, records: baseRecords, allowProjects }, ["hermes"])
+    assert.equal(unaudited.overallState, "not-audited")
+    assert.equal(unaudited.totalIncidents, 0)
+    assert.equal(unaudited.projects[0]!.notAudited, 1)
+    assert.match(unaudited.summaryText, /overall=not-audited/)
+    assert.match(unaudited.summaryText, /not audited=1/)
+    assert.match(unaudited.summaryText, /- hermes:/)
+
+    // Outdated audit takes precedence over not-audited.
+    const outdated = reqcoonCheckDrift(
+      {
+        workspaceRoot: ws,
+        allowProjects,
+        records: {
+          ...baseRecords,
+          systemVersions: [hermes, marvinVersion()],
+          auditReports: [auditOf(hermes, "SRQ-HRM-001", "stale-hash", "aligned", "2026-11-30T10:00:00.000Z")],
+        },
+      },
+      ["hermes", "marvin"],
+    )
+    assert.equal(outdated.overallState, "outdated")
+
+    // Project with no version recorded must report unknown, never aligned.
+    const noVersion = reqcoonCheckDrift(
+      { workspaceRoot: ws, allowProjects, records: { ...baseRecords, systemVersions: [] } },
+      ["hermes"],
+    )
+    assert.equal(noVersion.overallState, "unknown")
+
+    // Fully audited aligned project reports aligned.
+    const aligned = reqcoonCheckDrift(
+      {
+        workspaceRoot: ws,
+        allowProjects,
+        records: {
+          ...baseRecords,
+          auditReports: [auditOf(hermes, "SRQ-HRM-001", "hash-hrm", "aligned", "2026-11-30T10:00:00.000Z")],
+        },
+      },
+      ["hermes"],
+    )
+    assert.equal(aligned.overallState, "aligned")
+    assert.match(aligned.summaryText, /No differences in the audits of the checked projects\./)
   } finally {
     rmSync(ws, { recursive: true, force: true })
   }

@@ -28,6 +28,7 @@ import {
   gapState,
   matchesGapFilter,
   matchesQuery,
+  overallDriftState,
   projectsOf,
   reviewStatus,
   stateOf,
@@ -186,14 +187,12 @@ export function reqcoonCheckDrift(options: BridgeOptions, projects?: readonly st
   const states = projectsOf(options, allowedSet, undefined, projectHandbook)
   const entries: DriftProjectEntry[] = []
   const differences: DriftDifference[] = []
-  let drifted = 0
-  let outdated = 0
+  let notAudited = 0
   let reviewOutdated = 0
 
   for (const state of states) {
     const counts = countOf(state)
-    drifted += counts.drifted
-    outdated += counts.outdated
+    notAudited += counts.notAudited
     reviewOutdated += counts.reviewOutdated
     const own: DriftDifference[] = []
     for (const requirement of state.requirements) {
@@ -224,25 +223,17 @@ export function reqcoonCheckDrift(options: BridgeOptions, projects?: readonly st
     })
   }
 
-  const unknown = states.some((state) => !state.available)
-  // The review of a human is not part of the state of the project: only the audits speak
-  // about the overall state.
-  const overallState = unknown
-    ? "unknown"
-    : drifted > 0
-      ? "drifted"
-      : outdated > 0
-        ? "outdated"
-        : "aligned"
-
+  const overallState = overallDriftState(entries)
   const lines: string[] = [
-    `Reqcoon Drift Digest (${entries.length} personal project(s)): overall=${overallState}, differences=${differences.length}.` +
-      // The count of the reviews that do not fit the snapshot any more is named apart: it
-      // is the axis of the human, and it does not speak about the state of the project.
+    `Reqcoon Drift Digest (${entries.length} personal project(s)): overall=${overallState}, differences=${differences.length}` +
+      (notAudited > 0 ? `, not audited=${notAudited}` : "") +
+      "." +
       (reviewOutdated > 0 ? ` Reviews to refresh: ${reviewOutdated}.` : ""),
   ]
   for (const entry of entries) {
-    if (entry.differences === 0 && entry.drifted === 0 && entry.outdated === 0 && entry.reviewOutdated === 0) continue
+    if (entry.differences === 0 && entry.drifted === 0 && entry.outdated === 0 && entry.notAudited === 0 && entry.reviewOutdated === 0) {
+      continue
+    }
     lines.push(
       `- ${entry.id}: drifted=${entry.drifted}, differences=${entry.differences}, not audited=${entry.notAudited}` +
         (entry.outdated > 0 ? `, outdated=${entry.outdated}` : "") +
@@ -250,7 +241,11 @@ export function reqcoonCheckDrift(options: BridgeOptions, projects?: readonly st
     )
   }
   if (differences.length === 0) {
-    lines.push("No differences in the audits of the checked projects.")
+    lines.push(
+      notAudited > 0
+        ? `No differences in existing audits; ${notAudited} requirement(s) are not audited.`
+        : "No differences in the audits of the checked projects.",
+    )
   }
 
   return {

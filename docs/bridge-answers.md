@@ -68,7 +68,7 @@ need a new look from the human, not a repair of the code.
 |---|---|
 | `reqcoon_project_summary` | one project: its version, its time, how many requirements it has, and how many are aligned, drifted, not audited, outdated or in need of a new review |
 | `reqcoon_list_gaps` | the requirements that need attention: `all`, `drifted`, `not-audited`, `outdated` or `review-outdated` — each with its evidence, its time and its state |
-| `reqcoon_check_drift` | the differences of the allowed projects, each with its evidence, the nodes that may have to change and the moment of the audit |
+| `reqcoon_check_drift` | the differences of the allowed projects, each with its evidence, the nodes that may have to change and the moment of the audit, plus `overallState` (`unknown` when records are unavailable or a version is unknown, `drifted`, `outdated`, `not-audited`, or `aligned` only when every checked requirement is audited and aligned) |
 | `reqcoon_search` | the requirements of the allowed projects that match a text — with the state, whether the audit is outdated, and the text hash |
 | `reqcoon_show` | one requirement (or a list of them): its text, its text hash, its files, its state, its review and its differences — and in `notFound` every id that no allowed project holds |
 
