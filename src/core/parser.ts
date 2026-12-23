@@ -3,6 +3,7 @@ import { join, relative } from "node:path"
 import { hashNodeContent } from "./hash.js"
 import { hashRequirementText, wordingOfPage } from "./requirement-text.js"
 import { extractInlineReferences } from "./reference-files.js"
+import { extractTermsSection } from "./srq-terms.js"
 import type { ParsedArtefact, ParsedSrq, ParsedVision, RequirementDocState } from "./types.js"
 
 export { extractInlineReferences }
@@ -338,6 +339,7 @@ export function readVisionDir(
 export function parseSrqRows(text: string, file: string, area: string): ParsedSrq[] {
   const rows: ParsedSrq[] = []
   const front = readFrontMatter(text)
+  const terms = extractTermsSection(text)
 
   for (const line of text.split(/\r?\n/)) {
     const m = SRQ_ROW_RE.exec(line)
@@ -364,6 +366,7 @@ export function parseSrqRows(text: string, file: string, area: string): ParsedSr
       draftState: front.draft_state ?? "",
       ...(rowAiReason ? { aiReason: rowAiReason } : {}),
       verifiedDate: front.verified ?? "",
+      ...(terms ? { terms } : {}),
       references: extractInlineReferences(`${cells[0]!}\n${cells[1]!}`),
     })
   }

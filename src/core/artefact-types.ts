@@ -60,6 +60,8 @@ export interface ParsedSrq {
   readonly draftState: string
   readonly aiReason?: string
   readonly verifiedDate: string
+  /** Normalized `## Terms` section of the defining system-requirements file, when present. */
+  readonly terms?: string
   /** Normative reference files declared inline via `ref:<relative-path>`. */
   readonly references: readonly string[]
 }

@@ -81,7 +81,9 @@ export function evaluateSrq(input: SrqEvaluationInput): SrqEvaluation {
     }
   }
 
-  const docPaths = declared.docs.length > 0 ? declared.docs : [raw.file]
+  // Exclude the defining system-requirements file from linked docs: row text and `## Terms`
+  // are already hashed per SRQ via `srqHash` (SRQ-REQ-006).
+  const docPaths = declared.docs.filter((docPath) => docPath !== raw.file)
 
   const srqHash = hashSrqDefinition(raw)
   const implHashed = hashRelativeFiles(manifest.rootDir, declared.impl)

@@ -153,9 +153,9 @@ export function hashNodeContent(text: string): string {
 }
 
 export function hashSrqDefinition(srq: ParsedSrq): string {
-  return sha256Text(
-    [srq.id, srq.requirement, srq.verification, srq.serves.join(","), srq.docState].join("\n"),
-  )
+  const parts = [srq.id, srq.requirement, srq.verification, srq.serves.join(","), srq.docState]
+  if (srq.terms) parts.push(srq.terms)
+  return sha256Text(parts.join("\n"))
 }
 
 /**

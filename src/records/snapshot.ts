@@ -217,6 +217,7 @@ export function buildSystemVersionSnapshot(
   const nodes: MutableNode[] = []
   const linksOfNode = new Map<string, Set<string>>()
   const knownIds = new Set<string>()
+  const srqFileById = new Map<string, string>()
   const referenceLinks: Array<{ readonly ownerId: string; readonly paths: readonly string[] }> = []
 
   /** Remember that two nodes are connected. */
@@ -258,6 +259,7 @@ export function buildSystemVersionSnapshot(
           text: joinSnapshotRequirementText(row.requirement, row.verification),
         })
         knownIds.add(row.id)
+        srqFileById.set(row.id, file)
         if (row.references.length > 0) referenceLinks.push({ ownerId: row.id, paths: row.references })
       }
     }
@@ -328,6 +330,7 @@ export function buildSystemVersionSnapshot(
     ] as const) {
       for (const path of paths) {
         const full = repoPath(manifest.root, path)
+        if (group === "doc" && full === srqFileById.get(link.srq)) continue
         const type = pathTypeAtCommit(first.path, sha, full)
         if (type === undefined) continue
         const files = type === "directory" ? listPathsAtCommit(first.path, sha, full) : [full]

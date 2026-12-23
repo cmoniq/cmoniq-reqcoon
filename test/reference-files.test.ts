@@ -132,7 +132,7 @@ describe("normative reference files (SRQ-REQ-087)", () => {
         nodes: [
           { id: "SRQ-DMO-001", kind: "requirement", hash: srq1.srqHash },
           { id: "src/main.ts", kind: "implementation", hash: srq1.impl[0]!.sha256! },
-          { id: srq1.docs[0]!.path, kind: "document", hash: srq1.docs[0]!.sha256! },
+          ...srq1.docs.map((doc) => ({ id: doc.path, kind: "document" as const, hash: doc.sha256! })),
           { id: "config/catalog.json", kind: "reference", hash: srq1.references[0]!.sha256! },
         ],
       }
