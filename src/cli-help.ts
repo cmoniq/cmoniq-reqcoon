@@ -33,6 +33,8 @@ Usage:
   reqcoon update  [--ide <ide>] [--dry-run] [--json]
   reqcoon doctor  [--ide <ide>] [--json]
   reqcoon uninstall [--purge] [--dry-run] [--json]
+  reqcoon telemetry [status|preview|enable|mute|disable|reset-id] [--json]
+  reqcoon feedback [--rating 1-5] [--category <cat>] [--summary <text>] [--origin human|agent_assisted] [--dry-run|--send] [--json]
   reqcoon ide     <mcp|tools|settings> <command> [options]
   reqcoon reqflect <command> [options]
   reqcoon help

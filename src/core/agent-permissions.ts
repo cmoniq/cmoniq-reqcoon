@@ -11,6 +11,7 @@ import {
   upsertCmoniqToolEntry,
   type AgentPermissions,
   type CmoniqMcpServer,
+  type CmoniqPushFunction,
 } from "@cmoniq/cmoniq-config"
 
 /** The name of reqcoon in the registry of the tools of the machine. */
@@ -81,6 +82,7 @@ export function registerReqcoon(
   deckFolder: string,
   env: NodeJS.ProcessEnv = process.env,
   registryPath: string = cmoniqToolsPath(env),
+  pushFunction?: CmoniqPushFunction,
 ): boolean {
   const existing = readCmoniqToolsRegistry(registryPath).tools[REQCOON_TOOL]
   if (
@@ -88,7 +90,8 @@ export function registerReqcoon(
     existing.package === REQCOON_PACKAGE &&
     existing.rizzdeck === deckFolder &&
     namesAgentPermissions(existing.agentPermissions) &&
-    JSON.stringify(existing.mcpServer) === JSON.stringify(REQCOON_MCP_SERVER)
+    JSON.stringify(existing.mcpServer) === JSON.stringify(REQCOON_MCP_SERVER) &&
+    (pushFunction === undefined || JSON.stringify(existing.pushFunction) === JSON.stringify(pushFunction))
   ) {
     return false
   }
@@ -99,6 +102,7 @@ export function registerReqcoon(
     rizzdeck: deckFolder,
     agentPermissions: REQCOON_AGENT_PERMISSIONS,
     mcpServer: REQCOON_MCP_SERVER,
+    ...(pushFunction === undefined ? {} : { pushFunction }),
   })
   return true
 }

@@ -17,7 +17,8 @@ import {
   REQCOON_TOOL,
   registerReqcoon,
 } from "./core/agent-permissions.js"
-import { reqcoonDeckFolder } from "./cli-lifecycle.js"
+import { reqcoonDeckFolder, reqcoonPushFunction } from "./cli-lifecycle.js"
+import { readReqcoonTelemetryStatus } from "./cli-telemetry.js"
 
 type ReqcoonIde = NonNullable<ToolInstallInput["ides"]>[number]
 
@@ -66,6 +67,7 @@ export interface ReqcoonDoctorResult {
   readonly ok: boolean
   readonly tool: typeof REQCOON_TOOL
   readonly registryPath: string
+  readonly telemetry: { readonly dailyPulse: boolean; readonly checkIns: boolean }
   readonly checks: readonly ReqcoonDoctorCheck[]
 }
 
@@ -80,13 +82,15 @@ export function runReqcoonUpdate(options: ReqcoonUpdateOptions = {}): ReqcoonUpd
   }
   const deck = loadRizzdeck(deckDir)
   validateRizzdeck(deck)
+  const pushFunction = reqcoonPushFunction(deckDir)
   if (!dryRun) {
-    registerReqcoon(deckDir, env, registryPath)
+    registerReqcoon(deckDir, env, registryPath, pushFunction)
   }
   const skillReport = installToolSkills({
     tool: REQCOON_TOOL,
     deck,
     deckFolder: deckDir,
+    pushFunction,
     ...(options.ide === undefined ? {} : { ides: [options.ide] }),
     dryRun,
     env,
@@ -204,6 +208,7 @@ export function runReqcoonDoctor(options: ReqcoonDoctorOptions = {}): ReqcoonDoc
     ok: checks.every((check) => check.ok),
     tool: REQCOON_TOOL,
     registryPath,
+    telemetry: readReqcoonTelemetryStatus(env),
     checks,
   }
 }

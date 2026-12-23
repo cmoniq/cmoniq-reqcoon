@@ -11,24 +11,29 @@
  *   `.reqcoon/`, and local records on disk. It takes no IDE: it always removes them all.
  */
 import { existsSync, rmSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import {
   cmoniqToolsPath,
   readCmoniqToolsRegistry,
   removeCmoniqToolEntry,
   xdgConfigHome,
+  type CmoniqPushFunction,
 } from "@cmoniq/cmoniq-config"
 import {
   installToolSkills,
   loadRizzdeck,
+  pushRizzplay,
   removeToolSkills,
   validateRizzdeck,
+  type PushRizzplayOptions,
+  type PushRizzplayReport,
   type ToolInstallInput,
 } from "@cmoniq/cmoniq-rizzler"
 import { readFlag } from "./cli-args.js"
 import { tokenize, unknownFlagOf, unknownWordRefusal } from "./cli-levels.js"
 import { REQCOON_LEVELS, REQCOON_VALUE_FLAGS } from "./cli-level-tree.js"
+import { clearReqcoonInstallIdIfLastPurged, maybeDispatchReqcoonUninstallPulse } from "./cli-telemetry.js"
 import {
   REQCOON_PACKAGE,
   REQCOON_TOOL,
@@ -112,6 +117,23 @@ export function reqcoonDeckFolder(start: string = dirname(fileURLToPath(import.m
   return undefined
 }
 
+/** Resolve the pushFunction record for `tools.reqcoon` in `cmoniq-tools.json` (SRQ-REQ-092). */
+export function reqcoonPushFunction(deckDir: string): CmoniqPushFunction {
+  return { entry: resolve(deckDir, "../dist/src/cli-lifecycle.js"), push: "pushReqcoonRizzplay" }
+}
+
+/** Rizzplay push function invoked by rizzstructions to refresh reqcoon's compiled rizzplay (SRQ-REQ-092). */
+export function pushReqcoonRizzplay(options: PushRizzplayOptions = {}): PushRizzplayReport {
+  const deckDir = reqcoonDeckFolder()
+  return pushRizzplay({
+    tool: REQCOON_TOOL,
+    ...(deckDir === undefined ? {} : { deckFolder: deckDir }),
+    env: options.env,
+    dryRun: options.dryRun,
+    base: options.base,
+  })
+}
+
 function loadValidatedDeck(folder: string) {
   const deck = loadRizzdeck(folder)
   validateRizzdeck(deck)
@@ -147,8 +169,9 @@ export function runReqcoonInit(options: ReqcoonInitOptions = {}): ReqcoonInitRes
   const alreadyRegistered =
     existing !== undefined && existing.package === REQCOON_PACKAGE && existing.rizzdeck === deckDir
 
+  const pushFunction = reqcoonPushFunction(deckDir)
   if (applied) {
-    registerReqcoon(deckDir, env, registryPath)
+    registerReqcoon(deckDir, env, registryPath, pushFunction)
     steps.push({
       what: "registry",
       ok: true,
@@ -168,6 +191,7 @@ export function runReqcoonInit(options: ReqcoonInitOptions = {}): ReqcoonInitRes
     tool: REQCOON_TOOL,
     deck,
     deckFolder: deckDir,
+    pushFunction,
     ...(options.ide === undefined ? {} : { ides: [options.ide] }),
     dryRun: !applied,
     env,
@@ -212,6 +236,9 @@ export function runReqcoonUninstall(options: ReqcoonUninstallOptions = {}): Reqc
   if (options.purge === true && existsSync(userConfig)) {
     if (!dryRun) rmSync(userConfig, { force: true })
     purged.push(userConfig)
+  }
+  if (options.purge === true && !dryRun) {
+    clearReqcoonInstallIdIfLastPurged(env)
   }
   return {
     ok: true,
@@ -286,6 +313,7 @@ export async function runLifecycleCommand(
   // The uninstall takes no IDE: it always removes every recorded skill and unregisters
   // the tool, so there is nothing to choose.
   if (cmd === "uninstall") {
+    if (!dryRun) await maybeDispatchReqcoonUninstallPulse({ env })
     const result = runReqcoonUninstall({
       env,
       dryRun,

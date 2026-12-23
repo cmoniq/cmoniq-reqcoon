@@ -41,6 +41,7 @@ import {
 import { REQCOON_DELEGATED_LEVELS, REQCOON_LEVELS, REQCOON_VALUE_FLAGS } from "./cli-level-tree.js"
 import { runMcpCommand } from "./cli-mcp.js"
 import { runLifecycleCommand } from "./cli-lifecycle.js"
+import { finalizeReqcoonCliTelemetry, runReqcoonFeedbackCommand, runReqcoonTelemetryCommand } from "./cli-telemetry.js"
 import { runOntology } from "./cli-ontology.js"
 import { runReportCommand } from "./cli-report.js"
 import { runReqflectCommand } from "./cli-reqflect.js"
@@ -147,6 +148,13 @@ async function runCommand(argv: string[]): Promise<number> {
 
   if (cmd === "init" || cmd === "update" || cmd === "doctor" || cmd === "uninstall") {
     return await runLifecycleCommand(cmd, rest, writeOut)
+  }
+
+  if (cmd === "telemetry") {
+    return runReqcoonTelemetryCommand(rest)
+  }
+  if (cmd === "feedback") {
+    return await runReqcoonFeedbackCommand(rest)
   }
 
   const root = resolve(readFlag(rest, "--root") ?? process.cwd())
@@ -344,8 +352,10 @@ function isDirectEntrypoint(): boolean {
 }
 
 if (isDirectEntrypoint()) {
-  runCli(process.argv.slice(2))
+  const argv = process.argv.slice(2)
+  runCli(argv)
     .then((code) => {
+      finalizeReqcoonCliTelemetry(argv, code)
       closeLogger(code)
       process.exitCode = code
     })

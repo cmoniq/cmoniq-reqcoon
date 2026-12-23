@@ -43,6 +43,11 @@ export const REQCOON_VALUE_FLAGS: readonly string[] = [
   "--commit",
   "--url",
   "--ide",
+  "--rating",
+  "--category",
+  "--summary",
+  "--origin",
+  "--event-code",
 ]
 
 /** The read-only bridge of the records — the commands below `bridge`. */
@@ -270,6 +275,20 @@ const REQCOON_COMMANDS: readonly LevelNode[] = [
     flags: ["--purge", "--dry-run", "--json"],
     children: [],
   },
+  {
+    name: "telemetry",
+    summary: "inspect or toggle opt-in anonymous daily health pulses and local check-ins",
+    usage: "[status|preview|enable|mute|disable|reset-id] [--json]",
+    flags: ["--json"],
+    children: [],
+  },
+  {
+    name: "feedback",
+    summary: "preview (default --dry-run) or submit voluntary redacted product feedback",
+    usage: "[--rating 1-5] [--category <cat>] [--summary <text>] [--origin human|agent_assisted] [--ide <ide>] [--event-code <code>] [--dry-run|--send] [--json]",
+    flags: ["--rating", "--category", "--summary", "--origin", "--ide", "--event-code", "--dry-run", "--send", "--json"],
+    children: [],
+  },
 ]
 
 /**
@@ -292,7 +311,7 @@ const REQFLECT_LEVEL: LevelNode = {
   usage: "<command> [options]",
   flags: ["--root"],
   children: [
-    ...REQCOON_COMMANDS,
+    ...REQCOON_COMMANDS.filter((cmd) => cmd.name !== "feedback"),
     {
       name: "feedback",
       summary: "hand the review or the proposal over to reqflect",

@@ -56,6 +56,8 @@ The package installs three binaries (`reqcoon` / `alignment`, `reqcoon-records`,
 | `reqcoon update` | `[--ide <ide>] [--dry-run] [--json]` | Refresh `tools.reqcoon` registry metadata and compiled IDE skills idempotently |
 | `reqcoon doctor` | `[--ide <ide>] [--json]` | Verify shipped rizzdeck, `tools.reqcoon` registry entry, and installed IDE skills |
 | `reqcoon uninstall` | `[--purge] [--dry-run] [--json]` | Remove installed `reqcoon` skills/rizzplays and unregister `tools.reqcoon` from `cmoniq-tools.json` (`--purge` also deletes user `~/.config/reqcoon/config.json`; `.specify/` and `.reqcoon/` stay intact) |
+| `reqcoon telemetry` | `[status\|preview\|enable\|mute\|disable\|reset-id] [--json]` | Inspect, preview, enable, mute, disable, or rotate optional anonymous telemetry (`dailyPulse` defaults to off) |
+| `reqcoon feedback` | `[--rating 1-5] [--category <cat>] [--summary <text>] [--origin human\|agent_assisted] [--dry-run\|--send] [--json]` | Preview (default) or send redacted voluntary product feedback |
 | `reqcoon ide` | `<mcp\|tools\|settings> <command> [options]` | Manage IDE MCP wiring, agent permissions, and Cmoniq registry toggles (the command line of `@cmoniq/cmoniq-ide-adapter`) |
 | `reqcoon reqflect` | `<command> [options]` | Delegate to the `reqflect` companion CLI |
 
