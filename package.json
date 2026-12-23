@@ -2,6 +2,19 @@
   "name": "@cmoniq/cmoniq-reqcoon",
   "version": "0.5.1",
   "description": "Local-first requirement traceability and drift detection",
+  "keywords": [
+    "cmoniq",
+    "ai-coding-agents",
+    "developer-tools",
+    "local-first",
+    "cli",
+    "typescript",
+    "requirements-engineering",
+    "traceability",
+    "spec-driven-development",
+    "drift-detection",
+    "cockpit"
+  ],
   "license": "Apache-2.0",
   "repository": {
     "type": "git",

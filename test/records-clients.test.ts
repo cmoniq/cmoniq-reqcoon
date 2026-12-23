@@ -23,7 +23,8 @@ import { startCockpitWithRecords, type CockpitWithRecords } from "./records-serv
  *
  * The users of Reqcoon are part of the test: the plugin of the harness, the conditional instruction of the
  * instruction injection and the search of the attorney name the commands they need, and
- * the test runs the commands the real code names.
+ * the test runs the commands the real code names. The sources that name them are read by
+ * `records-users.test.ts`.
  */
 
 const SRQ_ROWS = `| ID | Requirement | Verification | Serves | State |
@@ -241,32 +242,15 @@ test("the users of Reqcoon keep working without a connection", async () => {
     assert.ok(out.trim().startsWith("{"), "the report of the plugin must be a JSON object")
     const report = JSON.parse(out) as WorkspaceAlignmentReport
 
-    // The conditional instruction of the instruction injection reads these fields of the report:
-    // its index of the report, built in chain-index.ts, is where every one of them is read.
-    // Skip sibling source checks when running inside a standalone checkout without sibling repos.
-    const instruction = readSibling("rizzstructions", "src/conditional-instructions/chain-index.ts")
-    if (instruction !== "") {
-      for (const field of ["prqs", "unattachedUcs", "srqs", "reverseImpl"]) {
-        assert.match(instruction, new RegExp(`\\.${field}\\b`), `the conditional instruction must read the field "${field}"`)
-      }
-    }
+    // The report of the plugin holds the fields that the conditional instruction of the
+    // instruction injection reads: `records-users.test.ts` reads the source of the
+    // instruction and proves that it reads every one of them.
     const system = report.systems[0]
     assert.ok(system)
     assert.ok(Array.isArray(system.prqs))
     assert.ok(Array.isArray(system.unattachedUcs))
     assert.ok(Array.isArray(system.srqs))
     assert.ok(Array.isArray(system.reverseImpl))
-
-    // The attorney and the conditional instruction tell their agents to run these two commands.
-    const attorney = readSibling("rattorney", "src/core/requirement-search.ts")
-    const instructionOfTheSearch = readSibling(
-      "rizzstructions",
-      "src/conditional-instructions/requirement-identification.ts",
-    )
-    for (const source of [attorney, instructionOfTheSearch].filter((text) => text !== "")) {
-      assert.match(source, /reqcoon\s+search\b/, "the source must name the search of Reqcoon")
-      assert.match(source, /reqcoon\s+show\b/, "the source must name the show of Reqcoon")
-    }
 
     const search = await runCli(["search", "--root", fx.dir, "--project", "alpha", "core", "exports"])
     assert.match(search, /SRQ-ALP-001/, "the search must find the requirement")
@@ -353,20 +337,6 @@ test("no code reads or writes the old files any more, except the import that rea
     rmSync(fx.dir, { recursive: true, force: true })
   }
 })
-
-/** The source of a sibling package, when it is there. */
-function readSibling(packageName: string, relative: string): string {
-  const path = join(
-    dirname(fileURLToPath(import.meta.url)),
-    "..",
-    "..",
-    "..",
-    packageName,
-    relative,
-  )
-  if (!existsSync(path)) return ""
-  return readFileSync(path, "utf8")
-}
 
 /** Every source file of a directory. */
 function sourceFiles(directory: string): readonly string[] {
