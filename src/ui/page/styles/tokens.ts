@@ -166,17 +166,17 @@ export const TOKENS_CSS = `  /* ================================================
     --kind-test: #79B5CC;
     --kind-doc: #CFC8B8;
 
-    /* Extensions — Reqoncile warm amber, Rattorney pine, Rizzstructions slate-plum. */
-    --ext-reqoncile-wash: rgba(209, 166, 98, 0.22);
-    --ext-reqoncile-stroke: #CFA460;
-    --ext-reqoncile-ink: #E6C48A;
-    --ext-rattorney-ink: #72CC98;
-    --ext-rattorney-line: #3A8B5E;
-    --ext-rattorney-trace: rgba(58, 139, 94, 0.22);
-    --ext-rizz-beam: rgba(158, 137, 204, 0.18);
+    /* Extensions — Reqoncile archival brass, Rattorney coral-terracotta, Rizzstructions fedora gold (aligned with palettes.json). */
+    --ext-reqoncile-wash: rgba(184, 147, 90, 0.22);
+    --ext-reqoncile-stroke: #B8935A;
+    --ext-reqoncile-ink: #DCC194;
+    --ext-rattorney-ink: #F09A84;
+    --ext-rattorney-line: #D96B52;
+    --ext-rattorney-trace: rgba(217, 107, 82, 0.22);
+    --ext-rizz-beam: rgba(232, 190, 74, 0.18);
     --ext-rizz-halo: rgba(106, 169, 220, 0.14);
-    --ext-rizz-border: #9E89CC;
-    --ext-rizz-ink: #CFC0EE;
+    --ext-rizz-border: #E8BE4A;
+    --ext-rizz-ink: #F7DC79;
 
     /* Ecosystem finalized wordmark lockup pigments (synced from lockups.css). */
     --lc-ink: #2A221B;
@@ -314,16 +314,16 @@ export const TOKENS_CSS = `  /* ================================================
     --kind-doc: #585247;
 
     /* Extensions */
-    --ext-reqoncile-wash: rgba(209, 152, 54, 0.22);
-    --ext-reqoncile-stroke: #A87214;
-    --ext-reqoncile-ink: #704904;
-    --ext-rattorney-ink: #1D5E3A;
-    --ext-rattorney-line: #2E7A50;
-    --ext-rattorney-trace: rgba(38, 105, 68, 0.14);
-    --ext-rizz-beam: rgba(85, 56, 133, 0.13);
+    --ext-reqoncile-wash: rgba(143, 107, 40, 0.18);
+    --ext-reqoncile-stroke: #8F6B28;
+    --ext-reqoncile-ink: #6B5014;
+    --ext-rattorney-ink: #A63D24;
+    --ext-rattorney-line: #C04A2E;
+    --ext-rattorney-trace: rgba(192, 74, 46, 0.14);
+    --ext-rizz-beam: rgba(184, 125, 16, 0.14);
     --ext-rizz-halo: rgba(31, 91, 148, 0.15);
-    --ext-rizz-border: #6F51A3;
-    --ext-rizz-ink: #4A2F78;
+    --ext-rizz-border: #B87D10;
+    --ext-rizz-ink: #805008;
 
     /* Ecosystem finalized wordmark lockup pigments (Light theme, synced from lockups.css). */
     --lc-ink: #2A221B;
