@@ -2,6 +2,12 @@
 
 All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
+## 0.5.2 - 2026-12-23
+
+### Fixed
+
+- Make reqcoon test suites independent of host environment naming so verification runs deterministically across machines.
+
 ## 0.5.1 - 2026-12-23
 
 ### Fixed
