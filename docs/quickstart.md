@@ -17,7 +17,7 @@ Track requirements from vision (`VIS`) and product requirements (`PRQ`) down to 
 Requirements drift silently when specification tables, code files, tests, and human sign-offs live in disconnected documents. **reqcoon** computes a deterministic alignment graph on every run:
 
 - **Strictly report-only** — never blocks commits or installs intrusive git hooks; reports truthful live states (`aligned`, `stale`, `drifted`, `unimplemented`, `orphan`).
-- **Human reviews stay sacred** — automated checks and audits never overwrite human decisions (`fulfilled`, `violated`, `unreviewed`); when linked files change, reviews are flagged stale instead of silently altered.
+- **Human reviews stay sacred** — automated checks and audits never overwrite human decisions (`fulfilled`, `violated`, `unreviewed`); when requirement text changes or an audit finds an affecting change, reviews are flagged outdated instead of silently altered.
 - **Agent-first `--json` CLI and read-only MCP** — every query command separates structured JSON on `stdout` from diagnostics on `stderr`, and `reqcoon mcp --readonly` exposes five read-only tools.
 
 ---

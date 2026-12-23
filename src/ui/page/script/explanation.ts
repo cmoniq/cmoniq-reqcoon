@@ -54,9 +54,9 @@ function srqStatusExplanation(s) {
   // it, and the machine never replaces it.
   const alignment = s.alignmentReview || {};
   if (alignment.human === "fulfilled") {
-    explanation += explainBoxHtml("good", "ico-hr-fulfilled", \`<strong>Your alignment review:</strong> You marked this requirement as fulfilled\${alignment.stale ? " — the files changed under your review" : ""}.\`);
+    explanation += explainBoxHtml("good", "ico-hr-fulfilled", \`<strong>Your alignment review:</strong> You marked this requirement as fulfilled\${alignment.stale ? " (outdated — requirement text changed or an audit found an affecting change)" : ""}.\`);
   } else if (alignment.human === "violated") {
-    explanation += explainBoxHtml("bad", "ico-hr-violated", \`<strong>Your alignment review:</strong> You marked this requirement as violated. The state above is the machine's, and your decision does not change it.\`);
+    explanation += explainBoxHtml("bad", "ico-hr-violated", \`<strong>Your alignment review:</strong> You marked this requirement as violated\${alignment.stale ? " (outdated — requirement text changed or an audit found an affecting change)" : ""}. The state above is the machine's, and your decision does not change it.\`);
   } else if (alignment.human === "unreviewed") {
     explanation += explainBoxHtml("warn", "ico-hr-unreviewed", \`<strong>Your alignment review:</strong> You have not looked at the fulfilment of this requirement yet. Click <strong>Mark Fulfilled</strong> or <strong>Mark Violated</strong> to record your decision.\`);
   }
@@ -64,9 +64,9 @@ function srqStatusExplanation(s) {
   // requirement itself is good, the agent whether it is sound.
   const requirement = s.requirementReview || {};
   if (requirement.human === "accepted") {
-    explanation += explainBoxHtml("good", "ico-hr-fulfilled", \`<strong>Your requirement review:</strong> You accepted this requirement.\`);
+    explanation += explainBoxHtml("good", "ico-hr-fulfilled", \`<strong>Your requirement review:</strong> You accepted this requirement\${requirement.stale ? " (outdated — requirement text changed)" : ""}.\`);
   } else if (requirement.human === "disputed") {
-    explanation += explainBoxHtml("bad", "ico-hr-violated", \`<strong>Your requirement review:</strong> You disputed this requirement\${requirement.review?.reason ? " — " + esc(requirement.review.reason) : ""}. (Review verdict only; never edits .specify/.)\`);
+    explanation += explainBoxHtml("bad", "ico-hr-violated", \`<strong>Your requirement review:</strong> You disputed this requirement\${requirement.review?.reason ? " — " + esc(requirement.review.reason) : ""}\${requirement.stale ? " (outdated — requirement text changed)" : ""}. (Review verdict only; never edits .specify/.)\`);
   }
   // The provenance of a requirement is told next to its state, never instead of it.
   if (s.isAiDraft) {

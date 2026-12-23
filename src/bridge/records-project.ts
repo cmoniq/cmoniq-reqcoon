@@ -9,6 +9,8 @@ import type {
 import type { RecordsHumanAlignmentReviewRecord } from "../records/review-model.js"
 import { buildVersionView } from "../records/version-view.js"
 import type { WorkspaceRecords } from "../records/workspace-records.js"
+import { combineFileHashes } from "../core/hash.js"
+import { isHumanAlignmentReviewOutdated } from "../core/review-states.js"
 import { latestSystemVersion } from "../core/system-version.js"
 
 /**
@@ -249,12 +251,39 @@ function requirementStates(
                 reviewedAt: review.reviewedAt,
                 reviewer: review.reviewer,
                 ...(review.note ? { note: review.note } : {}),
-                outdated: review.srqHash !== node.hash,
+                outdated: isHumanAlignmentReviewOutdated({
+                  review,
+                  current: snapshotHashes(node.hash, files),
+                  audits,
+                  srqId: node.id,
+                }),
               },
             }
           : {}),
       }
     })
+}
+
+/** Combined file hashes of a snapshot requirement node, matching review record hashes. */
+function snapshotHashes(
+  srqHash: string,
+  files: readonly RecordsFileState[],
+): { readonly srqHash: string; readonly implHash: string; readonly testHash: string; readonly docHash: string } {
+  const impl = files
+    .filter((file) => file.kind === "implementation")
+    .map((file) => ({ path: file.path, exists: true, sha256: file.hash }))
+  const tests = files
+    .filter((file) => file.kind === "test")
+    .map((file) => ({ path: file.path, exists: true, sha256: file.hash }))
+  const docs = files
+    .filter((file) => file.kind === "document")
+    .map((file) => ({ path: file.path, exists: true, sha256: file.hash }))
+  return {
+    srqHash,
+    implHash: combineFileHashes(impl),
+    testHash: combineFileHashes(tests),
+    docHash: combineFileHashes(docs),
+  }
 }
 
 /** The newest audit that covers a requirement. */

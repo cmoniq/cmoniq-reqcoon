@@ -7,7 +7,7 @@ ai_reason: "Written from the proposal and the wording that Simon approved on 202
 
 # UC-REQ-006 — Review requirements myself
 
-> **Status:** Built, but the outdated review of an audit is not built yet (SRQ-REQ-045).
+> **Status:** Implemented (`SRQ-REQ-045` human requirement-review and audit-gated alignment-review staleness built).
 >
 > **Required by:** [PRQ-REQ-001](../intent/PRQ-REQ-001-requirements-and-what-was-built-stay-aligned.md)
 >

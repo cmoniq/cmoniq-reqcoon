@@ -124,7 +124,7 @@ function review(fx: Fixture, status: "fulfilled" | "violated"): void {
   }
 }
 
-test("a human review is the decision of the human and goes stale when the files change", () => {
+test("a human review is the decision of the human and goes stale when an audit finds an affecting change", () => {
   const fx = setupFixture()
   try {
     const before = srqNode(fx)
@@ -137,7 +137,7 @@ test("a human review is the decision of the human and goes stale when the files 
         system: fx.manifest.id,
         srq: "SRQ-ALP-001",
         status: "fulfilled",
-        reviewedAt: new Date().toISOString(),
+        reviewedAt: "2026-12-01T10:00:00.000Z",
         reviewer: "simon",
         note: "Read the code and the test — the requirement is there.",
         srqHash: before.node.srqHash,
@@ -155,12 +155,29 @@ test("a human review is the decision of the human and goes stale when the files 
     // the requirement yet, so the machine still knows nothing about it.
     assert.equal(reviewed.node.alignmentState, "stale")
 
-    // The code changes under the review: the review is stale and the requirement needs a look.
+    // The code changes under the review without an audit yet: the human alignment review
+    // stays current until an audit finds an affecting change (SRQ-REQ-045).
     writeFileSync(join(fx.dir, "src/a.ts"), "export const a = 2 // changed after the review\n")
-    const after = srqNode(fx)
-    assert.equal(after.node.alignmentReview.human, "fulfilled")
-    assert.equal(after.node.alignmentReview.stale, true)
-    assert.equal(after.node.alignmentState, "stale")
+    const afterEdit = srqNode(fx)
+    assert.equal(afterEdit.node.alignmentReview.human, "fulfilled")
+    assert.equal(afterEdit.node.alignmentReview.stale, false)
+    assert.equal(afterEdit.node.alignmentState, "stale")
+
+    // Once an audit inspects the changed code and reports drift, the human alignment review goes outdated.
+    fx.records = {
+      ...fx.records,
+      auditReports: [
+        auditReportFor(afterEdit.node, {
+          system: fx.manifest.id,
+          result: "drifted",
+          auditedAt: "2026-12-01T11:00:00.000Z",
+        }),
+      ],
+    }
+    const afterAudit = srqNode(fx)
+    assert.equal(afterAudit.node.alignmentReview.human, "fulfilled")
+    assert.equal(afterAudit.node.alignmentReview.stale, true)
+    assert.equal(afterAudit.node.alignmentState, "drifted")
   } finally {
     rmSync(fx.dir, { recursive: true, force: true })
   }

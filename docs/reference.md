@@ -26,7 +26,7 @@ Complete CLI commands, alignment status model, JSON manifest structure, ontology
 | **Human Review Status** | `unreviewed`, `fulfilled`, `violated`, `unavailable` | Human reviewer in the Topology Cockpit (never an agent or audit) | Records store (embedded SQLite or records service) |
 
 - **Provenance (`isAiDraft`)** is orthogonal: an AI-drafted requirement still carries its true automated alignment status.
-- **Review staleness:** every human review stores the four content hashes (`requirement`, `impl`, `test`, `doc`) inspected at sign-off; when any file changes, the review becomes stale until re-confirmed.
+- **Review staleness:** every human review stores the hashes inspected at sign-off (`srqHash` for requirement reviews; `srqHash`, `implHash`, `testHash`, `docHash` for alignment reviews). Human requirement reviews become outdated when the requirement text changes; human alignment reviews become outdated when the requirement text changes or when a subsequent audit finds an affecting change in the linked files (unaudited file edits or non-affecting aligned audits leave the human alignment review current).
 - **Unavailable vs. empty:** when a remote records service cannot be reached, human reviews and audits report `unavailable` — never silently `unreviewed` or empty.
 
 ---

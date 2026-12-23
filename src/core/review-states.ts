@@ -1,11 +1,12 @@
+import type { RecordsAuditReportRecord } from "../records/model.js"
 import type {
   RecordsAgenticRequirementReview,
   RecordsHumanRequirementReviewRecord,
 } from "../records/review-model.js"
 import type { WorkspaceRecords } from "../records/workspace-records.js"
-import { hashArtefactText } from "./hash.js"
+import { combineFileHashes, hashArtefactText } from "./hash.js"
 import { humanAlignmentReviewState, type RequirementAudit } from "./records-state.js"
-import type { HumanReviewRecord, HumanReviewStatus } from "./types.js"
+import type { FileHashEntry, HumanReviewRecord, HumanReviewStatus } from "./types.js"
 
 /**
  * The four kinds of review, as the Cockpit shows them.
@@ -166,12 +167,58 @@ function agenticRequirementReviewState(
   return { status: newest.verdict, review: newest }
 }
 
+/** Inputs for judging whether a human alignment review is outdated (SRQ-REQ-045). */
+export interface HumanAlignmentReviewStalenessInput {
+  readonly review: Pick<
+    HumanReviewRecord,
+    "status" | "reviewedAt" | "srqHash" | "implHash" | "testHash" | "docHash"
+  >
+  readonly current: {
+    readonly srqHash: string
+    readonly implHash: string
+    readonly testHash: string
+    readonly docHash: string
+  }
+  readonly audits: readonly RecordsAuditReportRecord[]
+  readonly srqId: string
+}
+
+/**
+ * Tells whether a human alignment review is outdated (SRQ-REQ-045).
+ *
+ * A human alignment review becomes outdated when the requirement text changes, or when linked
+ * files change and a subsequent audit finds an affecting change (drift/differences, or an
+ * aligned audit after a human `violated` verdict). An unaudited file edit or a post-review
+ * audit confirming `aligned` on a `fulfilled` review leaves the review current.
+ */
+export function isHumanAlignmentReviewOutdated(
+  input: HumanAlignmentReviewStalenessInput,
+): boolean {
+  const { review, current, audits, srqId } = input
+  if (review.srqHash !== current.srqHash) return true
+
+  const filesChanged =
+    review.implHash !== current.implHash ||
+    review.testHash !== current.testHash ||
+    review.docHash !== current.docHash
+  if (!filesChanged) return false
+
+  return audits.some(
+    (report) =>
+      coversTarget(report, srqId) &&
+      report.auditedAt > review.reviewedAt &&
+      auditInspectedChangedFiles(report, review) &&
+      auditFoundAffectingChange(report, review.status),
+  )
+}
+
 /**
  * The alignment review of a requirement, from the review of the human and the audit.
  *
  * The human verdict wins when there is one. Without a human review the audit of the
  * agent speaks, and without an audit the review is unreviewed. The review of the human
- * is outdated when the files changed under it (SRQ-REQ-045).
+ * is outdated when the requirement text changes or an audit finds an affecting change
+ * (SRQ-REQ-045).
  */
 export function alignmentReviewState(
   records: WorkspaceRecords | undefined,
@@ -180,13 +227,14 @@ export function alignmentReviewState(
   audit: RequirementAudit | undefined,
 ): AlignmentReviewView {
   const human = humanAlignmentReviewState(records, srqId)
-  const stale = Boolean(
-    human.review &&
-      (human.review.srqHash !== current.srqHash ||
-        human.review.implHash !== current.implHash ||
-        human.review.testHash !== current.testHash ||
-        human.review.docHash !== current.docHash),
-  )
+  const stale = human.review
+    ? isHumanAlignmentReviewOutdated({
+        review: human.review,
+        current,
+        audits: records?.auditReports ?? [],
+        srqId,
+      })
+    : false
   const agentic: AgenticAlignmentReviewStatus = audit ? audit.verdict : "unaudited"
   const state: AlignmentReviewState =
     human.status === "fulfilled" || human.status === "violated"
@@ -236,6 +284,43 @@ function newestRequirementReview(
     if (!newest || review.reviewedAt >= newest.reviewedAt) newest = review
   }
   return newest
+}
+
+/**
+ * Whether an audit report inspected files differing from the reviewed hashes.
+ *
+ * An audit whose recorded file hashes all equal the review's hashes only judged the
+ * already-reviewed state, never a later change. A requirement-only audit record (carrying
+ * no file nodes) is treated as inspecting the post-review state when files have changed.
+ */
+function auditInspectedChangedFiles(
+  report: RecordsAuditReportRecord,
+  review: Pick<HumanReviewRecord, "implHash" | "testHash" | "docHash">,
+): boolean {
+  const impl: FileHashEntry[] = []
+  const tests: FileHashEntry[] = []
+  const docs: FileHashEntry[] = []
+  for (const node of report.nodes) {
+    const entry: FileHashEntry = { path: node.id, exists: true, sha256: node.hash }
+    if (node.kind === "implementation") impl.push(entry)
+    else if (node.kind === "test") tests.push(entry)
+    else if (node.kind === "document") docs.push(entry)
+  }
+  if (impl.length === 0 && tests.length === 0 && docs.length === 0) return true
+  return (
+    combineFileHashes(impl) !== review.implHash ||
+    combineFileHashes(tests) !== review.testHash ||
+    combineFileHashes(docs) !== review.docHash
+  )
+}
+
+/** Whether an audit verdict represents an affecting change for a human alignment review. */
+function auditFoundAffectingChange(
+  report: RecordsAuditReportRecord,
+  humanStatus: HumanReviewStatus,
+): boolean {
+  if (report.result === "drifted" || report.differences.length > 0) return true
+  return humanStatus === "violated" && report.result === "aligned"
 }
 
 /**

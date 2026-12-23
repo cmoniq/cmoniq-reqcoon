@@ -68,7 +68,7 @@ function renderRequirementReviewSection(targetId, requirement) {
           <div class="review-cell-head"><span class="review-origin">Human</span></div>
           <div class="review-verdict-row \${verdictToneClass(requirement.human)}">\${lcSvgIcon(humanIconId(requirement.human))}<span class="review-verdict">\${esc(requirementHumanLabel(requirement.human))}</span></div>
           \${requirement.review
-            ? \`<div class="review-evidence">\${esc(requirement.review.reason || "")}</div><div class="muted">Reviewed \${esc(requirement.review.reviewedAt)}\${requirement.stale ? " — text changed" : ""}</div>\`
+            ? \`<div class="review-evidence">\${esc(requirement.review.reason || "")}</div><div class="muted">Reviewed \${esc(requirement.review.reviewedAt)}\${requirement.stale ? " — text changed (outdated)" : ""}</div>\`
             : '<div class="muted">Not reviewed by you yet.</div>'}
         </div>
       </div>
@@ -142,7 +142,7 @@ function renderSrqNodeDetail(sys, s) {
               <div class="review-cell-head"><span class="review-origin">Human</span></div>
               <div class="review-verdict-row \${verdictToneClass(alignment.human)}">\${lcSvgIcon(humanIconId(alignment.human))}<span class="review-verdict">\${esc(alignmentHumanLabel(alignment.human))}</span></div>
               \${alignment.review
-                ? \`<div class="review-evidence">\${esc(alignment.review.note || "")}</div><div class="muted">Reviewed \${esc(alignment.review.reviewedAt)}\${alignment.stale ? " — files changed" : ""}</div>\`
+                ? \`<div class="review-evidence">\${esc(alignment.review.note || "")}</div><div class="muted">Reviewed \${esc(alignment.review.reviewedAt)}\${alignment.stale ? " — outdated" : ""}</div>\`
                 : '<div class="muted">Not judged by you yet.</div>'}
             </div>
           </div>
