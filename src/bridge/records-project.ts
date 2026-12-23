@@ -7,11 +7,12 @@ import type {
   RecordsTestReportRecord,
 } from "../records/model.js"
 import type { RecordsHumanAlignmentReviewRecord } from "../records/review-model.js"
-import { buildVersionView } from "../records/version-view.js"
+import { buildVersionView, type RecordsVersionView } from "../records/version-view.js"
 import type { WorkspaceRecords } from "../records/workspace-records.js"
 import { combineFileHashes } from "../core/hash.js"
 import { isHumanAlignmentReviewOutdated } from "../core/review-states.js"
 import { latestSystemVersion } from "../core/system-version.js"
+import { auditIsOutdated, newestAudit, projectAudits } from "./records-audit-matching.js"
 
 /**
  * The state of one project, as the records of the service hold it.
@@ -160,8 +161,15 @@ export function projectState(
     ],
   })
   const nodes = version.snapshot?.nodes ?? []
+  const requirementIds = new Set(
+    nodes.filter((node) => node.kind === "requirement").map((node) => node.id),
+  )
+  const audits = projectAudits(records, project, requirementIds)
   const reviews = records.alignmentReviews.filter((review) => review.system === project)
-  const requirements = requirementStates(nodes, view.auditReports, reviews)
+  const requirements = requirementStates(nodes, audits, reviews)
+  const outdatedAudits = requirements
+    .filter((requirement) => requirement.audit?.outdated === true)
+    .map((requirement) => requirement.id)
 
   return {
     project,
@@ -173,11 +181,34 @@ export function projectState(
       ...(versionTime(version, view, reviews) ? { time: versionTime(version, view, reviews)! } : {}),
     },
     requirements,
-    missing: view.missing,
+    missing: projectMissing(version, view, requirements),
     testReports: view.testReports,
     releaseNotes: view.releaseNotes,
-    outdatedAudits: outdatedAuditIds(nodes, view.auditReports),
+    outdatedAudits,
   }
+}
+
+/** What is missing for the version after resolving cross-version audits. */
+function projectMissing(
+  version: RecordsSystemVersionRecord,
+  view: Pick<RecordsVersionView, "releaseNotes" | "testReports">,
+  requirements: readonly RecordsRequirementState[],
+): readonly string[] {
+  const missing: string[] = []
+  if (!version.name) missing.push("the version has no name")
+  if (view.releaseNotes.length === 0) missing.push("the version has no release notes")
+  if (view.testReports.length === 0) missing.push("the version has no test report")
+
+  const tested = new Set(
+    view.testReports.flatMap((report) => report.results.map((result) => result.name)),
+  )
+  for (const requirement of requirements) {
+    if (!requirement.audit) missing.push(`no audit report for ${requirement.id}`)
+    if (view.testReports.length > 0 && !tested.has(requirement.id)) {
+      missing.push(`no test result for ${requirement.id}`)
+    }
+  }
+  return missing
 }
 
 /**
@@ -286,25 +317,6 @@ function snapshotHashes(
   }
 }
 
-/** The newest audit that covers a requirement. */
-function newestAudit(
-  audits: readonly RecordsAuditReportRecord[],
-  requirementId: string,
-): RecordsAuditReportRecord | undefined {
-  let newest: RecordsAuditReportRecord | undefined
-  for (const audit of audits) {
-    if (!covers(audit, requirementId)) continue
-    if (!newest || audit.auditedAt > newest.auditedAt) newest = audit
-  }
-  return newest
-}
-
-/** Whether an audit covers a requirement. */
-function covers(audit: RecordsAuditReportRecord, requirementId: string): boolean {
-  if (audit.startNode === requirementId) return true
-  return audit.nodes.some((node) => node.kind === "requirement" && node.id === requirementId)
-}
-
 /** The newest review of a requirement. */
 function newestReview(
   reviews: readonly RecordsHumanAlignmentReviewRecord[],
@@ -316,44 +328,4 @@ function newestReview(
     if (!newest || review.reviewedAt >= newest.reviewedAt) newest = review
   }
   return newest
-}
-
-/**
- * Whether an audit speaks about the snapshot of the version.
- *
- * The audit names the requirement and the files it looked at, with the hash they had
- * then. A hash that is not the hash of the snapshot means that the audit is about an
- * older state: it is outdated, and it is shown as outdated.
- */
-function auditIsOutdated(
-  audit: RecordsAuditReportRecord,
-  node: RecordsSnapshotNode,
-  byId: ReadonlyMap<string, RecordsSnapshotNode>,
-): boolean {
-  for (const named of audit.nodes) {
-    if (named.kind === "requirement") {
-      if (named.id !== node.id) continue
-      if (named.hash !== node.hash) return true
-      continue
-    }
-    const linked = byId.get(named.id)
-    if (!linked) continue
-    if (linked.hash !== named.hash) return true
-  }
-  return false
-}
-
-/** The audits of a version that do not speak about its snapshot. */
-function outdatedAuditIds(
-  nodes: readonly RecordsSnapshotNode[],
-  audits: readonly RecordsAuditReportRecord[],
-): readonly string[] {
-  const byId = new Map(nodes.map((node) => [node.id, node]))
-  const outdated: string[] = []
-  for (const audit of audits) {
-    const node = byId.get(audit.startNode)
-    if (!node) continue
-    if (auditIsOutdated(audit, node, byId)) outdated.push(audit.startNode)
-  }
-  return outdated
 }
