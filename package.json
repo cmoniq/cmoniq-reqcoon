@@ -1,6 +1,6 @@
 {
   "name": "@cmoniq/cmoniq-reqcoon",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Local-first requirement traceability and drift detection",
   "license": "Apache-2.0",
   "repository": {

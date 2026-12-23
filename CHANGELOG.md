@@ -2,6 +2,17 @@
 
 All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
+## 0.5.1 - 2026-12-23
+
+### Fixed
+
+- Read existing snapshots under the `recorder` client role in `landing-records` so single-client recorder hosts only snapshot changed projects, and periodically refresh remote `REQCOON_RECORDS_URL` records inside long-lived `reqcoon mcp --readonly` processes.
+- Remove the unsupported `--ide` flag from `reqcoon uninstall` and refuse unsupported flags consistently across every lifecycle CLI level.
+
+### Documentation
+
+- Document `check_drift` `overallState` precedence and the `reqcoon ide` command in `docs/reference.md`.
+
 ## 0.5.0 - 2026-12-22
 
 ### Added
