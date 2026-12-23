@@ -11,6 +11,7 @@ import {
   scheduleLandingAudits,
   startLandingAudits,
   storeLandingSnapshot,
+  storeLandingSnapshots,
 } from "../src/records/landing-records.js"
 import type { LandingRecordsRules } from "../src/records/landing-records.js"
 import {
@@ -18,6 +19,7 @@ import {
   recordsAccessRegistry,
   writeRecordsAccessFile,
   RECORDS_ACCESS_DIRECTORY_ENV,
+  RECORDS_ACCESS_FILE_ENV,
 } from "../src/records/access-config.js"
 import type { RecordsAccess } from "../src/records/access.js"
 import { readRecordsAs } from "../src/records/records-connection.js"
@@ -310,6 +312,51 @@ describe("the records of a landing (SRQ-HRN-111)", () => {
     } finally {
       if (prevLog === undefined) delete process.env.COALESCE_LOG
       else process.env.COALESCE_LOG = prevLog
+    }
+  })
+
+  test("storeLandingSnapshots reads existing snapshots as recorder when only a single-client recorder access file is configured", async (t) => {
+    const { root, commit: initialCommit } = makeLandedRepo("simon-workbench", {
+      system: "simon-workbench", workspace: ".", projects: ["simon-workbench", "alpha", "beta"],
+      automatic_audits: "off", auditor: "auditor.mjs",
+    })
+    t.after(() => rmSync(root, { recursive: true, force: true }))
+    for (const [id, code] of [["alpha", "ALP"], ["beta", "BET"]] as const) {
+      mkdirSync(join(root, id, ".specify", "system-requirements"), { recursive: true })
+      writeFileSync(join(root, ".reqcoon", "projects", `${id}.json`), JSON.stringify({ system: { id, root: `../../${id}` } }))
+      writeFileSync(join(root, id, ".specify", "system-requirements", `${id}.md`), `| SRQ-${code}-001 | ${id} works. | UC-${code}-001 | verified |\n`)
+    }
+    const git = (args: string[]): string => execFileSync("git", ["-c", "core.hooksPath=", ...args], { cwd: root, encoding: "utf8" }).trim()
+    git(["add", "-A"])
+    git(["commit", "-q", "-m", "add alpha and beta"])
+    const baseCommit = git(["rev-parse", "HEAD"])
+    writeFileSync(join(root, "alpha", "changed.txt"), "updated\n")
+    git(["add", "-A"])
+    git(["commit", "-q", "-m", "change only alpha"])
+    const landedCommit = git(["rev-parse", "HEAD"])
+
+    const access: RecordsAccess = { clientId: "recorder", token: makeRecordsToken() }
+    const records = await startRecordsHttpService({ service: new RecordsService({ store: new MemoryRecordsStore() }), accesses: recordsAccessRegistry([access]) })
+    const accessDirectory = mkdtempSync(join(tmpdir(), "reqcoon-recorder-only-"))
+    t.after(() => rmSync(accessDirectory, { recursive: true, force: true }))
+    const recorderFile = writeRecordsAccessFile(accessDirectory, access)
+    const prevDir = process.env[RECORDS_ACCESS_DIRECTORY_ENV]
+    const prevFile = process.env[RECORDS_ACCESS_FILE_ENV]
+    delete process.env[RECORDS_ACCESS_DIRECTORY_ENV]
+    process.env[RECORDS_ACCESS_FILE_ENV] = recorderFile
+    try {
+      const rules = readLandingRecordsRules(root)
+      assert.ok(rules)
+      const seed = await storeLandingSnapshots(rules, root, initialCommit, baseCommit, { url: records.url })
+      assert.deepEqual([...seed.projects], ["simon-workbench", "alpha", "beta"])
+      const next = await storeLandingSnapshots(rules, root, baseCommit, landedCommit, { url: records.url })
+      assert.deepEqual([...next.projects], ["simon-workbench", "alpha"])
+    } finally {
+      if (prevDir === undefined) delete process.env[RECORDS_ACCESS_DIRECTORY_ENV]
+      else process.env[RECORDS_ACCESS_DIRECTORY_ENV] = prevDir
+      if (prevFile === undefined) delete process.env[RECORDS_ACCESS_FILE_ENV]
+      else process.env[RECORDS_ACCESS_FILE_ENV] = prevFile
+      await records.close()
     }
   })
 

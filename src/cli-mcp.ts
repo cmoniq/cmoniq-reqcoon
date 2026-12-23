@@ -48,15 +48,50 @@ export async function runMcpCommand(rest: string[], root: string): Promise<numbe
   const typedClient = clientId as RecordsClientId
   const records = await readRecordsAs(typedClient, { workspaceRoot: root })
   const refreshRecords = process.env[RECORDS_SERVICE_URL_ENV]
-    ? undefined
+    ? createRemoteRecordsRefresher(typedClient, root, records)
     : createLocalRecordsRefresher(typedClient, root, records)
   await startReadOnlyMcpServer({
     workspaceRoot: root,
     records,
     ...(allowProjects ? { allowProjects } : {}),
-    ...(refreshRecords ? { refreshRecords } : {}),
+    refreshRecords,
   })
   return 0
+}
+
+/** Default minimum interval between remote records refreshes in a long-lived MCP bridge. */
+const DEFAULT_REMOTE_REFRESH_TTL_MS = 15_000
+
+/** Parse optional `REQCOON_MCP_REFRESH_MS` override (mainly for deterministic tests). */
+function remoteRefreshTtlMs(): number {
+  const raw = process.env.REQCOON_MCP_REFRESH_MS
+  if (raw === undefined || raw.trim() === "") return DEFAULT_REMOTE_REFRESH_TTL_MS
+  const parsed = Number(raw)
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : DEFAULT_REMOTE_REFRESH_TTL_MS
+}
+
+/** Reload remote records after `ttlMs` has elapsed so long-lived MCP sessions see new landings. */
+function createRemoteRecordsRefresher(
+  clientId: RecordsClientId,
+  workspaceRoot: string,
+  initial: WorkspaceRecords,
+): () => Promise<WorkspaceRecords> {
+  let cached = initial
+  let lastLoadedAt = Date.now()
+  const ttlMs = remoteRefreshTtlMs()
+  return async () => {
+    const now = Date.now()
+    if (now - lastLoadedAt < ttlMs) return cached
+    try {
+      cached = await readRecordsAs(clientId, { workspaceRoot })
+      lastLoadedAt = Date.now()
+      return cached
+    } catch (error) {
+      return unavailableRecords(
+        `could not reload remote records: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
+  }
 }
 
 /** File stat signature of `.reqcoon/records.db` and its optional WAL sidecar. */

@@ -167,7 +167,7 @@ export async function storeLandingSnapshots(
   if (extraIds.length === 0) return { primary, projects: snapshotted, queuedCount }
 
   const changed = changedPathsBetween(primaryRepoRoot, base, commit)
-  const existing = await readRecordsAs("cli", { workspaceRoot, endpoint: text(args, "url") })
+  const existing = await readRecordsAs("recorder", { workspaceRoot, endpoint: text(args, "url") })
   const systemsWithVersion = new Set(existing.systemVersions.map((v) => v.system))
   const byId = new Map(
     discoverWorkspaceManifests(workspaceRoot).map((path) => {
