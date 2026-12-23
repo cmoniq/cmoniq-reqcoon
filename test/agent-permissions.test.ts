@@ -77,7 +77,15 @@ test("registerReqcoon records neutral read-only mcpServer metadata idempotently"
   try {
     assert.equal(registerReqcoon("/tmp/reqcoon/rizzdeck", {}, machine.registryPath), true)
     const entry = readCmoniqToolsRegistry(machine.registryPath).tools["reqcoon"]!
-    assert.deepEqual(entry.mcpServer, { command: "reqcoon", args: ["mcp", "--readonly"] })
+    assert.deepEqual(entry.mcpServer, {
+      command: "reqcoon",
+      args: ["mcp", "--readonly"],
+      ideOverrides: {
+        "claude-code": {
+          alwaysLoad: true,
+        },
+      },
+    })
     const before = readFileSync(machine.registryPath, "utf8")
     assert.equal(registerReqcoon("/tmp/reqcoon/rizzdeck", {}, machine.registryPath), false)
     assert.equal(readFileSync(machine.registryPath, "utf8"), before)

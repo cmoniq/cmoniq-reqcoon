@@ -28,6 +28,11 @@ export const REQCOON_AGENT_PERMISSIONS: AgentPermissions = [
 export const REQCOON_MCP_SERVER: CmoniqMcpServer = {
   command: "reqcoon",
   args: ["mcp", "--readonly"],
+  ideOverrides: {
+    "claude-code": {
+      alwaysLoad: true,
+    },
+  },
 }
 
 /** Whether the entry of reqcoon names exactly these permissions. */

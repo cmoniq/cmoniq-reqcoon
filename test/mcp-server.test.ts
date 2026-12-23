@@ -2,6 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { rmSync } from "node:fs"
 import { handleMcpMessage } from "../src/bridge/mcp-server.js"
+import { REQCOON_MCP_SERVER } from "../src/core/agent-permissions.js"
 import { emptyWorkspace, runCli } from "./bridge-fixture.js"
 
 /**
@@ -114,4 +115,24 @@ test("the bridge refuses a line that is no JSON and a message that is no request
   } finally {
     rmSync(ws, { recursive: true, force: true })
   }
+})
+
+test("tools/list keeps reqcoon_search and reqcoon_show eager and defers reporting tools via _meta", () => {
+  assert.equal(REQCOON_MCP_SERVER.ideOverrides?.["claude-code"]?.alwaysLoad, true)
+  const res = handleMcpMessage(
+    { jsonrpc: "2.0", id: 1, method: "tools/list" },
+    { workspaceRoot: "/tmp/reqcoon-mcp-server-test" },
+  )
+  assert.ok(res)
+  const tools = (res.result as { tools: Array<{ name: string; _meta?: Record<string, unknown> }> }).tools
+  const eager = tools
+    .filter((tool) => tool._meta?.["anthropic/alwaysLoad"] !== false)
+    .map((tool) => tool.name)
+    .sort()
+  const deferred = tools
+    .filter((tool) => tool._meta?.["anthropic/alwaysLoad"] === false)
+    .map((tool) => tool.name)
+    .sort()
+  assert.deepEqual(eager, ["reqcoon_search", "reqcoon_show"])
+  assert.deepEqual(deferred, ["reqcoon_check_drift", "reqcoon_list_gaps", "reqcoon_project_summary"])
 })

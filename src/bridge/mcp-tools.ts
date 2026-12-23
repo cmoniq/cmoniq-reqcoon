@@ -52,6 +52,9 @@ export interface ToolInputSchema {
   readonly properties: Readonly<Record<string, ToolArgumentSchema>>
 }
 
+/** Standard MCP `_meta` payload keeping situational reporting tools behind Claude Code ToolSearch. */
+const DEFERRED_CLAUDE_MCP_META = { "anthropic/alwaysLoad": false } as const
+
 /** A tool of the read-only server, as the tools/list answer names it. */
 export interface McpTool {
   readonly name: string
@@ -62,6 +65,7 @@ export interface McpTool {
     readonly destructiveHint: boolean
     readonly idempotentHint: boolean
   }
+  readonly _meta?: Readonly<Record<string, unknown>>
 }
 
 /** The tool that summarizes the allowed projects. */
@@ -84,6 +88,7 @@ export const PROJECT_SUMMARY_TOOL: McpTool = {
     destructiveHint: false,
     idempotentHint: true,
   },
+  _meta: DEFERRED_CLAUDE_MCP_META,
 }
 
 /** The tool that lists the gaps of a project. */
@@ -118,6 +123,7 @@ export const LIST_GAPS_TOOL: McpTool = {
     destructiveHint: false,
     idempotentHint: true,
   },
+  _meta: DEFERRED_CLAUDE_MCP_META,
 }
 
 /** The tool that digests the differences that the audits found. */
@@ -141,6 +147,7 @@ export const CHECK_DRIFT_TOOL: McpTool = {
     destructiveHint: false,
     idempotentHint: true,
   },
+  _meta: DEFERRED_CLAUDE_MCP_META,
 }
 
 /** The tool that searches the requirements of the allowed projects. */
