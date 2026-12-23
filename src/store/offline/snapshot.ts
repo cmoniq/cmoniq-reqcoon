@@ -42,9 +42,13 @@ export class SnapshotCache {
   }
 
   putDoc<T>(collection: RecordCollection, id: string, value: T, rev?: string): void {
-    const docs = this.readDocs<T>(collection)
+    const raw = readJson<SnapshotFile>(this.file(collection))
+    const docs = new Map<string, SnapshotDoc<T>>()
+    for (const [key, doc] of Object.entries(raw?.docs ?? {})) {
+      docs.set(key, doc as SnapshotDoc<T>)
+    }
     docs.set(id, { value, ...(rev ? { rev } : {}) })
-    this.replaceDocs(collection, docs, this.pulledAt(collection) ?? new Date().toISOString())
+    this.replaceDocs(collection, docs, raw?.pulledAt ?? new Date().toISOString())
   }
 
   pulledAt(collection: RecordCollection): string | undefined {

@@ -79,11 +79,17 @@ export function readPendingRecords(store: CachedReqcoonStore): readonly RecordsR
 
 /** Keep the records the service gave us, so that they are there while it is away. */
 export function cacheRecords(store: CachedReqcoonStore, records: readonly RecordsRecord[]): void {
+  if (records.length === 0) return
+  const docs = store.snapshot.readDocs<RecordsRecord>(RECORDS_COLLECTION)
+  let changed = false
   for (const record of records) {
     if (!isRecord(record)) continue
     const mapped = mapLegacyRecord(record)
-    store.snapshot.putDoc(RECORDS_COLLECTION, mapped.id, mapped)
+    docs.set(mapped.id, { value: mapped })
+    changed = true
   }
+  if (!changed) return
+  store.snapshot.replaceDocs(RECORDS_COLLECTION, docs, new Date().toISOString())
 }
 
 /** A record that waits in the durable outbox of this checkout. */

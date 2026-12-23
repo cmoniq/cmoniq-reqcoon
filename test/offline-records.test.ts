@@ -8,7 +8,7 @@ import { makeRecordsToken, recordsAccessRegistry } from "../src/records/access-c
 import type { RecordsAccess } from "../src/records/access.js"
 import { RecordsClient } from "../src/records/client.js"
 import { startRecordsHttpService } from "../src/records/http-service.js"
-import { offlineStore, queueRecord, replayQueuedRecords } from "../src/records/offline-cache.js"
+import { cacheRecords, offlineStore, queueRecord, readCachedRecords, replayQueuedRecords } from "../src/records/offline-cache.js"
 import { readRecordsWithFallback } from "../src/records/records-connection.js"
 import { RecordsService } from "../src/records/service.js"
 import type { RecordsHumanAlignmentReviewRecord } from "../src/records/review-model.js"
@@ -313,6 +313,33 @@ describe("the records of the clients while the service of the records is away (S
       assert.equal(delivered[0]?.startsWith("human-alignment-review:"), true)
       assert.equal(store.outbox.get(RECORDS_COLLECTION, legacy.id), undefined)
       assert.equal(store.status().pending, 0)
+    } finally {
+      rmSync(workspace, { recursive: true, force: true })
+      rmSync(cacheRoot, { recursive: true, force: true })
+    }
+  })
+
+  it("writes a batch of records into the snapshot cache in one atomic replace instead of per-record rewrites", () => {
+    const workspace = makeTempDir("reqcoon-offline-ws-")
+    const cacheRoot = makeTempDir("reqcoon-offline-cache-")
+    const env = { [REQCOON_CACHE_DIR_ENV]: cacheRoot }
+    try {
+      const store = offlineStore({ workspaceRoot: workspace, env })
+      const batch = Array.from({ length: 25 }, (_, i) =>
+        sampleReview(`SRQ-REQ-${String(i + 100).padStart(3, "0")}`),
+      )
+      let replaceCalls = 0
+      const originalReplace = store.snapshot.replaceDocs.bind(store.snapshot)
+      store.snapshot.replaceDocs = ((...args: Parameters<typeof originalReplace>) => {
+        replaceCalls++
+        return originalReplace(...args)
+      }) as typeof store.snapshot.replaceDocs
+
+      cacheRecords(store, batch)
+
+      assert.equal(replaceCalls, 1)
+      assert.equal(readCachedRecords(store).length, 25)
+      assert.ok(store.snapshot.pulledAt(RECORDS_COLLECTION))
     } finally {
       rmSync(workspace, { recursive: true, force: true })
       rmSync(cacheRoot, { recursive: true, force: true })
