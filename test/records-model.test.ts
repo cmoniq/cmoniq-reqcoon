@@ -202,3 +202,64 @@ test("the differences of a report name their evidence and their nodes", () => {
     "differences[]",
   ])
 })
+
+test("snapshot nodes accept optional termsHash, validate it, and stay compatible on re-send", () => {
+  const withoutTermsHash = sampleSystemVersion()
+  const withTermsHash: RecordsSystemVersionRecord = {
+    ...withoutTermsHash,
+    snapshot: {
+      nodes: (withoutTermsHash.snapshot?.nodes ?? []).map((node) =>
+        node.kind === "requirement" ? { ...node, termsHash: "0123456789abcdef" } : node,
+      ),
+    },
+  }
+
+  const valid = validateRecordsRecord(withTermsHash)
+  assert.equal(valid.ok, true)
+  if (valid.ok && valid.record.kind === "system-version") {
+    assert.equal(valid.record.snapshot?.nodes[0]?.termsHash, "0123456789abcdef")
+  }
+
+  // Empty or non-string termsHash is refused.
+  const emptyTermsHash = {
+    ...withoutTermsHash,
+    snapshot: {
+      nodes: [{ id: "SRQ-REQ-001", kind: "requirement", hash: "a".repeat(64), termsHash: "" }],
+    },
+  }
+  assert.deepEqual(refusedFields(emptyTermsHash), ["snapshot.nodes[].termsHash"])
+
+  // Re-sending an already stored system version (stored without termsHash) with termsHash does not conflict.
+  const resendAdded = mergeRecords(withoutTermsHash, withTermsHash)
+  assert.equal(resendAdded.outcome, "unchanged")
+  if (resendAdded.outcome === "unchanged" && resendAdded.record.kind === "system-version") {
+    assert.equal(resendAdded.record.snapshot?.nodes[0]?.termsHash, undefined)
+  }
+
+  // Adding a name alongside termsHash to a pre-termsHash stored version keeps stored snapshot immutable.
+  const namedWithTerms = mergeRecords(withoutTermsHash, { ...withTermsHash, name: "1.0.0" })
+  assert.equal(namedWithTerms.outcome, "store")
+  if (namedWithTerms.outcome === "store" && namedWithTerms.record.kind === "system-version") {
+    assert.equal(namedWithTerms.record.name, "1.0.0")
+    assert.equal(namedWithTerms.record.snapshot?.nodes[0]?.termsHash, undefined)
+  }
+
+  // Re-sending without termsHash against a version stored with termsHash stays unchanged and keeps stored termsHash.
+  const resendLegacy = mergeRecords(withTermsHash, withoutTermsHash)
+  assert.equal(resendLegacy.outcome, "unchanged")
+  if (resendLegacy.outcome === "unchanged" && resendLegacy.record.kind === "system-version") {
+    assert.equal(resendLegacy.record.snapshot?.nodes[0]?.termsHash, "0123456789abcdef")
+  }
+
+  // Conflicting non-empty termsHash values on the same commit are still refused.
+  const conflictingTerms: RecordsSystemVersionRecord = {
+    ...withoutTermsHash,
+    snapshot: {
+      nodes: (withoutTermsHash.snapshot?.nodes ?? []).map((node) =>
+        node.kind === "requirement" ? { ...node, termsHash: "fedcba9876543210" } : node,
+      ),
+    },
+  }
+  const conflict = mergeRecords(withTermsHash, conflictingTerms)
+  assert.equal(conflict.outcome, "conflict")
+})

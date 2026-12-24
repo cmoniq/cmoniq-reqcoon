@@ -1,6 +1,7 @@
 import { canonicalJson } from "../core/elements.js"
 import { sortCommits } from "./model.js"
 import type { RecordsRecord, RecordsRecordKind } from "./model.js"
+import { snapshotsCompatible } from "./system-version-merge.js"
 
 /**
  * The rights of the clients of the service of the records.
@@ -161,9 +162,9 @@ export function isNameOnlyAddition(
     canonicalJson({
       system: record.system,
       commits: sortCommits(record.commits),
-      snapshot: record.snapshot ?? null,
     })
   if (base(stored) !== base(incoming)) return false
+  if (!snapshotsCompatible(stored.snapshot, incoming.snapshot)) return false
   if (
     incoming.packageName !== undefined &&
     stored.packageName !== undefined &&

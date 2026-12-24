@@ -87,6 +87,10 @@ function checkSnapshot(value: unknown, issues: RecordsIssue[]): RecordsSnapshot 
       issues.push({ field: "snapshot.nodes[].text", expected: "a string" })
       complete = false
     }
+    if (entry.termsHash !== undefined && !isFilledString(entry.termsHash)) {
+      issues.push({ field: "snapshot.nodes[].termsHash", expected: "a non-empty string" })
+      complete = false
+    }
     if (entry.links !== undefined && !Array.isArray(entry.links)) {
       issues.push({ field: "snapshot.nodes[].links", expected: "a list of strings" })
       complete = false
@@ -97,6 +101,7 @@ function checkSnapshot(value: unknown, issues: RecordsIssue[]): RecordsSnapshot 
       kind: String(entry.kind),
       hash: String(entry.hash),
       text: typeof entry.text === "string" ? entry.text : undefined,
+      ...(typeof entry.termsHash === "string" ? { termsHash: entry.termsHash } : {}),
       links,
     })
   }

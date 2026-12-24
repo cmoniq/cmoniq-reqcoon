@@ -62,6 +62,8 @@ export interface RecordsSnapshotNode {
   readonly hash: string
   /** The text of the node, when it has one. */
   readonly text?: string
+  /** The sha256 (16-char hex) of the defining file's normalized `## Terms` section, on requirement nodes. */
+  readonly termsHash?: string
   /** The links of the node. */
   readonly links?: readonly string[]
 }

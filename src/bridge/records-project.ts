@@ -166,7 +166,8 @@ export function projectState(
   )
   const audits = projectAudits(records, project, requirementIds)
   const reviews = records.alignmentReviews.filter((review) => review.system === project)
-  const requirements = requirementStates(nodes, audits, reviews)
+  const systemVersionsById = new Map(records.systemVersions.map((entry) => [entry.id, entry]))
+  const requirements = requirementStates(nodes, audits, reviews, systemVersionsById)
   const outdatedAudits = requirements
     .filter((requirement) => requirement.audit?.outdated === true)
     .map((requirement) => requirement.id)
@@ -244,6 +245,7 @@ function requirementStates(
   nodes: readonly RecordsSnapshotNode[],
   audits: readonly RecordsAuditReportRecord[],
   reviews: readonly RecordsHumanAlignmentReviewRecord[],
+  systemVersions: ReadonlyMap<string, RecordsSystemVersionRecord>,
 ): readonly RecordsRequirementState[] {
   const byId = new Map(nodes.map((node) => [node.id, node]))
   return nodes
@@ -267,7 +269,7 @@ function requirementStates(
                 evidence: audit.evidence,
                 auditedAt: audit.auditedAt,
                 auditor: audit.auditor,
-                outdated: auditIsOutdated(audit, node, byId),
+                outdated: auditIsOutdated(audit, node, byId, systemVersions),
                 differences: audit.differences.map((difference) => ({
                   evidence: difference.evidence,
                   nodes: [...difference.nodes],

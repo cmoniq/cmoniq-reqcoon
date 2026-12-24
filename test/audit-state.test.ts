@@ -8,11 +8,17 @@ import vm from "node:vm"
 import {
   evaluateSystem,
   evaluateWorkspace,
+  expectedRecordId,
   loadSystemManifest,
+  RECORDS_SCHEMA_VERSION,
   renderCockpitHtml,
+  sha256Text,
   writeTestResultFile,
+  type RecordsSystemVersionRecord,
   type SystemManifest,
 } from "../src/index.js"
+import { joinSnapshotRequirementText } from "../src/core/requirement-text.js"
+import { extractTermsSection } from "../src/core/srq-terms.js"
 import { auditReportFor, emptyRecords, recordsWithAudits, unavailableRecords } from "./records-helper.js"
 
 /**
@@ -272,6 +278,261 @@ test("the service that holds no audit says nothing about the audits", () => {
     assert.ok(system)
     assert.equal(system.reqoncile?.auditedCount, 0)
     assert.equal(system.srqs[0]?.alignmentState, "stale")
+  } finally {
+    rmSync(fx.dir, { recursive: true, force: true })
+  }
+})
+
+function makeTermsSpec(input: {
+  readonly terms?: string
+  readonly requirement: string
+  readonly verification: string
+  readonly serves: string
+  readonly state: string
+}): string {
+  const lines = ["# System requirements — core", ""]
+  if (input.terms !== undefined) {
+    lines.push("## Terms", "", "| Term | Meaning |", "|---|---|", `| **core** | ${input.terms} |`, "")
+  }
+  lines.push(
+    "| ID | Requirement | Verification | Serves | State |",
+    "|---|---|---|---|---|",
+    `| SRQ-ALP-001 | ${input.requirement} | ${input.verification} | ${input.serves} | ${input.state} |`,
+    "",
+  )
+  return lines.join("\n")
+}
+
+function snapshotVersionFor(input: {
+  readonly system: string
+  readonly commitHex: string
+  readonly srqId: string
+  readonly hash: string
+  readonly text: string
+  readonly termsHash?: string
+}): RecordsSystemVersionRecord {
+  const base = {
+    schemaVersion: RECORDS_SCHEMA_VERSION,
+    kind: "system-version" as const,
+    system: input.system,
+    commits: [{ repository: "the project", commit: input.commitHex }],
+    snapshot: {
+      nodes: [
+        {
+          id: input.srqId,
+          kind: "requirement",
+          hash: input.hash,
+          text: input.text,
+          ...(input.termsHash !== undefined ? { termsHash: input.termsHash } : {}),
+        },
+      ],
+    },
+  }
+  return { ...base, id: expectedRecordId(base) }
+}
+
+test("Cockpit audit freshness keeps audits current on changed state, verification, serves, or hash formula when wording and terms match", () => {
+  const fx = setupFixture()
+  try {
+    writeFileSync(
+      join(fx.dir, ".specify/use-cases/UC-ALP-002.md"),
+      "# UC-ALP-002 — Second use case\n**Required by:** PRQ-ALP-001\n",
+    )
+    const specPath = join(fx.dir, ".specify/system-requirements/core.md")
+    const baselineSpec = makeTermsSpec({
+      terms: "the exported symbol a",
+      requirement: "Core exports a.",
+      verification: "Test — test/a.test.ts",
+      serves: "UC-ALP-001",
+      state: "verified",
+    })
+    writeFileSync(specPath, baselineSpec)
+    const baseline = evaluateSystem(fx.manifest, fx.dir).srqs.find((s) => s.id === "SRQ-ALP-001")!
+    const baselineTermsHash = sha256Text(extractTermsSection(baselineSpec))
+    const v1 = snapshotVersionFor({
+      system: fx.manifest.id,
+      commitHex: "1".repeat(40),
+      srqId: baseline.id,
+      hash: baseline.srqHash,
+      text: joinSnapshotRequirementText(baseline.requirement, baseline.verification),
+      termsHash: baselineTermsHash,
+    })
+    const audit = auditReportFor(baseline, { system: fx.manifest.id, systemVersionId: v1.id })
+    const records = { ...recordsWithAudits([audit]), systemVersions: [v1] }
+
+    // 1. Changed State cell keeps audit current.
+    writeFileSync(
+      specPath,
+      makeTermsSpec({
+        terms: "the exported symbol a",
+        requirement: "Core exports a.",
+        verification: "Test — test/a.test.ts",
+        serves: "UC-ALP-001",
+        state: "implemented",
+      }),
+    )
+    const afterState = evaluateSystem(fx.manifest, fx.dir, undefined, records).srqs[0]!
+    assert.notEqual(afterState.srqHash, baseline.srqHash)
+    assert.equal(afterState.semanticAudit?.matchesCurrentHashes, true)
+    assert.deepEqual(afterState.staleReasons, [])
+    assert.equal(afterState.alignmentState, "aligned")
+
+    // 2. Changed Verification cell keeps audit current.
+    writeFileSync(
+      specPath,
+      makeTermsSpec({
+        terms: "the exported symbol a",
+        requirement: "Core exports a.",
+        verification: "Test — test/a.test.ts (tightened check)",
+        serves: "UC-ALP-001",
+        state: "verified",
+      }),
+    )
+    const afterVerification = evaluateSystem(fx.manifest, fx.dir, undefined, records).srqs[0]!
+    assert.notEqual(afterVerification.srqHash, baseline.srqHash)
+    assert.equal(afterVerification.semanticAudit?.matchesCurrentHashes, true)
+    assert.deepEqual(afterVerification.staleReasons, [])
+    assert.equal(afterVerification.alignmentState, "aligned")
+
+    // 3. Changed Serves cell keeps audit current.
+    writeFileSync(
+      specPath,
+      makeTermsSpec({
+        terms: "the exported symbol a",
+        requirement: "Core exports a.",
+        verification: "Test — test/a.test.ts",
+        serves: "UC-ALP-001, UC-ALP-002",
+        state: "verified",
+      }),
+    )
+    const afterServes = evaluateSystem(fx.manifest, fx.dir, undefined, records).srqs[0]!
+    assert.notEqual(afterServes.srqHash, baseline.srqHash)
+    assert.equal(afterServes.semanticAudit?.matchesCurrentHashes, true)
+    assert.deepEqual(afterServes.staleReasons, [])
+    assert.equal(afterServes.alignmentState, "aligned")
+
+    // 4. Changed hash formula (stored audit hash differs while wording and terms match) keeps audit current.
+    writeFileSync(specPath, baselineSpec)
+    const formulaAudit = auditReportFor(baseline, {
+      system: fx.manifest.id,
+      systemVersionId: v1.id,
+      srqHashOverride: "legacy-formula-00",
+    })
+    const formulaRecords = { ...recordsWithAudits([formulaAudit]), systemVersions: [v1] }
+    const afterFormula = evaluateSystem(fx.manifest, fx.dir, undefined, formulaRecords).srqs[0]!
+    assert.equal(afterFormula.semanticAudit?.matchesCurrentHashes, true)
+    assert.deepEqual(afterFormula.staleReasons, [])
+    assert.equal(afterFormula.alignmentState, "aligned")
+
+    // 5. Legacy snapshot without termsHash skips Terms comparison and keeps audit current when wording matches.
+    const v1Legacy = snapshotVersionFor({
+      system: fx.manifest.id,
+      commitHex: "2".repeat(40),
+      srqId: baseline.id,
+      hash: "legacy-formula-00",
+      text: joinSnapshotRequirementText(baseline.requirement, baseline.verification),
+    })
+    const legacyAudit = auditReportFor(baseline, {
+      system: fx.manifest.id,
+      systemVersionId: v1Legacy.id,
+      srqHashOverride: "legacy-formula-00",
+    })
+    const legacyRecords = { ...recordsWithAudits([legacyAudit]), systemVersions: [v1Legacy] }
+    const afterLegacy = evaluateSystem(fx.manifest, fx.dir, undefined, legacyRecords).srqs[0]!
+    assert.equal(afterLegacy.semanticAudit?.matchesCurrentHashes, true)
+    assert.equal(afterLegacy.alignmentState, "aligned")
+
+    // 6. Missing system version falls back strictly to rule 1 (hash mismatch => outdated).
+    const orphanRecords = recordsWithAudits([formulaAudit])
+    const afterOrphan = evaluateSystem(fx.manifest, fx.dir, undefined, orphanRecords).srqs[0]!
+    assert.equal(afterOrphan.semanticAudit?.matchesCurrentHashes, false)
+    assert.ok(afterOrphan.staleReasons.some((r) => r.includes("(SRQ)")))
+    assert.equal(afterOrphan.alignmentState, "stale")
+  } finally {
+    rmSync(fx.dir, { recursive: true, force: true })
+  }
+})
+
+test("Cockpit audit freshness marks audits outdated on changed wording, changed Terms (with termsHash), or changed linked file", () => {
+  const fx = setupFixture()
+  try {
+    const specPath = join(fx.dir, ".specify/system-requirements/core.md")
+    const baselineSpec = makeTermsSpec({
+      terms: "the exported symbol a",
+      requirement: "Core exports a.",
+      verification: "Test — test/a.test.ts",
+      serves: "UC-ALP-001",
+      state: "verified",
+    })
+    writeFileSync(specPath, baselineSpec)
+    const baseline = evaluateSystem(fx.manifest, fx.dir).srqs.find((s) => s.id === "SRQ-ALP-001")!
+    const baselineTermsHash = sha256Text(extractTermsSection(baselineSpec))
+    const v1 = snapshotVersionFor({
+      system: fx.manifest.id,
+      commitHex: "3".repeat(40),
+      srqId: baseline.id,
+      hash: baseline.srqHash,
+      text: joinSnapshotRequirementText(baseline.requirement, baseline.verification),
+      termsHash: baselineTermsHash,
+    })
+    const audit = auditReportFor(baseline, { system: fx.manifest.id, systemVersionId: v1.id })
+    const records = { ...recordsWithAudits([audit]), systemVersions: [v1] }
+
+    // 1. Changed wording makes audit outdated.
+    writeFileSync(
+      specPath,
+      makeTermsSpec({
+        terms: "the exported symbol a",
+        requirement: "Core exports a and validates it.",
+        verification: "Test — test/a.test.ts",
+        serves: "UC-ALP-001",
+        state: "verified",
+      }),
+    )
+    const afterWording = evaluateSystem(fx.manifest, fx.dir, undefined, records).srqs[0]!
+    assert.equal(afterWording.semanticAudit?.matchesCurrentHashes, false)
+    assert.ok(afterWording.staleReasons.some((r) => r.includes("(SRQ)")))
+    assert.equal(afterWording.alignmentState, "stale")
+
+    // 2. Changed Terms (while wording is unchanged and snapshot holds termsHash) makes audit outdated.
+    writeFileSync(
+      specPath,
+      makeTermsSpec({
+        terms: "the exported symbol a and its runtime guard",
+        requirement: "Core exports a.",
+        verification: "Test — test/a.test.ts",
+        serves: "UC-ALP-001",
+        state: "verified",
+      }),
+    )
+    const afterTerms = evaluateSystem(fx.manifest, fx.dir, undefined, records).srqs[0]!
+    assert.equal(afterTerms.semanticAudit?.matchesCurrentHashes, false)
+    assert.ok(afterTerms.staleReasons.some((r) => r.includes("(SRQ)")))
+    assert.equal(afterTerms.alignmentState, "stale")
+
+    // 3. Removed Terms (when snapshot holds termsHash) makes audit outdated.
+    writeFileSync(
+      specPath,
+      makeTermsSpec({
+        requirement: "Core exports a.",
+        verification: "Test — test/a.test.ts",
+        serves: "UC-ALP-001",
+        state: "verified",
+      }),
+    )
+    const afterTermsRemoved = evaluateSystem(fx.manifest, fx.dir, undefined, records).srqs[0]!
+    assert.equal(afterTermsRemoved.semanticAudit?.matchesCurrentHashes, false)
+    assert.ok(afterTermsRemoved.staleReasons.some((r) => r.includes("(SRQ)")))
+    assert.equal(afterTermsRemoved.alignmentState, "stale")
+
+    // 4. Changed linked file (while wording and terms match) makes audit outdated.
+    writeFileSync(specPath, baselineSpec)
+    writeFileSync(join(fx.dir, "src/a.ts"), "export const a = 2\n")
+    const afterFile = evaluateSystem(fx.manifest, fx.dir, undefined, records).srqs[0]!
+    assert.equal(afterFile.semanticAudit?.matchesCurrentHashes, false)
+    assert.ok(afterFile.staleReasons.some((r) => r.includes("(IMPL)")))
+    assert.equal(afterFile.unalignedChangeIncident, true)
+    assert.equal(afterFile.alignmentState, "stale")
   } finally {
     rmSync(fx.dir, { recursive: true, force: true })
   }

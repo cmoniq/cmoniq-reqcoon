@@ -159,6 +159,17 @@ export function hashSrqDefinition(srq: ParsedSrq): string {
 }
 
 /**
+ * The hash of the normalized `## Terms` section of a system-requirements file.
+ *
+ * Always produces a 16-char sha256 hex digest (hashing `""` when no `## Terms` section is
+ * present), so new snapshots distinguish "no Terms section" from legacy snapshots that
+ * carry no `termsHash` field (SRQ-REQ-006).
+ */
+export function hashSrqTerms(terms: string | undefined): string {
+  return sha256Text(terms ?? "")
+}
+
+/**
  * The hash of the text of a requirement that lives in a file of its own.
  *
  * A product requirement, an epic and a use case are files: the hash of the file is the

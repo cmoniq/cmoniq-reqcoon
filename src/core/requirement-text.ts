@@ -80,10 +80,11 @@ export function joinSnapshotRequirementText(requirement: string, verification: s
  * A Requirement cell is one line of a table, so it never holds a line break of its own.
  */
 export function wordingOfSnapshotText(nodeText: string): string {
-  const end = nodeText.indexOf(SNAPSHOT_CELL_SEPARATOR)
-  return end === -1 ? nodeText : nodeText.slice(0, end)
+  const normalized = nodeText.replace(/\r\n/g, "\n")
+  const end = normalized.indexOf(SNAPSHOT_CELL_SEPARATOR)
+  return end === -1 ? normalized : normalized.slice(0, end)
 }
 
-function normalizeWording(wording: string): string {
+export function normalizeWording(wording: string): string {
   return wording.replace(/\r\n/g, "\n").trim()
 }

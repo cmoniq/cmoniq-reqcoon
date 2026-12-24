@@ -252,7 +252,7 @@ test("check drift never reports aligned when requirements are unaudited or versi
     assert.match(unaudited.summaryText, /not audited=1/)
     assert.match(unaudited.summaryText, /- hermes:/)
 
-    // Outdated audit takes precedence over not-audited.
+    // Outdated audit takes precedence over not-audited (audit references an earlier unstored version).
     const outdated = reqcoonCheckDrift(
       {
         workspaceRoot: ws,
@@ -260,7 +260,15 @@ test("check drift never reports aligned when requirements are unaudited or versi
         records: {
           ...baseRecords,
           systemVersions: [hermes, marvinVersion()],
-          auditReports: [auditOf(hermes, "SRQ-HRM-001", "stale-hash", "aligned", "2026-11-30T10:00:00.000Z")],
+          auditReports: [
+            auditOf(
+              { ...hermes, id: "system-version:hermes-older" },
+              "SRQ-HRM-001",
+              "stale-hash",
+              "aligned",
+              "2026-11-30T10:00:00.000Z",
+            ),
+          ],
         },
       },
       ["hermes", "marvin"],

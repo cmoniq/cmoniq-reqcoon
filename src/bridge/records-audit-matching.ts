@@ -1,3 +1,9 @@
+import {
+  findSnapshotRequirementNode,
+  requirementNodeMatchesCurrent,
+  type SystemVersionLookup,
+} from "../core/audit-freshness.js"
+import { wordingOfSnapshotText } from "../core/requirement-text.js"
 import type { RecordsAuditReportRecord, RecordsSnapshotNode } from "../records/model.js"
 import type { WorkspaceRecords } from "../records/workspace-records.js"
 
@@ -85,15 +91,32 @@ export function auditIsOutdated(
   audit: RecordsAuditReportRecord,
   node: RecordsSnapshotNode,
   byId: ReadonlyMap<string, RecordsSnapshotNode>,
+  systemVersions?: SystemVersionLookup,
 ): boolean {
   const linkIds = node.links !== undefined ? new Set(node.links) : undefined
   const matchedLinks = new Set<string>()
   let auditHasFiles = false
+  const auditedSnapshotNode = findSnapshotRequirementNode(
+    systemVersions,
+    audit.systemVersionId,
+    node.id,
+  )
+  const currentWording = node.text !== undefined ? wordingOfSnapshotText(node.text) : undefined
 
   for (const named of audit.nodes) {
     if (named.kind === "requirement") {
       if (named.id !== node.id) continue
-      if (named.hash !== node.hash) return true
+      if (
+        !requirementNodeMatchesCurrent({
+          auditedHash: named.hash,
+          currentHash: node.hash,
+          currentWording,
+          currentTermsHash: node.termsHash,
+          auditedSnapshotNode,
+        })
+      ) {
+        return true
+      }
       continue
     }
     if (NON_FILE_NODE_KINDS.has(named.kind)) continue

@@ -1,6 +1,6 @@
 import { posix } from "node:path"
 import { isArtefactPageFile, parseArtefactPage, parseSrqRows, parseVisionPage } from "../core/parser.js"
-import { hashSrqDefinition, sha256Content } from "../core/hash.js"
+import { hashSrqDefinition, hashSrqTerms, sha256Content } from "../core/hash.js"
 import { joinSnapshotRequirementText } from "../core/requirement-text.js"
 import {
   commitTimestamp,
@@ -85,6 +85,7 @@ interface MutableNode {
   kind: string
   hash: string
   text?: string
+  termsHash?: string
   links?: string[]
 }
 
@@ -257,6 +258,7 @@ export function buildSystemVersionSnapshot(
           kind: RECORDS_SNAPSHOT_NODE_KINDS.requirement,
           hash: hashSrqDefinition(row),
           text: joinSnapshotRequirementText(row.requirement, row.verification),
+          termsHash: hashSrqTerms(row.terms),
         })
         knownIds.add(row.id)
         srqFileById.set(row.id, file)
@@ -265,12 +267,7 @@ export function buildSystemVersionSnapshot(
     }
   }
 
-  /**
-   * The nodes of the vision statements — the intent the product requirements belong to.
-   *
-   * Their ids are known before the product requirements are read, so that a product
-   * requirement can be linked upward to the vision statement it names.
-   */
+  /** Vision statement nodes (read first so PRQs can link upward to them). */
   const visionIds = new Set<string>()
   for (const dir of manifest.visionDirs) {
     const directory = repoPath(manifest.root, dir)

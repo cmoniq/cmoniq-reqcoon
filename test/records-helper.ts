@@ -142,6 +142,8 @@ export function auditReportFor(
   },
   options: {
     readonly system: string
+    readonly systemVersionId?: string
+    readonly srqHashOverride?: string
     readonly result?: "aligned" | "drifted"
     readonly auditedAt?: string
     readonly auditor?: string
@@ -152,7 +154,9 @@ export function auditReportFor(
     readonly requirementReview?: RecordsAgenticRequirementReview
   },
 ): RecordsAuditReportRecord {
-  const nodes: RecordsAuditNode[] = [{ id: node.id, kind: "requirement", hash: node.srqHash }]
+  const nodes: RecordsAuditNode[] = [
+    { id: node.id, kind: "requirement", hash: options.srqHashOverride ?? node.srqHash },
+  ]
   const kinds: readonly (readonly ["implementation" | "test" | "document", readonly FileHashEntry[]])[] = [
     ["implementation", node.impl],
     ["test", node.tests],
@@ -167,7 +171,7 @@ export function auditReportFor(
   const content = {
     schemaVersion: RECORDS_SCHEMA_VERSION,
     kind: "audit-report" as const,
-    systemVersionId: `${options.system}@1`,
+    systemVersionId: options.systemVersionId ?? `${options.system}@1`,
     startNode: node.id,
     nodes,
     result: options.result ?? "aligned",

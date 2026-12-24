@@ -1,6 +1,7 @@
-import type { RecordsAuditReportRecord } from "../records/model.js"
+import type { RecordsAuditReportRecord, RecordsSnapshotNode } from "../records/model.js"
 import type { RecordsHumanAlignmentReviewRecord } from "../records/review-model.js"
 import type { WorkspaceRecords } from "../records/workspace-records.js"
+import { findSnapshotRequirementNode, requirementNodeMatchesCurrent } from "./audit-freshness.js"
 import { combineFileHashes } from "./hash.js"
 import type { FileHashEntry, HumanReviewRecord, HumanReviewStatus } from "./types.js"
 import type { ReqoncileDifference, ReqoncileSrqAudit } from "./reqoncile-types.js"
@@ -14,6 +15,10 @@ import type { ReqoncileDifference, ReqoncileSrqAudit } from "./reqoncile-types.j
 interface CurrentRequirementFiles {
   /** The hash of the requirement as it is now. */
   readonly srqHash: string
+  /** The current requirement wording (Requirement cell alone), for wording-based freshness. */
+  readonly wording?: string
+  /** The current `## Terms` hash (`hashSrqTerms`), for wording-based freshness. */
+  readonly termsHash?: string
   /** The implementation files and their hashes. */
   readonly impl: readonly FileHashEntry[]
   /** The test files and their hashes. */
@@ -105,6 +110,11 @@ export function auditState(
   const report = newestAudit(records.auditReports, srqId)
   if (!report) return undefined
   const hashes = auditHashes(report, srqId)
+  const auditedSnapshotNode = findSnapshotRequirementNode(
+    records.systemVersions,
+    report.systemVersionId,
+    srqId,
+  )
   return {
     srq: srqId,
     verdict: report.result,
@@ -117,8 +127,8 @@ export function auditState(
     implHash: hashes.implHash,
     testHash: hashes.testHash,
     docHash: hashes.docHash,
-    matchesCurrentHashes: auditMatchesCurrent(report, current, srqId),
-    changes: auditChanges(report, current, srqId),
+    matchesCurrentHashes: auditMatchesCurrent(report, current, srqId, auditedSnapshotNode),
+    changes: auditChanges(report, current, srqId, auditedSnapshotNode),
   }
 }
 
@@ -253,6 +263,7 @@ function auditMatchesCurrent(
   report: RecordsAuditReportRecord,
   current: CurrentRequirementFiles,
   srqId: string,
+  auditedSnapshotNode: RecordsSnapshotNode | undefined,
 ): boolean {
   const currentByPath = new Map<string, string | undefined>()
   for (const entry of [...current.impl, ...current.tests, ...current.docs, ...(current.references ?? [])]) {
@@ -262,7 +273,17 @@ function auditMatchesCurrent(
   for (const node of report.nodes) {
     if (node.kind === "requirement") {
       if (node.id !== srqId) continue
-      if (node.hash !== current.srqHash) return false
+      if (
+        !requirementNodeMatchesCurrent({
+          auditedHash: node.hash,
+          currentHash: current.srqHash,
+          currentWording: current.wording,
+          currentTermsHash: current.termsHash,
+          auditedSnapshotNode,
+        })
+      ) {
+        return false
+      }
       continue
     }
     const now = currentByPath.get(node.id)
@@ -289,6 +310,7 @@ function auditChanges(
   report: RecordsAuditReportRecord,
   current: CurrentRequirementFiles,
   srqId: string,
+  auditedSnapshotNode: RecordsSnapshotNode | undefined,
 ): AuditChanges {
   const groupOf = new Map<string, "implementation" | "tests" | "documentation" | "references">()
   for (const entry of current.impl) groupOf.set(entry.path, "implementation")
@@ -311,7 +333,18 @@ function auditChanges(
   for (const node of report.nodes) {
     if (node.kind === "requirement") {
       // Only the requirement itself counts: the requirements above it have their own.
-      if (node.id === srqId && node.hash !== current.srqHash) requirement = true
+      if (
+        node.id === srqId &&
+        !requirementNodeMatchesCurrent({
+          auditedHash: node.hash,
+          currentHash: current.srqHash,
+          currentWording: current.wording,
+          currentTermsHash: current.termsHash,
+          auditedSnapshotNode,
+        })
+      ) {
+        requirement = true
+      }
       continue
     }
     const group = groupOf.get(node.id)

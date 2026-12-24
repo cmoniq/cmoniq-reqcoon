@@ -1,6 +1,50 @@
 import { canonicalJson } from "../core/elements.js"
 import { sortCommits } from "./model.js"
-import type { RecordsMerge, RecordsSystemVersionRecord } from "./model.js"
+import type {
+  RecordsMerge,
+  RecordsSnapshot,
+  RecordsSnapshotNode,
+  RecordsSystemVersionRecord,
+} from "./model.js"
+
+/** Strip optional `termsHash` so nodes can be compared on their immutable core fields. */
+function nodeWithoutTermsHash(node: RecordsSnapshotNode): Omit<RecordsSnapshotNode, "termsHash"> {
+  const { termsHash: _termsHash, ...rest } = node
+  return rest
+}
+
+/**
+ * Whether an incoming snapshot is compatible with an already-stored snapshot for the same
+ * commits.
+ *
+ * Snapshots stay fixed after first write, except that an optional `termsHash` present on
+ * only one side is tolerated so re-sending an already stored pre-`termsHash` system
+ * version with `termsHash` (or an older client re-sending without it) never causes a
+ * conflict or breaks a landing. Two different non-empty `termsHash` values for the same
+ * node are still refused as a conflict.
+ */
+export function snapshotsCompatible(
+  stored: RecordsSnapshot | undefined,
+  incoming: RecordsSnapshot | undefined,
+): boolean {
+  if (stored === undefined || incoming === undefined) return stored === incoming
+  if (stored.nodes.length !== incoming.nodes.length) return false
+  for (let index = 0; index < stored.nodes.length; index += 1) {
+    const left = stored.nodes[index]!
+    const right = incoming.nodes[index]!
+    if (canonicalJson(nodeWithoutTermsHash(left)) !== canonicalJson(nodeWithoutTermsHash(right))) {
+      return false
+    }
+    if (
+      left.termsHash !== undefined &&
+      right.termsHash !== undefined &&
+      left.termsHash !== right.termsHash
+    ) {
+      return false
+    }
+  }
+  return true
+}
 
 /**
  * Merge an incoming `system-version` record against the already-stored record.
@@ -22,9 +66,7 @@ export function mergeSystemVersion(
     }
   }
 
-  const storedSnapshot = canonicalJson(stored.snapshot ?? null)
-  const incomingSnapshot = canonicalJson(incoming.snapshot ?? null)
-  if (storedSnapshot !== incomingSnapshot) {
+  if (!snapshotsCompatible(stored.snapshot, incoming.snapshot)) {
     return {
       outcome: "conflict",
       reason:

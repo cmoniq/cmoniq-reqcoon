@@ -7,6 +7,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { buildSystemVersionSnapshot, RecordsSnapshotError } from "../src/records/snapshot.js"
 import { GitReadError, resolveCommitSha, resolveRepositoryRoot } from "../src/records/git.js"
+import { sha256Text } from "../src/core/hash.js"
+import { extractTermsSection } from "../src/core/srq-terms.js"
 
 /**
  * The snapshot of a system version, made from a real repository.
@@ -285,6 +287,48 @@ test("a snapshot that carries a credential is not built", () => {
         }),
       (error: unknown) => error instanceof RecordsSnapshotError,
     )
+  } finally {
+    rmSync(repo.path, { recursive: true, force: true })
+  }
+})
+
+test("requirement snapshot nodes carry termsHash and change when ## Terms changes", () => {
+  const repo = makeRepository()
+  try {
+    const withoutTerms = buildSystemVersionSnapshot({
+      system: "demo",
+      repositories: [{ name: "demo", path: repo.path }],
+      manifestPath: "alignment.json",
+    })
+    const reqWithoutTerms = withoutTerms.snapshot?.nodes.find((n) => n.id === "SRQ-DEM-001")
+    const implNode = withoutTerms.snapshot?.nodes.find((n) => n.id === "src/a.ts")
+    assert.equal(reqWithoutTerms?.termsHash, sha256Text(""))
+    assert.equal(implNode?.termsHash, undefined)
+
+    const withTermsSpec = [
+      "## Terms",
+      "",
+      "| Term | Meaning |",
+      "|---|---|",
+      "| **demo** | the sample project |",
+      "",
+      "| ID | Requirement | Verification | Serves | State |",
+      "|---|---|---|---|---|",
+      "| SRQ-DEM-001 | Demo works. | A test proves it. | UC-DEM-001 | verified |",
+      "",
+    ].join("\n")
+    writeFileSync(join(repo.path, ".specify/system-requirements/demo.md"), withTermsSpec)
+    execFileSync("git", ["-C", repo.path, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "add", "-A"])
+    execFileSync("git", ["-C", repo.path, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-q", "-m", "add terms"])
+
+    const withTerms = buildSystemVersionSnapshot({
+      system: "demo",
+      repositories: [{ name: "demo", path: repo.path }],
+      manifestPath: "alignment.json",
+    })
+    const reqWithTerms = withTerms.snapshot?.nodes.find((n) => n.id === "SRQ-DEM-001")
+    assert.equal(reqWithTerms?.termsHash, sha256Text(extractTermsSection(withTermsSpec)))
+    assert.notEqual(reqWithTerms?.termsHash, reqWithoutTerms?.termsHash)
   } finally {
     rmSync(repo.path, { recursive: true, force: true })
   }

@@ -12,7 +12,7 @@ import type { ParsedArtefact, ParsedSrq } from "./artefact-types.js"
 import type { EvaluatedSrqNode } from "./evaluated-nodes.js"
 import type { AlignmentFinding } from "./findings.js"
 import type { SrqTestStatus, TestClass, TestResultFile } from "./functional-test-types.js"
-import { hashReferenceFiles, hashRelativeFiles, hashSrqDefinition } from "./hash.js"
+import { hashReferenceFiles, hashRelativeFiles, hashSrqDefinition, hashSrqTerms } from "./hash.js"
 import { hashRequirementText } from "./requirement-text.js"
 import type { SrqLinkIndexEntry } from "./link-index.js"
 import type { SystemManifest } from "./manifest-types.js"
@@ -103,6 +103,8 @@ export function evaluateSrq(input: SrqEvaluationInput): SrqEvaluation {
   // hashes decide whether the verdict still applies.
   const semanticAudit = auditState(records, raw.id, {
     srqHash,
+    wording: raw.requirement,
+    termsHash: hashSrqTerms(raw.terms),
     impl: implHashed.entries,
     tests: testHashed.entries,
     docs: docHashed.entries,

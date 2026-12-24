@@ -32,7 +32,7 @@ The snapshot holds the **nodes** of the commits and the **links** between them:
 
 | Kind of node | What it holds | What it does not hold |
 |---|---|---|
-| `requirement` | The id of the requirement, its hash, the text of the requirement and of its verification | — |
+| `requirement` | The id of the requirement, its definition hash (`hash`), the text of the requirement and of its verification (`text`, joined with a newline), and its optional `termsHash` | — |
 | `implementation` | The path of the file, its hash | The content of the file |
 | `test` | The path of the file, its hash | The content of the file |
 | `document` | The path of the file, its hash | The content of the file |
@@ -40,6 +40,26 @@ The snapshot holds the **nodes** of the commits and the **links** between them:
 **No code, no file content and no secret is ever in a snapshot.**
 The hashes are the sha256 of the content, cut to 16 characters — the same hash the Cockpit
 computes, so that "outdated" can be calculated from the hashes and never stored.
+
+### Requirement wording and `termsHash`
+
+For every `requirement` node, `text` holds the Requirement cell followed by a newline and the
+Verification cell, so the requirement wording is the part before the first line break.
+`termsHash` (optional on the schema for backward compatibility with older snapshots) holds the
+16-character sha256 of the defining file's normalized `## Terms` section (hashing `""` when the
+file has no `## Terms` section).
+
+When judging audit freshness, a requirement node counts as unchanged if its stored definition
+hash equals the current hash, **or** if the wording in the audit's system-version snapshot
+equals the current wording and `termsHash` matches (skipping the `## Terms` comparison when an
+older snapshot node carries no `termsHash`). Changing only `State`, `Verification`, `Serves`,
+or the hash formula therefore keeps the audit current, while changing wording, `## Terms`, or
+any linked file marks the audit outdated.
+
+Re-sending an already stored `system-version` whose snapshot lacked `termsHash` with a freshly
+built snapshot carrying `termsHash` (or an older client re-sending without `termsHash`) is
+treated as compatible and leaves the stored snapshot unchanged instead of conflicting; two
+differing `termsHash` values on the same commit are still refused as a conflict.
 
 ### The snapshot comes from the commits, not from the working folder
 

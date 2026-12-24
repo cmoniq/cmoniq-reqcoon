@@ -26,6 +26,7 @@ import { readRecordsAs } from "../src/records/records-connection.js"
 import { runCli } from "./bridge-fixture.js"
 import { startRecordsHttpService } from "../src/records/http-service.js"
 import { RecordsService } from "../src/records/service.js"
+import { buildSystemVersionSnapshot } from "../src/records/snapshot.js"
 import { MemoryRecordsStore } from "./records-memory-store.js"
 
 /**
@@ -356,6 +357,86 @@ describe("the records of a landing (SRQ-HRN-111)", () => {
       else process.env[RECORDS_ACCESS_DIRECTORY_ENV] = prevDir
       if (prevFile === undefined) delete process.env[RECORDS_ACCESS_FILE_ENV]
       else process.env[RECORDS_ACCESS_FILE_ENV] = prevFile
+      await records.close()
+    }
+  })
+
+  test("re-sending an already stored system version with termsHash does not break a landing", async (t) => {
+    const { root, commit } = makeLandedRepo("simon-workbench", {
+      system: "simon-workbench",
+      workspace: ".",
+      projects: [],
+      automatic_audits: "off",
+      auditor: "auditor.mjs",
+    })
+    t.after(() => rmSync(root, { recursive: true, force: true }))
+    // Point manifest root to repository root so buildSystemVersionSnapshot reads .specify/system-requirements/harness.md.
+    writeFileSync(
+      join(root, ".reqcoon", "projects", "simon-workbench.json"),
+      JSON.stringify({ system: { id: "simon-workbench", root: "../.." } }, null, 2),
+    )
+    writeFileSync(
+      join(root, ".specify", "system-requirements", "harness.md"),
+      [
+        "## Terms",
+        "",
+        "| Term | Meaning |",
+        "|---|---|",
+        "| **landing** | merging a session branch onto main |",
+        "",
+        "| ID | Requirement | Verification | Serves | State |",
+        "|---|---|---|---|---|",
+        "| SRQ-HRN-001 | The system keeps its promise. | Test — test/a.test.ts | UC-HRN-001 | verified |",
+        "",
+      ].join("\n"),
+    )
+    const git = (args: string[]): string =>
+      execFileSync("git", ["-c", "core.hooksPath=", ...args], { cwd: root, encoding: "utf8" }).trim()
+    git(["add", "-A"])
+    git(["commit", "-q", "-m", "add terms and srq table"])
+    const landedCommit = git(["rev-parse", "HEAD"])
+    assert.notEqual(landedCommit, commit)
+
+    // Pre-populate the service with the legacy snapshot (same commit, without termsHash on its nodes).
+    const fresh = buildSystemVersionSnapshot({
+      system: "simon-workbench",
+      repositories: [{ name: "the project", path: root, commit: landedCommit }],
+      manifestPath: ".reqcoon/projects/simon-workbench.json",
+    })
+    const freshReq = fresh.snapshot?.nodes.find((node) => node.id === "SRQ-HRN-001")
+    assert.ok(freshReq && typeof freshReq.termsHash === "string", "fresh snapshot must include termsHash on requirement node")
+    const legacy = {
+      ...fresh,
+      snapshot: {
+        nodes: (fresh.snapshot?.nodes ?? []).map(({ termsHash: _drop, ...rest }) => rest),
+      },
+    }
+    const access: RecordsAccess = { clientId: "recorder", token: makeRecordsToken() }
+    const service = new RecordsService({ store: new MemoryRecordsStore() })
+    await service.putRecord(access, legacy)
+
+    const records = await startRecordsHttpService({
+      service,
+      accesses: recordsAccessRegistry([access]),
+    })
+    const accessDirectory = mkdtempSync(join(tmpdir(), "reqcoon-records-resend-"))
+    t.after(() => rmSync(accessDirectory, { recursive: true, force: true }))
+    writeRecordsAccessFile(accessDirectory, access)
+    const before = process.env[RECORDS_ACCESS_DIRECTORY_ENV]
+    process.env[RECORDS_ACCESS_DIRECTORY_ENV] = accessDirectory
+    try {
+      const rules = readLandingRecordsRules(root)
+      assert.ok(rules)
+      const delivery = await storeLandingSnapshot(rules, root, landedCommit, { url: records.url })
+      assert.equal(delivery.outcome, "unchanged")
+      const stored = await service.getRecord(access, legacy.id)
+      assert.equal(stored.kind, "system-version")
+      if (stored.kind === "system-version") {
+        assert.equal(stored.snapshot?.nodes.find((n) => n.id === "SRQ-HRN-001")?.termsHash, undefined)
+      }
+    } finally {
+      if (before === undefined) delete process.env[RECORDS_ACCESS_DIRECTORY_ENV]
+      else process.env[RECORDS_ACCESS_DIRECTORY_ENV] = before
       await records.close()
     }
   })

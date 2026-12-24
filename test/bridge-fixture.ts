@@ -221,8 +221,14 @@ export function recordsOf(): WorkspaceRecords {
     audit("SRQ-PA-003", "hash-003", "drifted", "2026-11-30T11:00:00.000Z", [
       { evidence: "The bridge names no evidence.", nodes: ["SRQ-PA-003"] },
     ]),
-    // The hash of the audit does not match the snapshot: the audit is about an older state.
-    audit("SRQ-PA-004", "hash-older", "aligned", "2026-11-30T12:00:00.000Z"),
+    // The linked implementation file changed since the audit: the audit is about an older state.
+    {
+      ...audit("SRQ-PA-004", "hash-older", "aligned", "2026-11-30T12:00:00.000Z"),
+      nodes: [
+        { id: "SRQ-PA-004", kind: "requirement", hash: "hash-older" },
+        { id: "src/bridge.ts", kind: "implementation", hash: "hash-file-older" },
+      ],
+    },
     audit("SRQ-PA-005", "hash-005", "aligned", "2026-11-30T13:00:00.000Z"),
     {
       schemaVersion: 1,
