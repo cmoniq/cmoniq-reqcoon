@@ -2,6 +2,27 @@
 
 All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
+## 0.6.0 - 2026-12-24
+
+### Added
+
+- Add opt-in telemetry (`reqcoon telemetry`), feedback submission (`reqcoon feedback`), `doctor` telemetry status, opt-in lifecycle pulses, local usage recording, and `rizzplay` `pushFunction` integration.
+- Implement human requirement-review and audit-gated alignment-review staleness tracking.
+
+### Changed
+
+- Hash `Terms` per SRQ and exclude defining spec files from `srq.docs`.
+- Set Tier 1 `alwaysLoad` metadata on the `reqcoon` MCP server and defer reporting tools via `_meta`.
+- Require `@cmoniq/cmoniq-config` `^0.5.0`, `@cmoniq/cmoniq-logging` `^0.7.0`, and `@cmoniq/cmoniq-ide-adapter` `^0.8.0`.
+
+### Fixed
+
+- Batch offline snapshot writes into one atomic replace and match cross-version audits and monorepo paths in the read-only bridge.
+
+### Documentation
+
+- Document `reqcoon telemetry`, `reqcoon feedback`, audit-gated alignment-review and requirement-review staleness, per-SRQ `Terms` hashing, and self-spec doc exclusion across `README.md`, `docs/reference.md`, and `llms.txt`.
+
 ## 0.5.2 - 2026-12-23
 
 ### Fixed

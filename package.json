@@ -1,7 +1,7 @@
 {
   "name": "@cmoniq/cmoniq-reqcoon",
   "mcpName": "io.github.cmoniq/reqcoon",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "Local-first requirement traceability and drift detection",
   "keywords": [
     "cmoniq",
