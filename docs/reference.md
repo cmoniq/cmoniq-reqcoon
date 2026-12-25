@@ -140,6 +140,7 @@ A requirement that nobody audited is never counted as `aligned`: the states of t
 - **Serialized post-landing audit planning (`landing-records`):** when `.reqcoon/records.json` enables `"automatic_audits": "on"`, `reqcoon landing-records` stores the landed snapshots and schedules one detached, serialized workspace-wide `reqoncile plan-audits` pass behind a repository lock, coalescing overlapping landings instead of spawning one process per project.
 - **Per-SRQ definition hashing & doc isolation (`SRQ-REQ-006`):** each SRQ's `srqHash` covers its row fields plus the defining file's `## Terms` section, while the defining `.specify/system-requirements/*.md` file is excluded from `srq.docs` so editing an unrelated neighbor SRQ row or non-terms note never stales unchanged SRQs.
 - **Logging:** structured run archives write through `@cmoniq/cmoniq-logging` under `$CMON_LOG_DIR` or `~/.local/state/cmon-logging/reqcoon/`.
+- **Always-on local Cockpit unit:** from a built clone, `scripts/install_systemd_unit.sh [--root <dir>] [--host 127.0.0.1] [--port 4173] [--records-url <url>] [--no-start] [--print-unit]` installs and enables a `Restart=always` loopback `reqcoon-ui.service` user unit serving `reqcoon ui --no-open` (probeable at `GET /healthz`).
 
 <!-- generated: public-kit.docs-footer -->
 ---
