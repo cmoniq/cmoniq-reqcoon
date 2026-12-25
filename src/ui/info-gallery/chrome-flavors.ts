@@ -109,7 +109,7 @@ export const CHROME_FLAVORS: ProjectFlavorEntry[] = [
     id: "reqcoon.filters",
     project: REQCOON_PROJECT_NAME,
     kind: "leaf",
-    coreComponent: "lc-filter-chip",
+    coreComponent: "lc-chip",
     name: "Canvas Filters & Column Switches",
     summary: "Direct inline capsule switches on the canvas showing live match counts and per-column tier visibility.",
     explanation:
@@ -254,7 +254,7 @@ export const CHROME_FLAVORS: ProjectFlavorEntry[] = [
     id: "reqcoon.marks-legend",
     project: REQCOON_PROJECT_NAME,
     kind: "leaf",
-    coreComponent: "lc-provenance-icons",
+    coreComponent: "lc-legend",
     name: "Provenance Marks Legend",
     summary: "Three strictly separated 16×16 Ligne Claire SVG icon families: agent, human, and disk.",
     explanation:

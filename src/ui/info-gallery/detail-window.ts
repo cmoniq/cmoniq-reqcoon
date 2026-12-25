@@ -85,7 +85,7 @@ export const DETAIL_WINDOW_FLAVORS: ProjectFlavorEntry[] = [
     id: "reqcoon.folder-tabs",
     project: REQCOON_PROJECT_NAME,
     kind: "leaf",
-    coreComponent: "lc-folder-tabs",
+    coreComponent: "lc-window-tabs",
     name: "Folder Tabs",
     summary: "Folder-style tabs switching Project Dossier windows between Overview, Gaps & To-Do, and Code Coverage.",
     explanation:
@@ -149,7 +149,7 @@ export const DETAIL_WINDOW_FLAVORS: ProjectFlavorEntry[] = [
     id: "reqcoon.verdict-buttons",
     project: REQCOON_PROJECT_NAME,
     kind: "leaf",
-    coreComponent: "lc-verdict-buttons",
+    coreComponent: "lc-button",
     name: "Verdict Action Buttons",
     summary: "Filled deep pine-green and brick-crimson WCAG AAA buttons for recording human review verdicts.",
     explanation:

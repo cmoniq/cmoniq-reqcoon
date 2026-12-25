@@ -127,7 +127,7 @@ export const TICKET_FLAVORS: ProjectFlavorEntry[] = [
     id: "reqcoon.conduits",
     project: REQCOON_PROJECT_NAME,
     kind: "component",
-    coreComponent: "lc-conduit-layer",
+    coreComponent: "lc-graph-edge",
     name: "Extension Conduits",
     summary: "Parallel Reqoncile semantic audit wash and Rattorney WIP traces running beside edges.",
     explanation:
@@ -152,7 +152,7 @@ export const TICKET_FLAVORS: ProjectFlavorEntry[] = [
     id: "reqcoon.marker-conduit",
     project: REQCOON_PROJECT_NAME,
     kind: "leaf",
-    coreComponent: "lc-conduit-layer",
+    coreComponent: "lc-graph-edge",
     name: "Reqoncile Audit Wash",
     summary: "Broad amber semantic audit wash and L2 badge from Reqoncile.",
     explanation:
@@ -170,7 +170,7 @@ export const TICKET_FLAVORS: ProjectFlavorEntry[] = [
     id: "reqcoon.pen-conduit",
     project: REQCOON_PROJECT_NAME,
     kind: "leaf",
-    coreComponent: "lc-conduit-layer",
+    coreComponent: "lc-graph-edge",
     name: "Rattorney WIP Trace",
     summary: "Fine pine-green work-in-progress trace and WIP badge from Rattorney.",
     explanation:
@@ -190,7 +190,7 @@ export const TICKET_FLAVORS: ProjectFlavorEntry[] = [
     id: "reqcoon.schematic-edges",
     project: REQCOON_PROJECT_NAME,
     kind: "component",
-    coreComponent: "lc-schematic-edge",
+    coreComponent: "lc-graph-edge",
     name: "Schematic Edges & Focus",
     summary: "Orthogonal lineage connectors, sticky parent tracking, and Clear focus button.",
     explanation:

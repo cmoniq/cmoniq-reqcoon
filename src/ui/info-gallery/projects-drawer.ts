@@ -69,7 +69,7 @@ export const PROJECTS_DRAWER_FLAVORS: ProjectFlavorEntry[] = [
     id: "reqcoon.project-plaque",
     project: REQCOON_PROJECT_NAME,
     kind: "leaf",
-    coreComponent: "lc-project-plaque",
+    coreComponent: "lc-graph-node",
     name: "Project Plaque & Graph",
     summary: "Constellation card carrying each project's boxed brand mark, requirement count, and Load action.",
     explanation:
