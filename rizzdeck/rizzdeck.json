@@ -57,17 +57,8 @@
           ]
         },
         {
-          "id": "no-decision",
-          "heading": "2a. No decision in a requirement",
-          "slices": [
-            {
-              "file": "slices/no-decision.md"
-            }
-          ]
-        },
-        {
           "id": "standalone",
-          "heading": "2b. One requirement stands alone",
+          "heading": "2a. One requirement stands alone",
           "slices": [
             {
               "file": "slices/standalone.md"
