@@ -25,7 +25,7 @@ function windowTitle(kind, sys, id) {
  */
 function openEntityWindow(kind, sys, id, toggle = true) {
   if (!sys) return null;
-  return openDetailWindow({
+  const win = openDetailWindow({
     key: kind + ":" + sys.id + ":" + id,
     kind: kind,
     id: id,
@@ -34,6 +34,10 @@ function openEntityWindow(kind, sys, id, toggle = true) {
     docsUrl: sys.docsUrl,
     toggle: toggle,
   });
+  if (win && typeof syncCockpitHash === "function" && ["VIS", "PRQ", "EPI", "UC", "SRQ"].includes(kind)) {
+    syncCockpitHash(sys.id, id);
+  }
+  return win;
 }
 
 /**

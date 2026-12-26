@@ -81,6 +81,7 @@ function renderArtefactNodeDetail(sys, kind, id) {
       <div class="status-strip">
         <span class="telemetry-tag st-\${esc(r.state)}"><span class="telemetry-led" aria-hidden="true"></span>\${lcSvgIcon(alignmentIconId(r.state))}<span>\${esc(alignmentLabel(r.state))}</span></span>
         <span class="quiet-id">\${esc(art.id)}</span>
+        \${typeof rattorneyTasksLink === "function" ? rattorneyTasksLink(sys, art.id) : ""}
       </div>
       <h3>\${esc(art.title)}</h3>
       \${art.purpose ? \`<p class="muted" style="margin:6px 0 12px;line-height:1.55;">\${esc(art.purpose)}</p>\` : ""}

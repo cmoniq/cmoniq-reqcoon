@@ -74,3 +74,82 @@ export interface RecordsAgenticRequirementReview {
   /** The evidence for the verdict. */
   readonly evidence: string
 }
+
+/** One line-verified coding-convention deviation recorded by a code-quality review (SRQ-RCL-027). */
+export interface RecordsCodeQualityFinding {
+  /** The file containing the deviation, relative to the project root. */
+  readonly file: string
+  /** 1-based line number of the deviation. */
+  readonly line: number
+  /** The verbatim text at that line. */
+  readonly text: string
+  /** The violated coding convention. */
+  readonly convention: string
+}
+
+/**
+ * Agentic code-quality review for one linked implementation file (SRQ-RCL-027).
+ *
+ * Carried on an `audit-report` separately from the alignment and requirement reviews so
+ * coding-convention findings never alter requirement-alignment verdicts.
+ */
+export interface RecordsCodeQualityReview {
+  /** Linked implementation file path relative to the project root. */
+  readonly file: string
+  /** Whether the file follows the active coding conventions. */
+  readonly verdict: "conforming" | "non-conforming"
+  /** Reviewer confidence from 0 to 100. */
+  readonly confidence: number
+  /** One-sentence summary of the review outcome. */
+  readonly evidence: string
+  /** Line-verified convention deviations. */
+  readonly findings: readonly RecordsCodeQualityFinding[]
+  /** Content hash of the reviewed implementation file. */
+  readonly fileHash: string
+  /** Content hash of the active coding conventions used for the review. */
+  readonly conventionsHash: string
+}
+
+/** One quoted source line backing a declarative audit-phase finding (SRQ-RCL-042). */
+export interface RecordsAuditPhaseQuote {
+  /** File path relative to the project root. */
+  readonly path: string
+  /** 1-based line number in the file. */
+  readonly line: number
+  /** Verbatim text excerpt from that line. */
+  readonly text: string
+}
+
+/** One agentic finding recorded by a declarative audit phase (SRQ-RCL-042). */
+export interface RecordsAuditPhaseFinding {
+  /** Concise finding summary. */
+  readonly summary: string
+  /** Optional line citations backing the finding. */
+  readonly quotes?: readonly RecordsAuditPhaseQuote[]
+}
+
+/**
+ * Recorded result of one declarative audit phase on an `audit-report` (SRQ-RCL-042).
+ *
+ * Stands apart from the alignment, requirement, and code-quality reviews.
+ */
+export interface RecordsAuditPhaseReview {
+  /** Audit type identifier that included this phase. */
+  readonly auditType: string
+  /** Declarative audit-phase identifier. */
+  readonly auditPhase: string
+  /** Outcome of the phase check and optional agentic review. */
+  readonly verdict: "pass" | "fail" | "not-applicable"
+  /** Confidence score from 0 to 100. */
+  readonly confidence: number
+  /** One-sentence summary of the phase verdict. */
+  readonly evidence: string
+  /** Deterministic check findings for this phase. */
+  readonly deterministicFindings: readonly string[]
+  /** Line-verified agentic findings for this phase. */
+  readonly findings: readonly RecordsAuditPhaseFinding[]
+  /** Model identifier that answered the phase review, when an agentic review ran. */
+  readonly model?: string
+  /** SHA-256 hash of the phase prompt, when an agentic review ran. */
+  readonly promptHash?: string
+}

@@ -5,6 +5,10 @@ import type {
 } from "./model.js"
 import type { RecordsIssue } from "./errors.js"
 import { checkAgenticRequirementReviewShape } from "./review-shapes.js"
+import {
+  checkAuditPhaseReviewsShape,
+  checkCodeQualityReviewsShape,
+} from "./audit-subreview-shapes.js"
 import { isFilledString, isNumberInRange, isRecordObject, isTimestamp } from "./shape-helpers.js"
 
 /**
@@ -97,6 +101,14 @@ export function checkAuditReportShape(
     input.requirementReview === undefined
       ? undefined
       : checkAgenticRequirementReviewShape(input.requirementReview, issues)
+  const codeQuality =
+    input.codeQuality === undefined
+      ? undefined
+      : checkCodeQualityReviewsShape(input.codeQuality, issues)
+  const auditPhases =
+    input.auditPhases === undefined
+      ? undefined
+      : checkAuditPhaseReviewsShape(input.auditPhases, issues)
   const auditor = isFilledString(input.auditor) ? input.auditor : undefined
   if (!auditor) issues.push({ field: "auditor", expected: "a non-empty string" })
   if (!isTimestamp(input.auditedAt)) {
@@ -128,6 +140,8 @@ export function checkAuditReportShape(
     typeof input.evidence !== "string" ||
     !differences ||
     (input.requirementReview !== undefined && !requirementReview) ||
+    (input.codeQuality !== undefined && !codeQuality) ||
+    (input.auditPhases !== undefined && !auditPhases) ||
     !auditor ||
     !isTimestamp(input.auditedAt) ||
     (input.reqoncileVersion !== undefined && !reqoncileVersion) ||
@@ -148,6 +162,8 @@ export function checkAuditReportShape(
     evidence: input.evidence,
     differences,
     ...(requirementReview ? { requirementReview } : {}),
+    ...(codeQuality ? { codeQuality } : {}),
+    ...(auditPhases ? { auditPhases } : {}),
     auditor,
     auditedAt: input.auditedAt,
     ...(reqoncileVersion ? { reqoncileVersion } : {}),

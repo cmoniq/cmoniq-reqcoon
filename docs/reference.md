@@ -68,7 +68,7 @@ The package installs three binaries (`reqcoon` / `alignment`, `reqcoon-records`,
 | `reqcoon-records snapshot --system <id> --workspace <dir> [--commit <ref>] [--dry-run]` | Capture an immutable system-version snapshot (`VIS`, `PRQ`, `UC`, `SRQ`, normative `reference` nodes, committed package metadata, and hashes) |
 | `reqcoon-records version set \| resolve \| list` | Stamp canonical SemVer names and release tags onto `system-version` records, resolve `(system, name)` directly, or list recorded versions |
 | `reqcoon-records prompt put \| sync \| list \| show` | Store immutable `prompt-version` records, idempotently sync `install-prompts.lock.json`, and query or inspect versioned prompts |
-| `reqcoon-records test --system <id> --workspace <dir>` | Record unit/deployment test verdicts bound to a system version |
+| `reqcoon-records test --system <id> --workspace <dir> [--status <passed\|failed\|error>]` | Run or record unit/deployment test verdicts bound to a system version |
 | `reqcoon-records release-notes --system-version <id> --file <path>` | Attach release notes to a system version |
 | `reqcoon-records show <version-id> [--json]` | Inspect a recorded system version |
 | `reqcoon-records serve [--host <h>] [--port <p>] [--access-dir <dir>]` | Run the HTTP records service |
@@ -140,7 +140,7 @@ A requirement that nobody audited is never counted as `aligned`: the states of t
 - **Serialized post-landing audit planning (`landing-records`):** when `.reqcoon/records.json` enables `"automatic_audits": "on"`, `reqcoon landing-records` stores the landed snapshots and schedules one detached, serialized workspace-wide `reqoncile plan-audits` pass behind a repository lock, coalescing overlapping landings instead of spawning one process per project.
 - **Per-SRQ definition hashing & doc isolation (`SRQ-REQ-006`):** each SRQ's `srqHash` covers its row fields plus the defining file's `## Terms` section, while the defining `.specify/system-requirements/*.md` file is excluded from `srq.docs` so editing an unrelated neighbor SRQ row or non-terms note never stales unchanged SRQs.
 - **Logging:** structured run archives write through `@cmoniq/cmoniq-logging` under `$CMON_LOG_DIR` or `~/.local/state/cmon-logging/reqcoon/`.
-- **Always-on local Cockpit unit:** from a built clone, `scripts/install_systemd_unit.sh [--root <dir>] [--host 127.0.0.1] [--port 4173] [--records-url <url>] [--no-start] [--print-unit]` installs and enables a `Restart=always` loopback `reqcoon-ui.service` user unit serving `reqcoon ui --no-open` (probeable at `GET /healthz`).
+- **Always-on local Cockpit unit:** from a built clone, `scripts/install_systemd_unit.sh [--root <dir>] [--host 127.0.0.1] [--port 4173] [--records-url <url>] [--no-start] [--print-unit]` installs and enables a `Restart=always` loopback `reqcoon-ui.service` user unit serving `reqcoon ui --no-open` (probeable at `GET /healthz`). Supports `#project=<id>&node=<VIS|PRQ|EPI|UC|SRQ>` / `#node=<id>` deep-linking and falls back to `~/.config/cmoniq/cmoniq-tools.json` `uiUrl` entries for sibling `rattorney` and `rizzstructions` links.
 
 <!-- generated: public-kit.docs-footer -->
 ---

@@ -101,6 +101,15 @@ function renderSrqOntologyCard(s) {
   return \`<div class="card" data-srq-ontology="\${esc(s.id)}"><h3>Ontology &amp; Contracts</h3>\${tags ? \`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">\${tags}</div>\` : ""}\${depHtml ? \`<div class="detail-check-line"><strong>Depends on</strong>\${depHtml}</div>\` : ""}\${reqHtml ? \`<div class="detail-check-line"><strong>Required by</strong>\${reqHtml}</div>\` : ""}</div>\`;
 }
 
+function rattorneyTasksLink(sys, queryId) {
+  if (typeof extVisible !== "undefined" && !extVisible.rattorney) return "";
+  const raw = sys && sys.rattorney && sys.rattorney.uiUrl ? String(sys.rattorney.uiUrl) : "";
+  const base = raw.split("#")[0].split("?")[0].replace(/\\/+$/, "");
+  if (!base || !queryId) return "";
+  const href = base + "/?project=" + encodeURIComponent(sys.id) + "&q=" + encodeURIComponent(queryId);
+  return \`<a class="docs-link" href="\${esc(href)}" target="_blank" rel="noopener noreferrer">Tasks in rattorney</a>\`;
+}
+
 function renderSrqNodeDetail(sys, s) {
   // The evidence that speaks against a fulfilment is shown next to the button. It never
   // disables it: the decision is the developer's, and the evidence stays visible.
@@ -118,6 +127,7 @@ function renderSrqNodeDetail(sys, s) {
         \${s.testClass ? \`<span class="quiet-id">\${esc(s.testClass)}</span>\` : ""}
         \${s.isAiDraft ? '<span class="provenance-mark"><svg class="lc-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-ai-drafted"/></svg><span>AI-drafted</span></span>' : ""}
         <span class="quiet-id">\${esc(s.id)}</span>
+        \${rattorneyTasksLink(sys, s.id)}
       </div>
       <h3 class="detail-spec-text">\${formatInlineCode(s.requirement)}</h3>
       <div class="detail-check-line"><strong>Verification</strong>\${formatInlineCode(s.verification)}</div>

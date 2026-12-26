@@ -1,4 +1,4 @@
-import { join, resolve } from "node:path"
+import { cmoniqToolsPath, readCmoniqUiUrls } from "@cmoniq/cmoniq-config"
 import { readWorkspaceConfig } from "./config/read-config.js"
 import type { WorkspaceRattorneyConfig } from "./rattorney-types.js"
 
@@ -42,11 +42,20 @@ export function loadWorkspaceRattorneyConfig(
   const serviceUrl = env[SERVICE_URL_ENV]?.trim()
   const readToken = env[READ_TOKEN_ENV]?.trim()
   if (!serviceUrl || !readToken) return undefined
-  const uiUrl = readRegistryUiUrl(workspaceRoot)
+  const uiUrl = readRegistryUiUrl(workspaceRoot) ?? readToolsUiUrl("rattorney", env)
   return {
     serviceUrl,
     readToken,
     ...(uiUrl ? { uiUrl } : {}),
+  }
+}
+
+/** Fallback to the shared machine tools registry (`cmoniq-tools.json`) when workspace config omits `ui_url`. */
+function readToolsUiUrl(toolName: string, env: NodeJS.ProcessEnv): string | undefined {
+  try {
+    return readCmoniqUiUrls(cmoniqToolsPath(env))[toolName]
+  } catch {
+    return undefined
   }
 }
 

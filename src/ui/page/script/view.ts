@@ -245,7 +245,10 @@ if (LIVE) {
 initTheme();
 readExtVisibility();
 
-renderAll(true);
+if (!applyCockpitDeepLink()) {
+  renderAll(true);
+}
+window.addEventListener("hashchange", applyCockpitDeepLink);
 if (document.fonts && document.fonts.ready) {
   document.fonts.ready.then(() => {
     if (lastGraphModel) {

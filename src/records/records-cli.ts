@@ -32,22 +32,20 @@ import type { Arguments } from "./cli-args.js"
 import type { RecordsClientId } from "./access.js"
 import { buildSystemVersionSnapshot, RecordsSnapshotError } from "./snapshot.js"
 import type { RecordsRepositoryRef } from "./snapshot.js"
-import { buildTestReport, runTestsForVersion } from "./version-test-report.js"
+import { runTestReportCommand } from "./records-test-report-cli.js"
 import { buildVersionView, renderVersionView } from "./version-view.js"
-import { resolveCommitSha, resolveRepositoryRoot } from "./git.js"
+import { resolveRepositoryRoot } from "./git.js"
 import { RECORDS_SCHEMA_VERSION, recordsContentId, recordsIdentityContent } from "./model.js"
 import type { RecordsRecord, RecordsSystemVersionRecord } from "./model.js"
 import { runLoggedCommand } from "../logging/command-run.js"
 import { printResult, reportRefusal } from "../logging/output.js"
 import { eventOf } from "../logging/events.js"
 import {
-  noTestsRefusal,
   recordsCliFailure,
   recordsCommandRefusal,
   releaseNotesUsageRefusal,
   repositoryRefusal,
   snapshotUsageRefusal,
-  testReportUsageRefusal,
   unknownSystemRefusal,
   unknownVersionRefusal,
   versionViewUsageRefusal,
@@ -129,15 +127,6 @@ function deliveryLine(outcome: RecordsPutOutcome, stored: string, already: strin
   return outcome === "stored" ? stored : already
 }
 
-/** The system version of a system at the head of its repository. */
-function versionIdOf(system: string, repositories: readonly RecordsRepositoryRef[]): string {
-  const commits = repositories.map((repository) => ({
-    repository: repository.name,
-    commit: resolveCommitSha(repository.path, repository.commit ?? "HEAD"),
-  }))
-  return recordsContentId("system-version", { system, commits })
-}
-
 /** The record of a version, as it is stored. */
 async function readVersion(
   client: RecordsClient,
@@ -178,41 +167,9 @@ async function commandSnapshot(args: Arguments): Promise<void> {
   printResult(deliveryLine(written.outcome, "the version is stored", "the version was already stored"))
 }
 
-/** Run the tests of a system and send the report to the service. */
+/** Run or record the tests of a system and send the report to the records store. */
 async function commandTest(args: Arguments): Promise<void> {
-  const system = text(args, "system")
-  const workspace = text(args, "workspace")
-  if (!system || !workspace) {
-    throw new CommandError(testReportUsageRefusal())
-  }
-  const manifest = findManifest(resolve(workspace), system)
-  const { repositories } = repositoriesOf(manifest, args)
-  const versionId = versionIdOf(system, repositories)
-  const tests = manifest.tests
-  if (!tests) {
-    throw new CommandError(noTestsRefusal(system))
-  }
-  const report = await runTestsForVersion({
-    systemVersionId: versionId,
-    kindOfTest: tests.class === "deployment_test" ? "deployment" : "unit",
-    command: tests.command,
-    cwd: tests.cwd,
-    timeoutSeconds: tests.timeoutSeconds,
-    cases: tests.cases.map((testCase) => ({ srq: testCase.srq, command: testCase.command })),
-  })
-  const failed = report.results.filter((result) => result.status !== "passed").length
-  printResult(`the run of ${system} has ${report.results.length} results, ${failed} not passed`)
-  if (args["dry-run"] === true) {
-    printResult(JSON.stringify(report, null, 2))
-    return
-  }
-  const client = makeClient(args, "recorder")
-  const stored = await readVersion(client, versionId)
-  if (!stored) {
-    throw new CommandError(unknownVersionRefusal(versionId, "test report"))
-  }
-  const written = await client.putRecord(report)
-  printResult(deliveryLine(written.outcome, "the test report is stored", "the report was already stored"))
+  await runTestReportCommand(args, { findManifest, repositoriesOf })
 }
 
 /** Add the name of a version and send its release notes. */

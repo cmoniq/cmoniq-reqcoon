@@ -31,6 +31,12 @@ export interface LandingAuditJob {
   readonly to: string
   readonly auditor: string
   readonly workspaceRoot: string
+  /** Whether to run `reqoncile plan-audits` (defaults to true for backwards compatibility). */
+  readonly runAudits?: boolean
+  /** Projects whose `tests.command` should be recorded as `test-report` records for `to`. */
+  readonly testReportProjects?: readonly string[]
+  /** Explicit project IDs for external-repository landings (scoped `--project <id>` calls). */
+  readonly auditProjects?: readonly string[]
 }
 
 export interface LandingAuditScheduleResult {
@@ -139,17 +145,29 @@ export function scheduleLandingAuditJob(input: {
   readonly auditor: string
   readonly base: string
   readonly commit: string
+  readonly runAudits?: boolean
+  readonly testReportProjects?: readonly string[]
+  readonly auditProjects?: readonly string[]
 }): LandingAuditScheduleResult {
   const queuePath = join(input.stateDir, QUEUE_FILE_NAME)
   const workerPath = join(input.stateDir, WORKER_FILE_NAME)
 
   return withStateLock(input.stateDir, () => {
     const existing = readJsonFile<LandingAuditJob>(queuePath)
+    const mergedProjects = [
+      ...new Set([...(existing?.testReportProjects ?? []), ...(input.testReportProjects ?? [])]),
+    ]
+    const mergedAuditProjects = [
+      ...new Set([...(existing?.auditProjects ?? []), ...(input.auditProjects ?? [])]),
+    ]
     const nextJob: LandingAuditJob = {
       from: existing?.from || input.base,
       to: input.commit,
       auditor: input.auditor,
       workspaceRoot: input.workspaceRoot,
+      runAudits: (existing?.runAudits ?? false) || (input.runAudits ?? true),
+      ...(mergedProjects.length > 0 ? { testReportProjects: mergedProjects } : {}),
+      ...(mergedAuditProjects.length > 0 ? { auditProjects: mergedAuditProjects } : {}),
     }
     writeFileSync(queuePath, `${JSON.stringify(nextJob)}\n`, "utf8")
 
@@ -196,21 +214,62 @@ export function drainLandingAuditQueue(stateDir: string): void {
     for (;;) {
       const job = takeNext()
       if (!job) return
-      spawnSync(
-        process.execPath,
-        [
-          job.auditor,
-          "plan-audits",
-          "--from",
-          job.from,
-          "--to",
-          job.to,
-          "--root",
-          job.workspaceRoot,
-          "--plan-batch",
-        ],
-        { cwd: job.workspaceRoot, stdio: "ignore" },
-      )
+      const recordsCli = fileURLToPath(new URL("./records-cli.js", import.meta.url))
+      for (const projectId of job.testReportProjects ?? []) {
+        spawnSync(
+          process.execPath,
+          [
+            recordsCli,
+            "test",
+            "--system",
+            projectId,
+            "--workspace",
+            job.workspaceRoot,
+            "--commit",
+            job.to,
+          ],
+          { cwd: job.workspaceRoot, stdio: "ignore" },
+        )
+      }
+      if (job.runAudits !== false) {
+        if (job.auditProjects && job.auditProjects.length > 0) {
+          for (const projectId of job.auditProjects) {
+            spawnSync(
+              process.execPath,
+              [
+                job.auditor,
+                "plan-audits",
+                "--from",
+                job.from,
+                "--to",
+                job.to,
+                "--project",
+                projectId,
+                "--root",
+                job.workspaceRoot,
+                "--plan-batch",
+              ],
+              { cwd: job.workspaceRoot, stdio: "ignore" },
+            )
+          }
+        } else {
+          spawnSync(
+            process.execPath,
+            [
+              job.auditor,
+              "plan-audits",
+              "--from",
+              job.from,
+              "--to",
+              job.to,
+              "--root",
+              job.workspaceRoot,
+              "--plan-batch",
+            ],
+            { cwd: job.workspaceRoot, stdio: "ignore" },
+          )
+        }
+      }
     }
   } finally {
     withStateLock(stateDir, () => {

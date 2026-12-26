@@ -102,6 +102,11 @@ of the nodes and the requirement review of the requirements.
 | `evidence` | the evidence for the result |
 | `differences` | each difference with its own evidence and the nodes that may have to change: `{ evidence, nodes }` |
 | `requirementReview?` | the requirement review of the agent: `{ verdict, findings, confidence, evidence }` |
+| `codeQuality?` | agentic code-quality reviews per linked implementation file: `[{ file, verdict, confidence, evidence, findings, fileHash, conventionsHash }]` (`SRQ-RCL-027`) |
+| `auditPhases?` | declarative audit-phase reviews: `[{ auditType, auditPhase, verdict, confidence, evidence, deterministicFindings, findings, model?, promptHash? }]` (`SRQ-RCL-042`) |
+| `reqoncileVersion?` | version of `reqoncile` that produced the report |
+| `promptHash?` | SHA-256 hash of the prompt sent to the model |
+| `model?` | model identifier that answered the audit |
 | `auditor` | who audited |
 | `auditedAt` | when |
 

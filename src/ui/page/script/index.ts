@@ -12,6 +12,7 @@ import { SCRIPT_CAMERA } from "./camera.js"
 import { SCRIPT_CHAIN_EDGES } from "./chain-edges.js"
 import { SCRIPT_CHAIN_GRAPH } from "./chain-graph.js"
 import { SCRIPT_DAG } from "./dag.js"
+import { SCRIPT_DEEP_LINK } from "./deep-link.js"
 import { SCRIPT_EXPLANATION } from "./explanation.js"
 import { SCRIPT_EXTENSIONS } from "./extensions.js"
 import { SCRIPT_FILTERS } from "./filters.js"
@@ -72,6 +73,7 @@ export function pageScript(
     SCRIPT_PANELS,
     SCRIPT_OVERVIEW,
     SCRIPT_INFO_DIALOG,
+    SCRIPT_DEEP_LINK,
     SCRIPT_VIEW,
   ].join("")
 }

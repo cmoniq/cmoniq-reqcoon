@@ -17,7 +17,7 @@ export const RECORDS_HELP = `reqcoon-records ${RECORDS_VERSION} — the records 
 
 Usage:
   reqcoon-records snapshot --system <id> --workspace <dir> [--repository name=path] [--commit <ref>] [--dry-run]
-  reqcoon-records test --system <id> --workspace <dir> [--commit <ref>] [--dry-run]
+  reqcoon-records test --system <id> --workspace <dir> [--commit <ref>] [--status <passed|failed|error>] [--command <cmd>] [--kind <unit|deployment>] [--detail <text>] [--url <url>] [--dry-run]
   reqcoon-records release-notes --system-version <id> --file <path> [--name <text>] [--author <name>]
   reqcoon-records show <version-id> [--json]
   reqcoon-records version set --system <id> --name <semver> [--release-tag <tag>] [--system-version <id>] [--commit <ref>] [--workspace <dir>] [--json]
@@ -70,6 +70,10 @@ export const RECORDS_VALUE_FLAGS: readonly string[] = [
   "--tool-version",
   "--lockfile",
   "--id",
+  "--status",
+  "--command",
+  "--kind",
+  "--detail",
 ]
 
 /** The commands of the records — the words the tool answers to. */
@@ -88,9 +92,20 @@ export const RECORDS_LEVELS: LevelNode = {
     },
     {
       name: "test",
-      summary: "take the test report of a version",
-      usage: "--system <id> --workspace <dir> [--commit <ref>] [--dry-run]",
-      flags: ["--system", "--workspace", "--commit", "--dry-run"],
+      summary: "take or record the test report of a version",
+      usage: "--system <id> --workspace <dir> [--repository name=path] [--commit <ref>] [--status <passed|failed|error>] [--command <cmd>] [--kind <unit|deployment>] [--detail <text>] [--url <url>] [--dry-run]",
+      flags: [
+        "--system",
+        "--workspace",
+        "--repository",
+        "--commit",
+        "--status",
+        "--command",
+        "--kind",
+        "--detail",
+        "--url",
+        "--dry-run",
+      ],
       children: [],
     },
     {

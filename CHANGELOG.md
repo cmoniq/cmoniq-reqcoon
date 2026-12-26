@@ -2,6 +2,23 @@
 
 All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
+## 0.8.0 - 2026-12-26
+
+### Added
+
+- Validate and persist optional `codeQuality` and `auditPhases` sub-review arrays on `audit-report` records while preserving content IDs of legacy reports.
+- Support `reqcoon-records test --status <passed|failed|error>` (with `--command`, `--kind`, `--detail`, `--url`, offline outbox/local recording, and cross-repo snapshot ID parity), explicit `record_test_reports` opt-in in `.reqcoon/records.json`, and scoped external-repository audit planning on landing.
+- Add Cockpit `#project/#node` deep links, sibling rattorney/Studio links, and inbound `Tasks in rattorney` links on requirement and artefact detail windows.
+
+### Fixed
+
+- Ignore angle-bracket template placeholders (`<...>`) when scanning inline `ref:` file links.
+- Automatically snapshot changed or unrecorded same-repository workspace projects during `reqcoon landing-records`.
+
+### Documentation
+
+- Document `audit-report` sub-review fields (`codeQuality`, `auditPhases`) and `reqcoon-records test` CLI flags in `docs/records-service.md` and `docs/reference.md`.
+
 ## 0.7.0 - 2026-12-26
 
 ### Added

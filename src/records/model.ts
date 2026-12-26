@@ -1,6 +1,8 @@
 import { canonicalJson, sha256Hex } from "../core/elements.js"
 import type {
   RecordsAgenticRequirementReview,
+  RecordsAuditPhaseReview,
+  RecordsCodeQualityReview,
   RecordsHumanAlignmentReviewRecord,
   RecordsHumanRequirementReviewRecord,
 } from "./review-model.js"
@@ -164,6 +166,10 @@ export interface RecordsAuditReportRecord extends RecordsRecordBase {
   readonly differences: readonly RecordsAuditDifference[]
   /** What the agent found about the wording and the content of the requirements — absent when it did not review them. */
   readonly requirementReview?: RecordsAgenticRequirementReview
+  /** Agentic code-quality reviews per linked implementation file — absent when none ran (SRQ-RCL-027). */
+  readonly codeQuality?: readonly RecordsCodeQualityReview[]
+  /** Recorded declarative audit-phase reviews — absent when none ran (SRQ-RCL-042). */
+  readonly auditPhases?: readonly RecordsAuditPhaseReview[]
   /** Who audited. */
   readonly auditor: string
   /** When. */
@@ -246,6 +252,8 @@ export function recordsIdentityContent(record: RecordsRecordContent): unknown {
         evidence: record.evidence,
         differences: record.differences,
         requirementReview: record.requirementReview,
+        ...(record.codeQuality ? { codeQuality: record.codeQuality } : {}),
+        ...(record.auditPhases ? { auditPhases: record.auditPhases } : {}),
         auditor: record.auditor,
         auditedAt: record.auditedAt,
       }

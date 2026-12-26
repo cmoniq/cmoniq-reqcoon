@@ -12,6 +12,10 @@ import { checkAuditReportShape } from "./audit-report-shape.js"
 import { isFilledString, isNumberInRange, isRecordObject, isTimestamp } from "./shape-helpers.js"
 
 export { checkAuditReportShape } from "./audit-report-shape.js"
+export {
+  checkAuditPhaseReviewsShape,
+  checkCodeQualityReviewsShape,
+} from "./audit-subreview-shapes.js"
 export { checkHumanAlignmentReviewShape, checkHumanRequirementReviewShape } from "./review-shapes.js"
 export { isFilledString, isRecordObject } from "./shape-helpers.js"
 

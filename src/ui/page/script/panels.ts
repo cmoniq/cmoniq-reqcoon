@@ -84,8 +84,13 @@ function renderRattorneyPanel(sys) {
   if (typeof extVisible !== "undefined" && !extVisible.rattorney) return "";
   const r = sys.rattorney;
   if (!r) return "";
-  const link = r.uiUrl
-    ? \`<a class="docs-link" href="\${esc(r.uiUrl)}" target="_blank" rel="noopener noreferrer">Open rattorney</a>\`
+  const ratBase = r.uiUrl ? String(r.uiUrl).split("#")[0].split("?")[0].replace(/\\/+$/, "") : "";
+  const studioBase =
+    typeof report !== "undefined" && report && report.workspaceInstructions && report.workspaceInstructions.uiUrl
+      ? String(report.workspaceInstructions.uiUrl).split("#")[0].replace(/\\/+$/, "")
+      : "";
+  const link = ratBase
+    ? \`<a class="docs-link" href="\${esc(\`\${ratBase}/?project=\${encodeURIComponent(sys.id)}\`)}" target="_blank" rel="noopener noreferrer">Open rattorney</a>\`
     : "";
   // The time of the data: the work in flight is as old as the reading of the service.
   const asOf = r.asOf ? \`<div class="muted" style="font-size:11.5px;">As of \${esc(r.asOf)}</div>\` : "";
@@ -111,12 +116,19 @@ function renderRattorneyPanel(sys) {
   const rows = requests.map(q => {
     // The ids the request cites: what the agent is working on, in one glance.
     const bound = [].concat(q.prqs || [], q.ucs || [], q.srqs || []).join(", ");
+    const taskHref = ratBase ? \`\${ratBase}/?q=\${encodeURIComponent(q.session || q.requestId)}\` : "";
+    const studioHref = studioBase && q.session ? \`\${studioBase}/#session=\${encodeURIComponent(q.session)}\` : "";
+    const links = [
+      taskHref ? \`<a class="docs-link" href="\${esc(taskHref)}" target="_blank" rel="noopener noreferrer">Tasks</a>\` : "",
+      studioHref ? \`<a class="docs-link" href="\${esc(studioHref)}" target="_blank" rel="noopener noreferrer">Session</a>\` : "",
+    ].filter(Boolean).join(" ");
     return \`
     <li class="file-item">
       <span class="file-item-body">
         <span class="fname">\${esc(q.title)}</span>
         <span class="quiet-id">\${esc(q.state)}\${q.branch ? \` · \${esc(q.branch)}\` : ""}\${bound ? \` · \${esc(bound)}\` : ""}</span>
       </span>
+      \${links}
       <span class="pill pill-rattorney">WIP</span>
     </li>\`;
   }).join("");
@@ -141,13 +153,30 @@ function renderRattorneyWipCard(node) {
   if (typeof extVisible !== "undefined" && !extVisible.rattorney) return "";
   const requests = (node && node.activeRequests) || [];
   if (requests.length === 0) return "";
-  const rows = requests.map(q => \`
+  const sys = typeof curSystem === "function" ? curSystem() : null;
+  const ratBase = sys && sys.rattorney && sys.rattorney.uiUrl
+    ? String(sys.rattorney.uiUrl).split("#")[0].split("?")[0].replace(/\\/+$/, "")
+    : "";
+  const studioBase =
+    typeof report !== "undefined" && report && report.workspaceInstructions && report.workspaceInstructions.uiUrl
+      ? String(report.workspaceInstructions.uiUrl).split("#")[0].replace(/\\/+$/, "")
+      : "";
+  const rows = requests.map(q => {
+    const taskHref = ratBase ? \`\${ratBase}/?q=\${encodeURIComponent(q.session || q.requestId)}\` : "";
+    const studioHref = studioBase && q.session ? \`\${studioBase}/#session=\${encodeURIComponent(q.session)}\` : "";
+    const links = [
+      taskHref ? \`<a class="docs-link" href="\${esc(taskHref)}" target="_blank" rel="noopener noreferrer">Tasks</a>\` : "",
+      studioHref ? \`<a class="docs-link" href="\${esc(studioHref)}" target="_blank" rel="noopener noreferrer">Session</a>\` : "",
+    ].filter(Boolean).join(" ");
+    return \`
     <li class="file-item">
       <span class="file-item-body">
         <span class="fname">\${esc(q.title)}</span>
         <span class="quiet-id">\${esc(q.state)}\${q.branch ? \` · \${esc(q.branch)}\` : ""} · \${esc(q.requestId)}</span>
       </span>
-    </li>\`).join("");
+      \${links}
+    </li>\`;
+  }).join("");
   return \`
     <div class="card rattorney-card">
       <div class="card-head"><h3>WIP (rattorney)</h3><span class="pill pill-rattorney">\${requests.length} in flight</span></div>

@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs"
-import { join, relative, resolve } from "node:path"
+import { dirname, join, relative, resolve } from "node:path"
 import { discoverWorkspaceManifests, loadSystemManifest } from "../core/manifest.js"
 import type { SystemManifest } from "../core/types.js"
 import { text } from "./cli-args.js"
@@ -38,6 +38,8 @@ export interface LandingRecordsRules {
   readonly projects: readonly string[]
   /** Whether the audits start after the landing. */
   readonly automaticAudits: boolean
+  /** Whether the background landing worker records `test-report` records for changed projects. */
+  readonly recordTestReports: boolean
   /** The tool that audits the changed nodes, relative to the root of the repository. */
   readonly auditor: string
 }
@@ -82,6 +84,7 @@ export function readLandingRecordsRules(repoRoot: string): LandingRecordsRules |
     workspace,
     projects: projects as string[],
     automaticAudits: table["automatic_audits"] === "on",
+    recordTestReports: table["record_test_reports"] === "on",
     auditor,
   }
 }
@@ -107,19 +110,32 @@ export interface LandingSnapshotsResult {
   readonly queuedCount: number
 }
 
-/** Snapshot one monorepo system at `commit` and write it into the workspace records. */
+/** Snapshot one system at `commit` (same-repo or cross-repo manifest) and write it into workspace records. */
 async function snapshotSystemAtCommit(
   workspaceRoot: string,
   manifest: SystemManifest,
-  projectRoot: string,
+  projectRepoRoot: string,
   commit: string,
   args: Arguments,
 ): Promise<RecordsDelivery> {
-  const manifestPath = relative(projectRoot, manifest.manifestPath).replace(/\\/g, "/")
+  const realRootDir = realpathSync(manifest.rootDir)
+  const realManifestPath = realpathSync(manifest.manifestPath)
+  const manifestRepoRoot = realpathSync(resolveRepositoryRoot(dirname(realManifestPath)))
+  const crossRepo = manifestRepoRoot !== projectRepoRoot
+  const manifestPath = relative(
+    crossRepo ? manifestRepoRoot : projectRepoRoot,
+    realManifestPath,
+  ).replace(/\\/g, "/")
+  const projectRootInRepo = crossRepo
+    ? relative(projectRepoRoot, realRootDir).replace(/\\/g, "/") || "."
+    : undefined
   const record = buildSystemVersionSnapshot({
     system: manifest.id,
-    repositories: [{ name: "the project", path: projectRoot, commit }],
+    repositories: [{ name: "the project", path: projectRepoRoot, commit }],
     manifestPath,
+    ...(crossRepo
+      ? { manifestRepository: { name: "workspace", path: manifestRepoRoot }, projectRootInRepo }
+      : {}),
   })
   return writeRecordsRecord("recorder", record, { workspaceRoot, endpoint: text(args, "url") })
 }
@@ -143,11 +159,14 @@ export async function storeLandingSnapshot(
 }
 
 /**
- * Store snapshots for `rules.system` plus every monorepo project listed in `rules.projects`
- * whose files or manifest changed in `base..commit`, or that has no stored snapshot yet.
+ * Store snapshots for `rules.system` plus every same-repository monorepo project listed
+ * in `rules.projects` or discovered in the workspace manifests whose files or manifest
+ * changed in `base..commit`, or that has no stored snapshot yet.
  *
- * External-repository projects (different git root) are skipped cleanly so a monorepo
- * landing never fails trying to read another repository's commit.
+ * Including discovered same-repo workspace manifests prevents newly registered projects
+ * (in `.reqcoon/workspace.json`) from missing a `system-version` when `.reqcoon/records.json`
+ * has not duplicated their ID yet. External-repository projects (different git root) are
+ * skipped cleanly so a monorepo landing never fails trying to read another repository's commit.
  */
 export async function storeLandingSnapshots(
   rules: LandingRecordsRules,
@@ -163,18 +182,18 @@ export async function storeLandingSnapshots(
 
   const snapshotted = [rules.system]
   let queuedCount = primary.outcome === "queued" ? 1 : 0
-  const extraIds = [...new Set(rules.projects)].filter((id) => id !== rules.system)
-  if (extraIds.length === 0) return { primary, projects: snapshotted, queuedCount }
-
-  const changed = changedPathsBetween(primaryRepoRoot, base, commit)
-  const existing = await readRecordsAs("recorder", { workspaceRoot, endpoint: text(args, "url") })
-  const systemsWithVersion = new Set(existing.systemVersions.map((v) => v.system))
   const byId = new Map(
     discoverWorkspaceManifests(workspaceRoot).map((path) => {
       const m = loadSystemManifest(path)
       return [m.id, m] as const
     }),
   )
+  const extraIds = [...new Set([...rules.projects, ...byId.keys()])].filter((id) => id !== rules.system)
+  if (extraIds.length === 0) return { primary, projects: snapshotted, queuedCount }
+
+  const changed = changedPathsBetween(primaryRepoRoot, base, commit)
+  const existing = await readRecordsAs("recorder", { workspaceRoot, endpoint: text(args, "url") })
+  const systemsWithVersion = new Set(existing.systemVersions.map((v) => v.system))
 
   for (const id of extraIds) {
     const manifest = byId.get(id)
@@ -228,12 +247,33 @@ export function scheduleLandingAudits(
   repoRoot: string,
   base: string,
   commit: string,
+  snapshottedProjects: readonly string[] = [],
 ): LandingAuditsOutcome {
-  if (!rules.automaticAudits) return { status: "disabled", spawned: 0 }
+  if (!rules.automaticAudits && !rules.recordTestReports) return { status: "disabled", spawned: 0 }
   const workspaceRoot = resolve(repoRoot, rules.workspace)
   const auditor = resolve(repoRoot, rules.auditor)
   const stateDir = resolveLandingAuditStateDir(repoRoot, workspaceRoot)
-  return scheduleLandingAuditJob({ stateDir, workspaceRoot, auditor, base, commit })
+  const testReportProjects = rules.recordTestReports ? snapshottedProjects : []
+  let auditProjects: readonly string[] | undefined
+  try {
+    const landedRepo = realpathSync(resolveRepositoryRoot(repoRoot))
+    const wsRepo = realpathSync(resolveRepositoryRoot(workspaceRoot))
+    if (landedRepo !== wsRepo) {
+      auditProjects = [...new Set([rules.system, ...rules.projects])]
+    }
+  } catch {
+    // Same-repo or non-git fixture fallback keeps workspace-wide planning.
+  }
+  return scheduleLandingAuditJob({
+    stateDir,
+    workspaceRoot,
+    auditor,
+    base,
+    commit,
+    runAudits: rules.automaticAudits,
+    testReportProjects,
+    ...(auditProjects ? { auditProjects } : {}),
+  })
 }
 
 /**

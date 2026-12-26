@@ -51,8 +51,10 @@ export async function runLandingRecordsCommand(rest: string[], root: string): Pr
     return 0
   }
 
+  let snapshottedProjects: readonly string[] = []
   try {
     const result = await storeLandingSnapshots(rules, root, base, commit, args)
+    snapshottedProjects = result.projects
     const countSuffix = result.projects.length > 1 ? ` (${result.projects.length} project(s))` : ""
     printResult(
       result.queuedCount > 0
@@ -72,7 +74,7 @@ export async function runLandingRecordsCommand(rest: string[], root: string): Pr
     return 1
   }
 
-  const audits = scheduleLandingAudits(rules, root, base, commit)
+  const audits = scheduleLandingAudits(rules, root, base, commit, snapshottedProjects)
   printResult(
     audits.status === "started"
       ? "workspace audit planning runs in the background"

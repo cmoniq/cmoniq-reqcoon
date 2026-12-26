@@ -1,3 +1,4 @@
+import { cmoniqToolsPath, readCmoniqUiUrls } from "@cmoniq/cmoniq-config"
 import { existsSync, readdirSync } from "node:fs"
 import { basename, dirname, isAbsolute, join, resolve } from "node:path"
 import type {
@@ -113,10 +114,18 @@ export function loadWorkspaceRizzstructionsConfig(
   if (!sec || typeof sec !== "object" || Array.isArray(sec)) return undefined
   const targetsFile = str((sec as Record<string, unknown>).targets_file)
   if (!targetsFile) return undefined
-  const uiUrl = str((sec as Record<string, unknown>).ui_url)
+  const uiUrl = str((sec as Record<string, unknown>).ui_url) ?? readToolsRizzstructionsUiUrl()
   return {
     targetsFile,
     ...(uiUrl ? { uiUrl } : {}),
+  }
+}
+
+function readToolsRizzstructionsUiUrl(): string | undefined {
+  try {
+    return readCmoniqUiUrls(cmoniqToolsPath()).rizzstructions
+  } catch {
+    return undefined
   }
 }
 

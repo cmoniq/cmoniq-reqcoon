@@ -182,6 +182,18 @@ test("storeLandingSnapshots snapshots changed and missing monorepo projects whil
     assert.equal(betaVersions[0]?.commits[0]?.commit, c1)
     assert.equal(alphaVersions.length, 2)
     assert.ok(alphaVersions.some((v) => v.commits[0]?.commit === c2 && v.committedAt === "2026-12-21T12:00:00.000Z"))
+
+    // A new same-repo project discovered in .reqcoon/projects/ is snapshotted even if omitted from .reqcoon/records.json.
+    mkdirSync(join(mono, "tools", "gamma", ".specify", "system-requirements"), { recursive: true })
+    writeFileSync(join(mono, ".reqcoon", "projects", "gamma.json"), JSON.stringify({ system: { id: "gamma", root: "../../tools/gamma" } }))
+    writeFileSync(join(mono, "tools", "gamma", ".specify", "system-requirements", "gamma.md"), SRQ_TABLE("SRQ-GAM-001", "Gamma."))
+    const c3 = commitAll(mono, "add gamma without updating records.json", "2026-12-22T12:00:00Z")
+    const third = await storeLandingSnapshots(rules, mono, c2, c3, {})
+    assert.deepEqual([...third.projects].sort(), ["gamma", "mono"])
+    const storedAfterGamma = await readRecordsAs("cli", { workspaceRoot: mono })
+    const gammaVersions = storedAfterGamma.systemVersions.filter((v) => v.system === "gamma")
+    assert.equal(gammaVersions.length, 1)
+    assert.equal(gammaVersions[0]?.commits[0]?.commit, c3)
   } finally {
     if (beforeUrl !== undefined) process.env.REQCOON_RECORDS_URL = beforeUrl
   }
