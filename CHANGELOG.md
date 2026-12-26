@@ -2,6 +2,21 @@
 
 All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
+## 0.7.0 - 2026-12-26
+
+### Added
+
+- Add a `Restart=always` `systemd --user` unit installer for `reqcoon ui`.
+
+### Changed
+
+- Judge audit freshness by requirement wording and snapshot `termsHash`.
+- Tighten the requirements house-style guide to fit into a single compact skill message.
+
+### Documentation
+
+- Document the `reqcoon ui` systemd unit installer and wording-based audit freshness (`termsHash`).
+
 ## 0.6.0 - 2026-12-24
 
 ### Added
