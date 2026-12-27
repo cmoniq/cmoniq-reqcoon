@@ -100,6 +100,7 @@ export function serviceSwitchWorld(options: ServiceSwitchWorldOptions): SwitchWo
         ...records.alignmentReviews.map((record) => record.id),
         ...records.requirementReviews.map((record) => record.id),
         ...records.auditReports.map((record) => record.id),
+        ...(records.sessionAudits ?? []).map((record) => record.id),
         ...records.testReports.map((record) => record.id),
         ...records.releaseNotes.map((record) => record.id),
       ]

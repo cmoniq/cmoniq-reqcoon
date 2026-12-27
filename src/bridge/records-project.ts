@@ -1,6 +1,8 @@
 import type {
   RecordsAuditReportRecord,
   RecordsReleaseNotesRecord,
+  RecordsSemanticAuditRecord,
+  RecordsSessionAuditRecord,
   RecordsSnapshotNode,
   RecordsSystemCommit,
   RecordsSystemVersionRecord,
@@ -40,6 +42,7 @@ export interface RecordsVersionState {
 
 /** The audit of a requirement, as the service holds it. */
 interface RecordsAuditState {
+  readonly kind?: "audit-report" | "session-audit"
   readonly verdict: "aligned" | "drifted"
   readonly confidence: number
   readonly evidence: string
@@ -155,6 +158,7 @@ export function projectState(
     records: [
       ...records.systemVersions,
       ...records.auditReports,
+      ...(records.sessionAudits ?? []),
       ...records.testReports,
       ...records.releaseNotes,
       ...records.alignmentReviews,
@@ -226,12 +230,18 @@ function latestVersion(
 /** The time of the newest record of a version (including its own committedAt timestamp). */
 function versionTime(
   version: RecordsSystemVersionRecord,
-  view: { auditReports: readonly RecordsAuditReportRecord[]; testReports: readonly RecordsTestReportRecord[]; releaseNotes: readonly RecordsReleaseNotesRecord[] },
+  view: {
+    auditReports: readonly RecordsAuditReportRecord[]
+    sessionAudits?: readonly RecordsSessionAuditRecord[]
+    testReports: readonly RecordsTestReportRecord[]
+    releaseNotes: readonly RecordsReleaseNotesRecord[]
+  },
   reviews: readonly RecordsHumanAlignmentReviewRecord[],
 ): string | undefined {
   const times = [
     ...(version.committedAt ? [version.committedAt] : []),
     ...view.auditReports.map((report) => report.auditedAt),
+    ...(view.sessionAudits ?? []).map((report) => report.auditedAt),
     ...view.testReports.map((report) => report.ranAt),
     ...view.releaseNotes.map((notes) => notes.writtenAt),
     ...reviews.map((review) => review.reviewedAt),
@@ -243,7 +253,7 @@ function versionTime(
 /** The requirements of a snapshot, with their audit and their review. */
 function requirementStates(
   nodes: readonly RecordsSnapshotNode[],
-  audits: readonly RecordsAuditReportRecord[],
+  audits: readonly RecordsSemanticAuditRecord[],
   reviews: readonly RecordsHumanAlignmentReviewRecord[],
   systemVersions: ReadonlyMap<string, RecordsSystemVersionRecord>,
 ): readonly RecordsRequirementState[] {
@@ -264,6 +274,7 @@ function requirementStates(
         ...(audit
           ? {
               audit: {
+                kind: audit.kind,
                 verdict: audit.result,
                 confidence: audit.confidence,
                 evidence: audit.evidence,

@@ -139,7 +139,8 @@ describe("semantic [scope], multi-directory [paths], and docs_url", () => {
 
       const html = renderCockpitHtml(evaluateWorkspace(tmp, [manifestPath]))
       assert.ok(html.includes("Created from newly added scope feature."))
-      assert.ok(html.includes("dot-ai-generated"))
+      assert.ok(html.includes("lc-provenance-mark"))
+      assert.ok(html.includes("--status-ai-draft"))
     } finally {
       rmSync(tmp, { recursive: true, force: true })
     }

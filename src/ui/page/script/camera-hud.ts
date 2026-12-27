@@ -83,32 +83,32 @@ export const SCRIPT_CAMERA_HUD = `function renderCamOverlay() {
   const parts = [];
   for (const it of items) {
     const radius = it.isJump ? 15.5 : 13.5;
-    const cls = ["cam-dir-guide", it.scrollDir === "down" ? "dir-down" : "dir-up", it.isJump ? "is-jump" : ""].filter(Boolean).join(" ");
+    const cls = ["lc-direction-puck", "cam-dir-guide", it.scrollDir === "down" ? "dir-down is-next" : "dir-up", it.isJump ? "is-jump" : ""].filter(Boolean).join(" ");
     const tip = (it.scrollDir === "down" ? "Scroll down" : "Scroll up") + (it.isJump ? " (jump)" : "");
     // Short trajectory vector ray extending outward ahead of the jump chevrons (never over card text).
     const ray = it.isJump
-      ? \`<line class="cam-dir-ray" x1="\${(it.x + it.ux * (radius + 18)).toFixed(1)}" y1="\${(it.y + it.uy * (radius + 18)).toFixed(1)}" x2="\${(it.x + it.ux * (radius + 44)).toFixed(1)}" y2="\${(it.y + it.uy * (radius + 44)).toFixed(1)}" />\`
+      ? \`<line class="lc-puck-sign cam-dir-ray" stroke-dasharray="4 3" opacity="0.6" x1="\${(it.x + it.ux * (radius + 18)).toFixed(1)}" y1="\${(it.y + it.uy * (radius + 18)).toFixed(1)}" x2="\${(it.x + it.ux * (radius + 44)).toFixed(1)}" y2="\${(it.y + it.uy * (radius + 44)).toFixed(1)}" />\`
       : "";
     // Leading directional chevron(s) pointing at exact screen-space vector angle.
     const chevrons = it.isJump
       ? \`<g class="cam-dir-chevrons" transform="rotate(\${it.deg.toFixed(1)})">
-           <path class="cam-dir-chev" d="M \${radius + 3} -6.5 L \${radius + 9.5} 0 L \${radius + 3} 6.5" />
-           <path class="cam-dir-chev cam-dir-chev-2" d="M \${radius + 9.5} -6.5 L \${radius + 16} 0 L \${radius + 9.5} 6.5" />
+           <path class="lc-puck-sign cam-dir-chev" d="M \${radius + 3} -6.5 L \${radius + 9.5} 0 L \${radius + 3} 6.5" />
+           <path class="lc-puck-sign cam-dir-chev cam-dir-chev-2" opacity="0.68" d="M \${radius + 9.5} -6.5 L \${radius + 16} 0 L \${radius + 9.5} 6.5" />
          </g>\`
       : \`<g class="cam-dir-chevrons" transform="rotate(\${it.deg.toFixed(1)})">
-           <path class="cam-dir-chev" d="M \${radius + 2.5} -5.5 L \${radius + 8.5} 0 L \${radius + 2.5} 5.5" />
+           <path class="lc-puck-sign cam-dir-chev" d="M \${radius + 2.5} -5.5 L \${radius + 8.5} 0 L \${radius + 2.5} 5.5" />
          </g>\`;
     // Upright miniature scroll-wheel icon inside the puck: top-arrow = scroll up, bottom-arrow = scroll down.
     const wheelIcon = it.scrollDir === "down"
       ? \`<g class="cam-wheel-ico" aria-hidden="true">
-           <rect class="cam-wheel-body" x="-5" y="-7.5" width="10" height="15" rx="5" />
-           <line class="cam-wheel-tick" x1="0" y1="-2.5" x2="0" y2="3.2" />
-           <path class="cam-wheel-tip" d="M -2.6 1.2 L 0 4.2 L 2.6 1.2" />
+           <rect class="lc-puck-sign cam-wheel-body" x="-5" y="-7.5" width="10" height="15" rx="5" />
+           <line class="lc-puck-sign cam-wheel-tick" x1="0" y1="-2.5" x2="0" y2="3.2" />
+           <path class="lc-puck-sign cam-wheel-tip" d="M -2.6 1.2 L 0 4.2 L 2.6 1.2" />
          </g>\`
       : \`<g class="cam-wheel-ico" aria-hidden="true">
-           <rect class="cam-wheel-body" x="-5" y="-7.5" width="10" height="15" rx="5" />
-           <line class="cam-wheel-tick" x1="0" y1="2.5" x2="0" y2="-3.2" />
-           <path class="cam-wheel-tip" d="M -2.6 -1.2 L 0 -4.2 L 2.6 -1.2" />
+           <rect class="lc-puck-sign cam-wheel-body" x="-5" y="-7.5" width="10" height="15" rx="5" />
+           <line class="lc-puck-sign cam-wheel-tick" x1="0" y1="2.5" x2="0" y2="-3.2" />
+           <path class="lc-puck-sign cam-wheel-tip" d="M -2.6 -1.2 L 0 -4.2 L 2.6 -1.2" />
          </g>\`;
 
     parts.push(\`
@@ -116,8 +116,8 @@ export const SCRIPT_CAMERA_HUD = `function renderCamOverlay() {
         <title>\${esc(tip)}</title>
         \${ray}
         <g transform="translate(\${it.x.toFixed(1)},\${it.y.toFixed(1)})">
-          \${it.isJump ? \`<circle class="cam-dir-halo" r="\${radius + 4}" />\` : ""}
-          <circle class="cam-dir-puck" r="\${radius}" />
+          \${it.isJump ? \`<circle class="lc-puck-halo cam-dir-halo" r="\${radius + 4}" />\` : ""}
+          <circle class="lc-puck-face cam-dir-puck" r="\${radius}" />
           \${chevrons}
           \${wheelIcon}
         </g>
@@ -159,8 +159,8 @@ function renderCamHud() {
     const path = breadcrumbPathFor(model, anchorKey);
     bcEl.innerHTML = path.map((n, i) => {
       const isLast = i === path.length - 1;
-      return (i > 0 ? '<span class="cam-crumb-sep" aria-hidden="true">/</span>' : '')
-        + \`<button type="button" class="cam-crumb \${isLast ? "active" : ""}" data-cam-key="\${esc(n.key)}" title="\${esc(n.title)}">\${esc(n.id)}</button>\`;
+      return (i > 0 ? '<span class="lc-crumb-sep cam-crumb-sep" aria-hidden="true">/</span>' : '')
+        + \`<button type="button" class="lc-crumb cam-crumb \${isLast ? "active is-active" : ""}" data-cam-key="\${esc(n.key)}" title="\${esc(n.title)}">\${esc(n.id)}</button>\`;
     }).join("");
     bcEl.querySelectorAll("[data-cam-key]").forEach(btn => {
       btn.addEventListener("click", (ev) => {

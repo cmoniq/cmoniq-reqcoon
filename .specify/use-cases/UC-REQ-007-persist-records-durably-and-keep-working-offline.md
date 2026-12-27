@@ -23,7 +23,7 @@ developer (primary) · clients (`reqcoon` CLI, web interface, `reqoncile`, `reqf
 
 ## Trigger
 
-A client reads or writes records (`audit reports`, `test reports`, `human reviews`, `system versions`, `release notes`, or `proposals`), online or while the records service is unreachable.
+A client reads or writes records (`audit reports`, `session-audit` stand-ins, `test reports`, `human reviews`, `system versions`, `release notes`, or `proposals`), locally without a configured service, online against the records service, or while the records service is unreachable.
 
 ## Precondition
 
@@ -38,6 +38,7 @@ The client is configured to use the reqcoon records service.
 
 - **1a. The reqcoon records service cannot be reached:** the client reads against the local snapshot and queues writes (including reviews, audit reports, and proposal decisions) in the durable local outbox.
 - **1b. The reqcoon records service becomes reachable again:** queued records sync automatically from the outbox to the service.
+- **1c. No records service is configured (`REQCOON_RECORDS_URL` unset):** the client reads and writes records directly in the workspace's local SQLite store (`.reqcoon/records.db`), including `reqcoon session-audit` and `reqcoon record-audit --records-file`, enforcing the same validation and client write rights.
 
 ## Postcondition
 
@@ -45,4 +46,4 @@ The client is configured to use the reqcoon records service.
 
 ## Acceptance criteria
 
-`test/records-service.test.ts`, `test/records-access.test.ts`, `test/records-http.test.ts`, `test/offline-cache.test.ts`, `test/offline-records.test.ts`, and `test/offline-shared-autosync.test.ts` cover SRQ-REQ-061 and SRQ-REQ-064.
+`test/records-service.test.ts`, `test/records-access.test.ts`, `test/records-http.test.ts`, `test/offline-cache.test.ts`, `test/offline-records.test.ts`, `test/offline-shared-autosync.test.ts`, `test/records-local-store.test.ts`, `test/session-audit.test.ts`, and `test/session-audit-cli.test.ts` cover `SRQ-REQ-061`, `SRQ-REQ-064`, `SRQ-REQ-080`, and `SRQ-REQ-095`.

@@ -1,15 +1,44 @@
 import test from "node:test"
 import { writeConfig } from "./write-config.js"
 import assert from "node:assert/strict"
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { createHash } from "node:crypto"
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, relative } from "node:path"
 import {
+  discoverWorkspaceManifests,
   evaluateSystem,
   evaluateWorkspace,
   loadSystemManifest,
 } from "../src/index.js"
 import { auditReportFor, recordsWithAudits, recordsWithAlignmentReviews } from "./records-helper.js"
+
+type DirectorySnapshotEntry =
+  | { readonly kind: "dir"; readonly path: string }
+  | { readonly kind: "file"; readonly path: string; readonly sha256: string; readonly content: Buffer }
+
+function snapshotDirectoryTree(rootDir: string): readonly DirectorySnapshotEntry[] {
+  const entries: DirectorySnapshotEntry[] = []
+  const visit = (dir: string): void => {
+    const children = readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))
+    for (const entry of children) {
+      const fullPath = join(dir, entry.name)
+      const relPath = relative(rootDir, fullPath)
+      if (entry.isDirectory()) {
+        entries.push({ kind: "dir", path: relPath })
+        visit(fullPath)
+      } else if (entry.isFile()) {
+        const content = readFileSync(fullPath)
+        const sha256 = createHash("sha256").update(content).digest("hex")
+        entries.push({ kind: "file", path: relPath, sha256, content })
+      } else {
+        throw new Error(`Unexpected entry type in target repository snapshot: ${relPath}`)
+      }
+    }
+  }
+  visit(rootDir)
+  return entries
+}
 
 /**
  * Proves TST-REQ-001, TST-REQ-003, TST-REQ-005, TST-REQ-007 — the system requirements whose proof this suite carries.
@@ -149,6 +178,14 @@ test("central .reqcoon/projects discovery + external mode skips orphan scan and 
       join(ws, "ext-slice/system-requirements/slice.md"),
       "| ID | Requirement | Verification | Serves | State |\n|---|---|---|---|---|\n| SRQ-EXT-001 | Touched module works. | Test | UC-FOO-001 | verified |\n",
     )
+
+    const extRepoDir = join(ws, "ext-repo")
+    const beforeSnapshot = snapshotDirectoryTree(extRepoDir)
+    assert.deepEqual(
+      beforeSnapshot.map((entry) => `${entry.kind}:${entry.path}`),
+      ["dir:src", "file:src/touched.ts", "file:src/unrelated-file.ts"],
+    )
+
     writeConfig(join(ws, ".reqcoon/projects/ext.json"), {
       system: {
         id: "ext",
@@ -168,6 +205,9 @@ test("central .reqcoon/projects discovery + external mode skips orphan scan and 
       ]
     })
 
+    const discovered = discoverWorkspaceManifests(ws)
+    assert.deepEqual(discovered, [join(ws, ".reqcoon/projects/ext.json")])
+
     const report = evaluateWorkspace(ws)
     assert.equal(report.systems.length, 1)
     const ext = report.systems[0]!
@@ -177,6 +217,10 @@ test("central .reqcoon/projects discovery + external mode skips orphan scan and 
     const manifest = loadSystemManifest(ext.manifestPath)
     assert.ok(manifest.paths.reviews!.includes(".reqcoon"))
     assert.ok(!manifest.paths.reviews!.includes("ext-repo"))
+
+    // SRQ-REQ-001: central registration and evaluation leave the target repository byte-for-byte unchanged.
+    const afterSnapshot = snapshotDirectoryTree(extRepoDir)
+    assert.deepEqual(afterSnapshot, beforeSnapshot)
   } finally {
     rmSync(ws, { recursive: true, force: true })
   }

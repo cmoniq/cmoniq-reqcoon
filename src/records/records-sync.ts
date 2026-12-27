@@ -19,6 +19,7 @@ import type { CachedReqcoonStore } from "../store/sync.js"
  */
 export const WRITER_CLIENT_BY_KIND: Readonly<Record<RecordsRecordKind, RecordsClientId>> = {
   "audit-report": "reqoncile",
+  "session-audit": "developer",
   "system-version": "recorder",
   "test-report": "recorder",
   "release-notes": "developer",
@@ -33,7 +34,7 @@ export const WRITER_CLIENT_BY_KIND: Readonly<Record<RecordsRecordKind, RecordsCl
 }
 
 /** The client roles tried in order when checking whether any sync access is configured. */
-const DEFAULT_SYNC_CLIENTS: readonly RecordsClientId[] = ["developer", "reqoncile", "recorder"]
+const DEFAULT_SYNC_CLIENTS: readonly RecordsClientId[] = ["developer", "reqoncile", "recorder", "cli", "agents"]
 
 /**
  * The sync of the records with the service of the records.

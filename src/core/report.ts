@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs"
 import { resolve } from "node:path"
-import type { WorkspaceRecords } from "../records/workspace-records.js"
+import { allSemanticAudits, type WorkspaceRecords } from "../records/workspace-records.js"
 import { buildArtefactTree } from "./artefact-tree.js"
 import { evaluateElements } from "./element-report.js"
 import { checkMissingProject, checkUcFindings, checkVisionFindings } from "./findings.js"
@@ -8,6 +8,7 @@ import { readTestResultFile } from "./functional-test-results.js"
 import { buildLinkIndex, emptyLinkIndexEntry } from "./link-index.js"
 import { discoverWorkspaceManifests, loadSystemManifest } from "./manifest.js"
 import { ontologyView, readWorkspaceOntology } from "./ontology.js"
+import { checkShadowedOntologyTerms } from "./ontology-terms.js"
 import { readArtefactDir, readSrqDir, readVisionDir } from "./parser.js"
 import { loadSystemRattorneyData } from "./rattorney-bridge.js"
 import type { RattorneyOngoing, SystemRattorneyData } from "./rattorney-types.js"
@@ -268,7 +269,7 @@ function reqoncileReportFor(
     if (audit.verdict === "aligned") alignedCount++
     else driftedCount++
   }
-  const lastAuditAt = records.auditReports
+  const lastAuditAt = allSemanticAudits(records)
     .map((report) => report.auditedAt)
     .sort()
     .at(-1)
@@ -290,11 +291,16 @@ export function evaluateWorkspace(
   records?: WorkspaceRecords,
 ): WorkspaceAlignmentReport {
   const paths = manifestPaths ? [...manifestPaths] : discoverWorkspaceManifests(workspaceRoot)
+  const ontology = ontologyView(readWorkspaceOntology(workspaceRoot))
   const systems = paths.map((p) => {
     const manifest = loadSystemManifest(p)
     const system = evaluateSystem(manifest, workspaceRoot, rattorneyOngoing, records)
+    const shadowedTerms = checkShadowedOntologyTerms(manifest, ontology, workspaceRoot)
     const instructionSet = loadProjectInstructionSet(workspaceRoot, manifest)
-    if (!instructionSet) return evaluateElements(manifest, system)
+    if (!instructionSet) {
+      const withTerms = shadowedTerms.length ? { ...system, findings: [...system.findings, ...shadowedTerms] } : system
+      return evaluateElements(manifest, withTerms)
+    }
     // A missing instruction file is a warning, never an incident: the project still builds,
     // it merely points at rules or skills that are not on disk.
     const missing = instructionSet.missingFiles.map((path) => ({
@@ -306,7 +312,7 @@ export function evaluateWorkspace(
     const withInstruction = {
       ...system,
       instructionSet,
-      findings: [...system.findings, ...missing],
+      findings: [...system.findings, ...shadowedTerms, ...missing],
     }
     return evaluateElements(manifest, withInstruction)
   })
@@ -331,7 +337,6 @@ export function evaluateWorkspace(
   // The instructions of the workspace itself — the always-on layer and the domains. The
   // bridge only reads; a workspace without `rizzstructions` has no such report.
   const workspaceInstructions = loadWorkspaceInstructions(workspaceRoot, systems)
-  const ontology = ontologyView(readWorkspaceOntology(workspaceRoot))
 
   return {
     workspaceRoot: resolve(workspaceRoot),

@@ -19,8 +19,8 @@ test("the focus dims other nodes in two tiers without hiding them, and clear-foc
     // tier 1 (dim-near) for children of the same parent, tier 2 (dim-far) for other parents & branches.
     assert.match(script, /const dimTierOf = new Map\(\);/)
     assert.match(script, /activeParent && parentOf\.get\(k\) === activeParent/)
-    assert.match(html, /\.node-card\.dim-near \{ opacity:/)
-    assert.match(html, /\.node-card\.dim-far \{ opacity:/)
+    assert.match(html, /\.lc-card-ticket\.is-dim-near \{ opacity:/)
+    assert.match(html, /\.lc-card-ticket\.is-dim-far \{ opacity:/)
 
     // Camera directional scroll overlay (direction-only, zero card names) + non-overlapping detail windows.
     assert.match(html, /id="camOverlay" class="cam-overlay"/)
@@ -34,7 +34,7 @@ test("the focus dims other nodes in two tiers without hiding them, and clear-foc
     assert.match(script, /function focusGraphStart\(\) \{/)
 
     // The way back: a button over the canvas, shown while the focus lasts.
-    assert.match(html, /id="fullGraphBtn" class="full-graph-btn" type="button" hidden/)
+    assert.match(html, /id="fullGraphBtn" class="[^"]*\bfull-graph-btn\b" type="button" hidden/)
     assert.match(script, /fullBtn\.hidden = !graph\.isFocused/)
     assert.match(script, /getElementById\("fullGraphBtn"\)\.addEventListener\("click", \(\) => \{[\s\S]{0,120}selectedNode = null/)
     assert.match(script, /renderAll\(true\)/)

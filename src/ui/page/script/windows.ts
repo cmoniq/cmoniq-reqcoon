@@ -129,7 +129,8 @@ function buildDetailWindow(win, spec) {
   if (kindEl) {
     kindEl.textContent = win.kind;
     const own = (win.kind === "PROJECT" || win.kind === "DOMAIN" || win.kind === "SKILL") ? "kind-system" : kindClass(win.kind);
-    kindEl.className = "float-win-kind scope-badge " + own;
+    kindEl.className = "lc-kind-badge float-win-kind scope-badge " + own;
+    kindEl.dataset.kind = own.replace(/^kind-/, "");
   }
   const titleEl = el.querySelector(".float-win-title");
   if (titleEl) titleEl.textContent = win.title;
@@ -173,7 +174,7 @@ function renderDetailWindowBody(win) {
       ["gaps", gaps ? "Gaps & To-Do (" + gaps + ")" : "Gaps & To-Do"],
       ["coverage", "Code Coverage"],
     ];
-    tabs.innerHTML = items.map(([k, lbl]) => '<button type="button" role="tab" class="win-tab ' + (win.tab === k ? "active" : "") + '" data-win-tab="' + k + '" aria-selected="' + (win.tab === k) + '">' + lbl + "</button>").join("");
+    tabs.innerHTML = items.map(([k, lbl]) => '<button type="button" role="tab" class="lc-win-tab win-tab ' + (win.tab === k ? "active" : "") + '" data-win-tab="' + k + '" aria-selected="' + (win.tab === k) + '">' + lbl + "</button>").join("");
     tabs.querySelectorAll("[data-win-tab]").forEach(b => b.addEventListener("click", () => {
       win.tab = b.dataset.winTab;
       renderDetailWindowBody(win);
@@ -261,24 +262,24 @@ function renderSkillDetail(skillId) {
   const generalSkill = general ? (general.alwaysSkills || []).find(s => s.id === skillId) : null;
   if (generalSkill) {
     return \`
-      <div class="card">
-        <div class="card-head"><span>\${esc(generalSkill.id)}</span></div>
-        <div class="muted" style="font-size:12.5px;">An always-on skill of the general layer.</div>
-        <div class="scope-stat"><span>Path</span><span class="mono">\${esc(generalSkill.path || "—")}</span></div>
+      <div class="lc-card card">
+        <div class="lc-card-head card-head"><span>\${esc(generalSkill.id)}</span></div>
+        <div class="lc-small-print muted">An always-on skill of the general layer.</div>
+        <div class="scope-stat"><span>Path</span><span class="lc-mono mono">\${esc(generalSkill.path || "—")}</span></div>
         <div class="scope-stat"><span>On the disk</span><span><span class="state-glyph" aria-hidden="true">\${presenceGlyph(generalSkill.exists)}</span> \${generalSkill.exists ? "present" : "missing"}</span></div>
-        \${instructions.uiUrl ? \`<a class="docs-link" href="\${esc(instructions.uiUrl)}" target="_blank" rel="noopener noreferrer">Open in Studio</a>\` : ""}
+        \${instructions.uiUrl ? \`<a class="lc-docs-link docs-link" href="\${esc(instructions.uiUrl)}" target="_blank" rel="noopener noreferrer">Open in Studio</a>\` : ""}
       </div>\`;
   }
   for (const domain of instructions.domains || []) {
     const skill = (domain.skills || []).find(s => s.id === skillId);
     if (!skill) continue;
     return \`
-      <div class="card">
-        <div class="card-head"><span>\${esc(skill.id)}</span></div>
-        <div class="muted" style="font-size:12.5px;">A skill of the domain <strong>\${esc(domain.id)}</strong>.</div>
-        <div class="scope-stat"><span>Path</span><span class="mono">\${esc(skill.path || "—")}</span></div>
+      <div class="lc-card card">
+        <div class="lc-card-head card-head"><span>\${esc(skill.id)}</span></div>
+        <div class="lc-small-print muted">A skill of the domain <strong>\${esc(domain.id)}</strong>.</div>
+        <div class="scope-stat"><span>Path</span><span class="lc-mono mono">\${esc(skill.path || "—")}</span></div>
         <div class="scope-stat"><span>On the disk</span><span><span class="state-glyph" aria-hidden="true">\${presenceGlyph(skill.exists)}</span> \${skill.exists ? "present" : "missing"}</span></div>
-        \${domain.uiUrl ? \`<a class="docs-link" href="\${esc(domain.uiUrl)}" target="_blank" rel="noopener noreferrer">Open in Studio</a>\` : ""}
+        \${domain.uiUrl ? \`<a class="lc-docs-link docs-link" href="\${esc(domain.uiUrl)}" target="_blank" rel="noopener noreferrer">Open in Studio</a>\` : ""}
       </div>\`;
   }
   return '<div class="muted">Skill not found.</div>';
@@ -337,11 +338,11 @@ function closeTopDetailWindow() {
 function pulseDetailWindow(key) {
   const win = openWindows.get(key);
   if (!win || !win.el) return;
-  win.el.classList.remove("pulse");
+  win.el.classList.remove("pulse", "is-called");
   // The animation only runs again when the class comes back on.
   void win.el.offsetWidth;
-  win.el.classList.add("pulse");
-  setTimeout(() => { if (win.el) win.el.classList.remove("pulse"); }, 700);
+  win.el.classList.add("pulse", "is-called");
+  setTimeout(() => { if (win.el) win.el.classList.remove("pulse", "is-called"); }, 700);
 }
 
 /**

@@ -2,6 +2,7 @@ import type {
   RecordsAuditReportRecord,
   RecordsRecord,
   RecordsReleaseNotesRecord,
+  RecordsSessionAuditRecord,
   RecordsSnapshotNode,
   RecordsSystemVersionRecord,
   RecordsTestReportRecord,
@@ -21,6 +22,8 @@ export interface RecordsVersionView {
   readonly systemVersion: RecordsSystemVersionRecord
   /** The audit reports of the version — they never change. */
   readonly auditReports: readonly RecordsAuditReportRecord[]
+  /** The parallel session-audit stand-ins attached to the version (SRQ-REQ-095). */
+  readonly sessionAudits: readonly RecordsSessionAuditRecord[]
   /** The test reports of the version — they never change. */
   readonly testReports: readonly RecordsTestReportRecord[]
   /** The release notes of the version — every correction is its own entry. */
@@ -57,6 +60,9 @@ export function buildVersionView(options: {
   const auditReports = own.filter((record): record is RecordsAuditReportRecord =>
     record.kind === "audit-report",
   )
+  const sessionAudits = own.filter((record): record is RecordsSessionAuditRecord =>
+    record.kind === "session-audit",
+  )
   const testReports = own.filter((record): record is RecordsTestReportRecord =>
     record.kind === "test-report",
   )
@@ -69,7 +75,13 @@ export function buildVersionView(options: {
   if (releaseNotes.length === 0) missing.push("the version has no release notes")
   if (testReports.length === 0) missing.push("the version has no test report")
 
-  const audited = new Set(auditReports.map((report) => report.startNode))
+  const audited = new Set<string>()
+  for (const report of [...auditReports, ...sessionAudits]) {
+    audited.add(report.startNode)
+    for (const node of report.nodes) {
+      if (node.kind === "requirement") audited.add(node.id)
+    }
+  }
   const tested = new Set(
     testReports.flatMap((report) => report.results.map((result) => result.name)),
   )
@@ -82,6 +94,7 @@ export function buildVersionView(options: {
   return {
     systemVersion: options.systemVersion,
     auditReports,
+    sessionAudits,
     testReports,
     releaseNotes,
     missing,
@@ -111,6 +124,14 @@ export function renderVersionView(view: RecordsVersionView): string {
   lines.push(`audit reports (${view.auditReports.length}):`)
   for (const report of view.auditReports) {
     lines.push(`  ${report.startNode} — ${report.result} (${report.confidence}%) by ${report.auditor} at ${report.auditedAt}`)
+  }
+
+  if (view.sessionAudits.length > 0) {
+    lines.push("")
+    lines.push(`session audits (${view.sessionAudits.length}):`)
+    for (const report of view.sessionAudits) {
+      lines.push(`  ${report.startNode} — ${report.result} (${report.confidence}%) by ${report.auditor} at ${report.auditedAt}`)
+    }
   }
 
   lines.push("")

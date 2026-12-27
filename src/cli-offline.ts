@@ -2,7 +2,8 @@ import { existsSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import type { ReqoncileAuditRecord } from "./core/types.js"
 import { queueRecord } from "./records/offline-cache.js"
-import { syncRecordsService } from "./records/records-sync.js"
+import { RECORDS_SERVICE_URL_ENV, writeRecordsRecord } from "./records/records-connection.js"
+import { syncRecordsService, WRITER_CLIENT_BY_KIND } from "./records/records-sync.js"
 import { validateRecordsRecord } from "./records/validation.js"
 import { proposalReplayGuard } from "./ui/proposal-guard.js"
 import { CachedReqcoonStore } from "./store/sync.js"
@@ -41,7 +42,9 @@ export async function runOfflineCliCommand(
     let auditsRecorded = 0
     let tasksRecorded = 0
     let recordsRecorded = 0
-    let mode: "online" | "offline" = "offline"
+    let recordsStoredLocally = 0
+    let recordsQueued = 0
+    let mode: "online" | "offline" | "local" = "offline"
 
     if (auditsFile) {
       const abs = resolve(auditsFile)
@@ -83,9 +86,10 @@ export async function runOfflineCliCommand(
         | { records?: unknown[] }
         | unknown[]
       const raw = Array.isArray(parsed) ? parsed : Array.isArray(parsed.records) ? parsed.records : []
+      const hasRemoteService = Boolean(process.env[RECORDS_SERVICE_URL_ENV]?.trim())
       for (const entry of raw) {
-        // The record is checked against the rules of the service before it waits: a record
-        // that the service would refuse must not wait for it.
+        // The record is checked against the rules of the service before it is written or
+        // waits: a record that the service would refuse must never be persisted or queued.
         const validation = validateRecordsRecord(entry)
         if (!validation.ok) {
           const issues = validation.issues
@@ -94,8 +98,30 @@ export async function runOfflineCliCommand(
           reportRefusal(recordRefusedRefusal(abs, issues), eventOf("reqcoon", "audit", "refused"))
           return 1
         }
-        queueRecord(store, validation.record)
-        recordsRecorded++
+        if (!hasRemoteService) {
+          // SRQ-REQ-080: when no remote records service is configured, persist directly
+          // into the workspace's local SQLite store (`.reqcoon/records.db`).
+          const writer = WRITER_CLIENT_BY_KIND[validation.record.kind]
+          try {
+            await writeRecordsRecord(writer, validation.record, {
+              workspaceRoot: root,
+              endpoint: "",
+            })
+          } catch (err) {
+            const detail = err instanceof Error ? err.message : String(err)
+            reportRefusal(recordRefusedRefusal(abs, detail), eventOf("reqcoon", "audit", "refused"))
+            return 1
+          }
+          recordsRecorded++
+          recordsStoredLocally++
+          if (mode === "offline") mode = "local"
+        } else {
+          // SRQ-REQ-064: when a remote records service is configured, queue into the
+          // durable outbox so `reqcoon sync` or the next reconnect delivers it.
+          queueRecord(store, validation.record)
+          recordsRecorded++
+          recordsQueued++
+        }
       }
     }
 
@@ -116,9 +142,14 @@ export async function runOfflineCliCommand(
         `Registered ${auditsRecorded} audit(s) and ${tasksRecorded} task(s) for ${system} ` +
           `(${mode}; ${status.pending} pending in outbox)`,
       )
-      if (recordsRecorded > 0) {
+      if (recordsStoredLocally > 0) {
         printResult(
-          `Queued ${recordsRecorded} record(s) of the service of the records — ` +
+          `Stored ${recordsStoredLocally} record(s) in the local workspace store (.reqcoon/records.db)`,
+        )
+      }
+      if (recordsQueued > 0) {
+        printResult(
+          `Queued ${recordsQueued} record(s) of the service of the records — ` +
             `they wait in the outbox until the service answers`,
         )
       }

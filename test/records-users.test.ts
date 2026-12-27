@@ -1,29 +1,20 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { fileURLToPath } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
+import { evaluateWorkspace } from "../src/core/report.js"
 
 /**
- * The users of Reqcoon: the conditional instruction of the instruction injection and the
- * attorney.
+ * Runtime contract tests between reqcoon and its sibling consumers (rizzstructions and rattorney).
  *
- * Both name the commands of Reqcoon that their agents need — the search and the show —
- * and both read the fields of the report of Reqcoon that the instruction injection builds
- * its index of the report from. The sources of the two live in their own packages: a
- * checkout of this package alone holds no sibling, and the tests that read them are
- * skipped with the reason in the report of the run — never passed without a proof.
+ * Rather than grepping sibling source files, these tests import the built sibling modules when
+ * present in the monorepo and execute them against real reqcoon report structures and commands.
+ * In standalone checkouts without sibling builds, tests skip with an explicit reason.
  */
 
-/**
- * The source of a sibling package, when the checkout holds it.
- *
- * A checkout of the package alone holds no sibling: the sources of the attorney and of
- * the instruction injection live in their own packages. The helper says so with
- * `undefined`, so that a test knows that it may not prove anything about them — and says
- * it out loud, instead of passing as if it had.
- */
-function readSibling(packageName: string, relative: string): string | undefined {
+function resolveSiblingDist(packageName: string, relative: string): string | undefined {
   const path = join(
     dirname(fileURLToPath(import.meta.url)),
     "..",
@@ -32,51 +23,133 @@ function readSibling(packageName: string, relative: string): string | undefined 
     packageName,
     relative,
   )
-  if (!existsSync(path)) return undefined
-  return readFileSync(path, "utf8")
+  return existsSync(path) ? path : undefined
 }
 
-/**
- * The sources of the siblings that the users of Reqcoon are.
- *
- * They are read once, when the file is loaded: a checkout that holds the siblings proves
- * what they say, and a checkout that holds none skips the tests that read them — with
- * the reason in the report of the run, never as a test that passed without a proof.
- */
-const SIBLING = {
-  chainIndex: readSibling("rizzstructions", "src/conditional-instructions/chain-index.ts"),
-  requirementSearch: readSibling("rattorney", "src/core/requirement-search.ts"),
-  requirementIdentification: readSibling(
+const SIBLING_DIST = {
+  chainIndex: resolveSiblingDist("rizzstructions", "dist/src/conditional-instructions/chain-index.js"),
+  requirementSearch: resolveSiblingDist("rattorney", "dist/src/core/requirement-search.js"),
+  requirementIdentification: resolveSiblingDist(
     "rizzstructions",
-    "src/conditional-instructions/requirement-identification.ts",
+    "dist/src/conditional-instructions/requirement-identification.js",
   ),
 } as const
 
 test(
-  "the conditional instruction of the instruction injection reads the fields of the report",
-  { skip: SIBLING.chainIndex === undefined ? "the package rizzstructions is not part of this checkout" : false },
-  () => {
-    const instruction = SIBLING.chainIndex ?? ""
-    for (const field of ["prqs", "unattachedUcs", "srqs", "reverseImpl"]) {
-      assert.match(instruction, new RegExp(`\\.${field}\\b`), `the conditional instruction must read the field "${field}"`)
+  "rizzstructions chain-index consumes prqs, unattachedUcs, srqs, and reverseImpl from a live reqcoon report",
+  { skip: SIBLING_DIST.chainIndex === undefined ? "built sibling package rizzstructions is not present in this checkout" : false },
+  async (t) => {
+    const root = mkdtempSync(join(tmpdir(), "reqcoon-users-chain-"))
+    t.after(() => rmSync(root, { recursive: true, force: true }))
+
+    mkdirSync(join(root, ".reqcoon", "projects"), { recursive: true })
+    mkdirSync(join(root, ".specify", "intent"), { recursive: true })
+    mkdirSync(join(root, ".specify", "system-requirements"), { recursive: true })
+    mkdirSync(join(root, ".specify", "use-cases"), { recursive: true })
+    mkdirSync(join(root, "src"), { recursive: true })
+
+    writeFileSync(join(root, "src", "app.ts"), "export const app = 1\n", "utf8")
+    writeFileSync(join(root, "src", "orphan.ts"), "export const orphan = 1\n", "utf8")
+    writeFileSync(
+      join(root, ".specify", "intent", "prq-demo.md"),
+      "# PRQ-DMO-001 — Demo outcome\n\nDemo product requirement.\n",
+      "utf8",
+    )
+    writeFileSync(
+      join(root, ".specify", "use-cases", "uc.md"),
+      "# UC-DMO-001 — Standalone flow\n\nA standalone use case.\n",
+      "utf8",
+    )
+    writeFileSync(
+      join(root, ".specify", "system-requirements", "srq.md"),
+      "| ID | Requirement | Verification | Serves | State |\n|---|---|---|---|---|\n| SRQ-DMO-001 | Demo capability. | Test | UC-DMO-001 | implemented |\n",
+      "utf8",
+    )
+    writeFileSync(
+      join(root, ".reqcoon", "projects", "demo.json"),
+      JSON.stringify({
+        system: { id: "demo", name: "Demo", prefix: "DMO", root: "../.." },
+        coverage: { tracked_impl: ["src"] },
+        links: [
+          { srq: "SRQ-DMO-001", impl: ["src/app.ts"] },
+        ],
+      }),
+      "utf8",
+    )
+
+    const report = evaluateWorkspace(root)
+    const demoSystem = report.systems.find((s) => s.id === "demo")
+    assert.ok(demoSystem, "reqcoon report must include the demo system")
+    assert.ok((demoSystem.prqs?.length ?? 0) >= 1, "reqcoon report must populate prqs")
+    assert.ok((demoSystem.unattachedUcs?.length ?? 0) >= 1, "reqcoon report must populate unattachedUcs")
+    assert.ok((demoSystem.srqs?.length ?? 0) >= 1, "reqcoon report must populate srqs")
+    assert.ok((demoSystem.reverseImpl?.length ?? 0) >= 1, "reqcoon report must populate reverseImpl")
+
+    const { indexSystem } = (await import(pathToFileURL(SIBLING_DIST.chainIndex!).href)) as {
+      indexSystem: (system: unknown) => {
+        prqs: Map<string, unknown>
+        ucs: Map<string, unknown>
+        byFile: Map<string, Array<{ srq: { id: string } }>>
+        orphanFiles: Set<string>
+      }
     }
+    const index = indexSystem(demoSystem)
+    assert.equal(index.prqs.has("PRQ-DMO-001"), true, "chain-index must index PRQ-DMO-001 from report.prqs")
+    assert.equal(index.ucs.has("UC-DMO-001"), true, "chain-index must index UC-DMO-001 from report.unattachedUcs")
+    assert.equal(
+      index.byFile.get("src/app.ts")?.some((c) => c.srq.id === "SRQ-DMO-001"),
+      true,
+      "chain-index must map src/app.ts to SRQ-DMO-001 from report.srqs",
+    )
+    assert.equal(
+      index.orphanFiles.has("src/orphan.ts"),
+      true,
+      "chain-index must index src/orphan.ts as orphan from report.reverseImpl",
+    )
   },
 )
 
 test(
-  "the attorney and the conditional instruction tell their agents to run the commands of Reqcoon",
+  "rattorney detects live reqcoon search/show commands and rizzstructions prompts agents with them",
   {
     skip:
-      SIBLING.requirementSearch === undefined && SIBLING.requirementIdentification === undefined
-        ? "the packages rattorney and rizzstructions are not part of this checkout"
+      SIBLING_DIST.requirementSearch === undefined || SIBLING_DIST.requirementIdentification === undefined
+        ? "built sibling packages rattorney and rizzstructions are not both present in this checkout"
         : false,
   },
-  () => {
-    for (const source of [SIBLING.requirementSearch, SIBLING.requirementIdentification].filter(
-      (text): text is string => text !== undefined,
-    )) {
-      assert.match(source, /reqcoon\s+search\b/, "the source must name the search of Reqcoon")
-      assert.match(source, /reqcoon\s+show\b/, "the source must name the show of Reqcoon")
+  async () => {
+    const { detectRequirementSearch, readRequirementLookup } = (await import(
+      pathToFileURL(SIBLING_DIST.requirementSearch!).href
+    )) as {
+      detectRequirementSearch: (tool: string, input: Record<string, unknown> | undefined) => boolean
+      readRequirementLookup: (
+        tool: string,
+        input: Record<string, unknown> | undefined,
+      ) => { query: string; shownIds?: readonly string[] } | undefined
     }
+    assert.equal(detectRequirementSearch("bash", { command: "reqcoon search store" }), true)
+    assert.equal(detectRequirementSearch("bash", { command: "reqcoon show SRQ-DMO-001" }), true)
+    assert.equal(readRequirementLookup("bash", { command: "reqcoon search store" })?.query, "store")
+    assert.deepEqual(readRequirementLookup("bash", { command: "reqcoon show SRQ-DMO-001" })?.shownIds, ["SRQ-DMO-001"])
+    assert.equal(readRequirementLookup("bash", { command: 'echo "reqcoon search store"' }), undefined)
+
+    const { renderRequirementIdentification } = (await import(
+      pathToFileURL(SIBLING_DIST.requirementIdentification!).href
+    )) as {
+      renderRequirementIdentification: (snapshot: unknown) => string | undefined
+    }
+    const prompt = renderRequirementIdentification({
+      phase: "reading",
+      isChatOnly: false,
+      requirements: {
+        registered: true,
+        searched: false,
+        projects: ["demo"],
+        claimedTask: { id: "t-demo", project: "demo" },
+      },
+    })
+    assert.ok(typeof prompt === "string" && prompt.length > 0, "rizzstructions must render requirement guidance")
+    assert.match(prompt, /reqcoon\s+search\b/, "rendered requirement guidance must name reqcoon search")
+    assert.match(prompt, /reqcoon\s+show\b/, "rendered requirement guidance must name reqcoon show")
   },
 )

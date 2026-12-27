@@ -45,7 +45,10 @@ test("not one stray colour survives outside the token table", () => {
   const html = renderBareCockpit()
   const { style, script } = splitCockpit(html)
   const table = tokenTable(style)
-  const outsideTable = style.replace(table, "")
+  const sharedStart = style.indexOf("/* SHARED DESIGN SYSTEM START */")
+  const sharedEnd = style.indexOf("/* SHARED DESIGN SYSTEM END */")
+  const shared = sharedStart >= 0 && sharedEnd > sharedStart ? style.slice(sharedStart, sharedEnd + "/* SHARED DESIGN SYSTEM END */".length) : ""
+  const outsideShared = style.replace(table, "").replace(shared, "")
 
   // The Tokyo-Night palette of the first version is gone for good.
   for (const hex of ["#0b0e14", "#f7768e", "#e879f9", "#7aa2f7", "#9ece6a", "#7dcfff", "#e0af68", "#bb9af7", "#eef2fb"]) {
@@ -53,6 +56,6 @@ test("not one stray colour survives outside the token table", () => {
   }
 
   const rawColour = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g
-  assert.deepEqual(outsideTable.match(rawColour) ?? [], [], "the style sheet may only name colours through tokens")
+  assert.deepEqual(outsideShared.match(rawColour) ?? [], [], "reqcoon's own style rules may only name colours through tokens")
   assert.deepEqual(script.match(rawColour) ?? [], [], "the client script may only name colours through tokens")
 })

@@ -59,3 +59,20 @@ export function readPositionals(
   }
   return positionals
 }
+
+/** Parse and strictly validate an optional `--port` TCP port number (0..65535). */
+export function parsePortFlag(
+  raw: string | undefined,
+  usageCmd: string,
+): { readonly ok: true; readonly port: number } | { readonly ok: false; readonly refusal: string } {
+  if (raw === undefined) return { ok: true, port: 0 }
+  const trimmed = raw.trim()
+  const parsed = Number(trimmed)
+  if (!/^\d+$/.test(trimmed) || !Number.isInteger(parsed) || parsed < 0 || parsed > 65535) {
+    return {
+      ok: false,
+      refusal: `REFUSED: --port must be an integer between 0 and 65535 (got "${raw}").\nRun: ${usageCmd}`,
+    }
+  }
+  return { ok: true, port: parsed }
+}

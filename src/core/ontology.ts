@@ -26,14 +26,33 @@ export interface RequirementRef {
   readonly project: string
 }
 
+/** A direct ontology neighbor of a system requirement, with any declared edge contract. */
+export interface OntologyNeighborRef extends RequirementRef {
+  readonly contract?: string
+}
+
+/** A concept for which a system requirement serves as canonical authority. */
+export interface OntologyAuthorityRef {
+  readonly id: string
+  readonly label: string
+}
+
+/** Where an ontology concept and its `avoid` rules apply: workspace-wide or listed registered projects. */
+export type OntologyScope = "workspace" | readonly string[]
+
 /** One concept of the ontology: a name the projects share and the requirements behind it. */
 export interface OntologyConcept {
   readonly id: string
   readonly label: string
   readonly definition: string
+  readonly scope?: OntologyScope
+  /** The single canonical system requirement owning this concept's definition, when designated. */
+  readonly authority?: string
   readonly aliases?: readonly string[]
   readonly avoid?: readonly string[]
   readonly broader?: string
+  /** Registered use cases linked to this concept (`SRQ-REQ-082`). */
+  readonly ucs?: readonly string[]
   /** The system requirements of the concept — empty when the concept has no links yet. */
   readonly srqs: readonly string[]
   readonly visions?: readonly string[]
@@ -46,6 +65,7 @@ export interface OntologyDependency {
   readonly consumerProject: string
   readonly provider: string
   readonly providerProject: string
+  readonly contract?: string
 }
 
 /** The state of the ontology of a workspace: absent, invalid or valid. */
@@ -145,19 +165,31 @@ export function ontologyNeighbors(
   view: WorkspaceOntologyView,
   id: string,
   visible: ReadonlySet<string>,
-): { dependsOn?: readonly RequirementRef[]; requiredBy?: readonly RequirementRef[] } {
-  const dependsOn: RequirementRef[] = []
-  const requiredBy: RequirementRef[] = []
+): {
+  authorityFor?: readonly OntologyAuthorityRef[]
+  dependsOn?: readonly OntologyNeighborRef[]
+  requiredBy?: readonly OntologyNeighborRef[]
+} {
+  const authorityFor: OntologyAuthorityRef[] = view.concepts
+    .filter((concept) => concept.authority === id)
+    .map((concept) => ({ id: concept.id, label: concept.label }))
+  const dependsOn: OntologyNeighborRef[] = []
+  const requiredBy: OntologyNeighborRef[] = []
   for (const edge of view.dependsOn) {
     if (edge.consumer !== id && edge.provider !== id) continue
-    const other = edge.consumer === id
-      ? { id: edge.provider, project: edge.providerProject }
-      : { id: edge.consumer, project: edge.consumerProject }
+    const other: OntologyNeighborRef =
+      edge.consumer === id
+        ? { id: edge.provider, project: edge.providerProject, ...(edge.contract ? { contract: edge.contract } : {}) }
+        : { id: edge.consumer, project: edge.consumerProject, ...(edge.contract ? { contract: edge.contract } : {}) }
     if (!visible.has(other.project)) continue
     if (edge.consumer === id) dependsOn.push(other)
     else requiredBy.push(other)
   }
-  return { ...(dependsOn.length && { dependsOn }), ...(requiredBy.length && { requiredBy }) }
+  return {
+    ...(authorityFor.length && { authorityFor }),
+    ...(dependsOn.length && { dependsOn }),
+    ...(requiredBy.length && { requiredBy }),
+  }
 }
 
 /**
@@ -207,6 +239,7 @@ export function queryOntology(index: OntologyIndex, query = ""): OntologyQuery {
       !key ||
       index.names.get(key) === concept.id ||
       concept.srqs.includes(nodeId) ||
+      (concept.ucs ?? []).includes(nodeId) ||
       (concept.visions ?? []).includes(nodeId) ||
       (concept.prqs ?? []).includes(nodeId),
   )
@@ -230,10 +263,17 @@ function workspaceReferences(root: string): OntologyReferences {
   const srqs = new Map<string, RequirementRef | null>()
   const visions = new Map<string, RequirementRef | null>()
   const prqs = new Map<string, RequirementRef | null>()
+  const ucs = new Map<string, RequirementRef | null>()
+  const srqServes = new Map<string, readonly string[]>()
+  const projects = new Set<string>()
   for (const manifestPath of discoverWorkspaceManifests(root)) {
     const project = loadSystemManifest(manifestPath)
-    for (const { id } of readSrqDir(project.paths.requirements, project.rootDir)) {
-      addReference(srqs, { id, project: project.id })
+    projects.add(project.id)
+    for (const row of readSrqDir(project.paths.requirements, project.rootDir)) {
+      const had = srqs.has(row.id)
+      addReference(srqs, { id: row.id, project: project.id })
+      if (had) srqServes.delete(row.id)
+      else srqServes.set(row.id, row.serves)
     }
     for (const id of readVisionDir(project.paths.vision, project.rootDir).items.keys()) {
       addReference(visions, { id, project: project.id })
@@ -241,8 +281,11 @@ function workspaceReferences(root: string): OntologyReferences {
     for (const id of readArtefactDir(project.paths.intent, "PRQ", project.rootDir).items.keys()) {
       addReference(prqs, { id, project: project.id })
     }
+    for (const id of readArtefactDir(project.paths.useCases, "UC", project.rootDir).items.keys()) {
+      addReference(ucs, { id, project: project.id })
+    }
   }
-  return { srqs, visions, prqs }
+  return { srqs, visions, prqs, ucs, srqServes, projects }
 }
 
 /**
@@ -261,6 +304,7 @@ function dependenciesOf(index: OntologyIndex): OntologyDependency[] {
     consumerProject: index.known.get(edge.consumer)!.project,
     provider: edge.provider,
     providerProject: index.known.get(edge.provider)!.project,
+    ...(edge.contract ? { contract: edge.contract } : {}),
   }))
 }
 

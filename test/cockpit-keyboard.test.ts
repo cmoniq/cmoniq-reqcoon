@@ -16,8 +16,8 @@ test("the keyboard reaches everything: a window takes the focus and the camera f
     const script = html.slice(html.indexOf("<script>") + "<script>".length, html.indexOf("</script>"))
 
     // A window is a dialog and it can hold the focus.
-    assert.match(html, /<section class="float-win" role="dialog"[^>]*tabindex="-1"/)
-    assert.match(html, /\.float-win:focus-visible \{[^}]*var\(--focus-ring-color\)/)
+    assert.match(html, /<section class="[^"]*\bfloat-win\b" role="dialog"[^>]*tabindex="-1"/)
+    assert.match(html, /\[tabindex\]:focus-visible \{[^}]*var\(--focus-ring-color\)/)
 
     // Opening a window moves the focus into it - on both paths, the new one
     // and the one that only comes to the front.

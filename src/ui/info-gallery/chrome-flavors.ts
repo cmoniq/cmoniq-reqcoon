@@ -22,39 +22,39 @@ export const CHROME_FLAVORS: ProjectFlavorEntry[] = [
     renderSpecimen: () => `
       <div data-part="reqcoon.top-bar" class="spec-bar-preview">
         ${REQCOON_BRAND_HTML}
-        <span class="segmented"><span class="seg-btn" aria-pressed="true" style="padding:2px 8px;min-height:24px;font-size:11px;">Graph</span><span class="seg-btn" aria-pressed="false" style="padding:2px 8px;min-height:24px;font-size:11px;">Tree</span></span>
-        <span class="spec-btn-sample" style="padding:2px 8px;font-size:11px;">Filters</span>
+        <span class="lc-segmented segmented"><span class="lc-seg-btn seg-btn" aria-pressed="true" style="padding:2px 8px;min-height:24px;font-size:11px;">Graph</span><span class="lc-seg-btn seg-btn" aria-pressed="false" style="padding:2px 8px;min-height:24px;font-size:11px;">Tree</span></span>
+        <span class="lc-button lc-button-small spec-btn-sample" style="padding:2px 8px;font-size:11px;">Filters</span>
       </div>
       <div class="spec-canvas-duo">
         <div data-part="reqcoon.schematic-edges" class="spec-edge-col">
           <svg width="54" height="58" viewBox="0 0 54 58" aria-hidden="true">
-            <path class="g-edge hi" d="M2 29 L24 29 L24 29 L48 29"/>
-            <polygon class="edge-arrow-hi" points="44,24 52,29 44,34"/>
+            <path class="lc-graph-edge is-active g-edge hi" d="M2 29 L24 29 L24 29 L48 29"/>
+            <polygon class="lc-graph-arrow is-active edge-arrow-hi" points="44,24 52,29 44,34"/>
           </svg>
         </div>
-        <div data-part="reqcoon.requirement-ticket" class="node-card kind-srq" style="flex:1 1 auto;min-height:82px;">
-          <div class="node-stripe kind-srq"></div>
-          <div class="node-body" style="padding:8px 10px;">
-            <div class="node-meta-row"><span class="node-id-head">SRQ-001</span></div>
-            <div class="node-title req-hero" style="font-size:12.5px;line-height:1.4;">Validate every incoming token before routing.</div>
+        <div data-part="reqcoon.requirement-ticket" class="lc-card-ticket node-card kind-srq" style="flex:1 1 auto;min-height:82px;">
+          <div class="lc-card-stripe node-stripe kind-srq" data-kind="srq"></div>
+          <div class="lc-card-body node-body" style="padding:8px 10px;">
+            <div class="lc-card-meta node-meta-row"><span class="node-id-head">SRQ-001</span></div>
+            <div class="lc-card-prose node-title req-hero" style="font-size:12.5px;line-height:1.4;">Validate every incoming token before routing.</div>
           </div>
-          <div class="node-stub" style="width:106px;flex:0 0 106px;padding:7px;gap:5px;">
-            <span class="node-open" style="min-height:24px;font-size:11px;padding:2px 6px;">Details</span>
-            <span class="telemetry-tag st-aligned" style="height:20px;font-size:9.5px;padding:0 5px;"><span class="telemetry-led"></span>Synced</span>
+          <div class="lc-card-stub node-stub" style="width:106px;flex:0 0 106px;padding:7px;gap:5px;">
+            <span class="lc-button lc-button-small node-open" style="min-height:24px;font-size:11px;padding:2px 6px;">Details</span>
+            <span class="lc-telemetry-tag telemetry-tag st-aligned" style="height:20px;font-size:9.5px;padding:0 5px;"><span class="lc-telemetry-led telemetry-led"></span>Synced</span>
           </div>
         </div>
       </div>
-      <div data-part="reqcoon.camera-hud" class="cam-hud spec-inline-hud">
-        <span class="cam-breadcrumb"><span class="cam-crumb" style="min-height:22px;padding:1px 7px;font-size:10.5px;">EPI-01</span><span class="cam-crumb-sep">/</span><span class="cam-crumb active" style="min-height:22px;padding:1px 7px;font-size:10.5px;">SRQ-001</span></span>
-        <span class="cam-issue-btn" style="min-height:24px;padding:2px 8px;font-size:11px;"><span>Next issue (3)</span><kbd class="lc-kbd">N</kbd></span>
+      <div data-part="reqcoon.camera-hud" class="lc-camera-hud cam-hud spec-inline-hud">
+        <span class="lc-breadcrumb cam-breadcrumb"><span class="lc-crumb cam-crumb" style="min-height:22px;padding:1px 7px;font-size:10.5px;">EPI-01</span><span class="lc-crumb-sep cam-crumb-sep">/</span><span class="lc-crumb is-active cam-crumb active" style="min-height:22px;padding:1px 7px;font-size:10.5px;">SRQ-001</span></span>
+        <span class="lc-button lc-button-small cam-issue-btn" style="min-height:24px;padding:2px 8px;font-size:11px;"><span>Next issue (3)</span><kbd class="lc-kbd">N</kbd></span>
       </div>
       <div data-part="reqcoon.marks-legend" class="spec-legend-pill-bar">
-        <svg class="lc-icon legend-ico st-aligned-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-st-aligned"/></svg>
-        <svg class="lc-icon legend-ico st-stale-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-st-stale"/></svg>
-        <svg class="lc-icon legend-ico st-drifted-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-st-drifted"/></svg>
-        <svg class="lc-icon legend-ico hr-fulfilled-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-hr-fulfilled"/></svg>
-        <svg class="lc-icon legend-ico st-ai-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-ai-drafted"/></svg>
-        <span class="spec-mini-caption">3 separated provenance mark families</span>
+        <svg class="lc-icon legend-ico st-aligned-ico" style="color:var(--status-aligned)" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-st-aligned"/></svg>
+        <svg class="lc-icon legend-ico st-stale-ico" style="color:var(--status-stale)" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-st-stale"/></svg>
+        <svg class="lc-icon legend-ico st-drifted-ico" style="color:var(--status-drifted)" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-st-drifted"/></svg>
+        <svg class="lc-icon legend-ico hr-fulfilled-ico" style="color:var(--status-aligned)" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-hr-fulfilled"/></svg>
+        <svg class="lc-icon legend-ico st-ai-ico" style="color:var(--status-ai-draft)" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-ai-drafted"/></svg>
+        <span class="lc-small-print spec-mini-caption">3 separated provenance mark families</span>
       </div>`,
   },
 
@@ -77,17 +77,17 @@ export const CHROME_FLAVORS: ProjectFlavorEntry[] = [
       "reqcoon.info-trigger",
     ],
     renderMiniSpecimen: () =>
-      `<span class="filter-trigger spec-btn-sample" style="padding:2px 7px;font-size:10.5px;">Filters<span class="filter-badge">2</span></span>`,
+      `<span class="lc-button lc-button-small filter-trigger spec-btn-sample" style="padding:2px 7px;font-size:10.5px;">Filters<span class="lc-count filter-badge">2</span></span>`,
     renderSpecimen: () => `
       <div class="spec-topbar-stack">
         <div class="spec-bar-preview">
           <span data-part="reqcoon.brand" style="padding:2px 4px;">${REQCOON_BRAND_HTML}</span>
-          <span data-part="reqcoon.filters" class="filter-trigger spec-btn-sample">Filters<span class="filter-badge">2</span></span>
+          <span data-part="reqcoon.filters" class="lc-button lc-button-small filter-trigger spec-btn-sample">Filters<span class="lc-count filter-badge">2</span></span>
         </div>
         <div class="spec-bar-preview">
-          <span data-part="reqcoon.extension-switches" class="ext-switch ext-rizzstructions" aria-checked="true"><span class="ext-track"><span class="ext-thumb"></span></span><span class="ext-label">Rizzstructions</span><span class="ext-state">On</span></span>
-          <span data-part="reqcoon.theme-toggle" class="theme-toggle" aria-checked="true"><svg class="theme-ico theme-ico-sun" viewBox="0 0 18 18" width="14" height="14"><circle cx="9" cy="9" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="theme-track"><span class="theme-thumb"></span></span><svg class="theme-ico theme-ico-moon" viewBox="0 0 18 18" width="14" height="14"><path d="M13.8 11.4A5.8 5.8 0 0 1 6.6 4.2a5.8 5.8 0 1 0 7.2 7.2Z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
-          <span data-part="reqcoon.info-trigger" class="info-trigger">i</span>
+          <span data-part="reqcoon.extension-switches" class="lc-capsule-switch ext-switch ext-rizzstructions" aria-checked="true"><span class="lc-track ext-track"><span class="lc-thumb ext-thumb"></span></span><span class="lc-switch-label ext-label">Rizzstructions</span><span class="lc-switch-state ext-state">On</span></span>
+          <span data-part="reqcoon.theme-toggle" class="lc-theme-toggle theme-toggle" aria-checked="true"><svg class="lc-theme-ico lc-ico-sun theme-ico theme-ico-sun" viewBox="0 0 18 18" width="14" height="14"><circle cx="9" cy="9" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="lc-theme-track theme-track"><span class="lc-theme-thumb theme-thumb"></span></span><svg class="lc-theme-ico lc-ico-moon theme-ico theme-ico-moon" viewBox="0 0 18 18" width="14" height="14"><path d="M13.8 11.4A5.8 5.8 0 0 1 6.6 4.2a5.8 5.8 0 1 0 7.2 7.2Z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+          <span data-part="reqcoon.info-trigger" class="lc-info-trigger info-trigger">i</span>
         </div>
       </div>`,
   },
@@ -102,7 +102,7 @@ export const CHROME_FLAVORS: ProjectFlavorEntry[] = [
       "Pulled directly from the ecosystem brand-mark catalog with theme-invariant Ligne Claire pigments and stylized bandit-mask eyes in the wordmark.",
     anchor: ".brand",
     renderMiniSpecimen: () =>
-      `<svg class="brand-mark" viewBox="0 0 32 32" width="26" height="26" style="width:26px;height:26px;" aria-hidden="true"><polygon class="bm-ear" points="5,13 8,4 14,9" /><polygon class="bm-ear" points="27,13 24,4 18,9" /><polygon class="bm-face" points="5,14 9,9 23,9 27,14 25,23 16,28 7,23" /><polygon class="bm-mask" points="6,15 14,14 14,20 8,20" /><polygon class="bm-mask" points="26,15 18,14 18,20 24,20" /><circle class="bm-eye" cx="11" cy="17" r="1.5" /><circle class="bm-eye" cx="21" cy="17" r="1.5" /><polygon class="bm-nose" points="14,22 18,22 16,25" /></svg>`,
+      `<svg class="lc-lockup__mark brand-mark" viewBox="0 0 32 32" width="26" height="26" style="width:26px;height:26px;" aria-hidden="true"><use href="#bm-reqcoon"/></svg>`,
     renderSpecimen: () => `<div class="spec-row">${REQCOON_BRAND_HTML}</div>`,
   },
   {
@@ -116,13 +116,13 @@ export const CHROME_FLAVORS: ProjectFlavorEntry[] = [
       "Narrow the canvas directly by Alignment Status, Requirement Review, Alignment Review, AI-drafted provenance, or whole hierarchy columns (PRQ / EPI / UC / SRQ). Every chip shows how many cards it would match and deactivates automatically when zero cards match.",
     anchor: "#canvasFilters",
     renderMiniSpecimen: () =>
-      `<span class="chip chip-stale active" aria-pressed="true" style="min-height:22px;padding:1px 7px 1px 4px;font-size:10px;"><span class="chip-track"><span class="chip-thumb"></span></span><span>Needs review</span><span class="chip-count">33</span></span>`,
+      `<span class="lc-chip chip chip-stale active" aria-pressed="true" aria-checked="true" style="min-height:22px;padding:1px 7px 1px 4px;font-size:10px;"><span class="lc-chip-track chip-track"><span class="lc-chip-thumb chip-thumb"></span></span><span>Needs review</span><span class="lc-chip-count chip-count">33</span></span>`,
     renderSpecimen: () => `
       <div class="spec-col" style="width:100%;max-width:300px;align-items:center;gap:10px;">
         <div class="spec-row">
-          <span class="chip chip-drifted active" aria-pressed="true"><span class="chip-track"><span class="chip-thumb"></span></span><span>Broken</span><span class="chip-count">3</span></span>
-          <span class="chip chip-aligned" aria-pressed="false"><span class="chip-track"><span class="chip-thumb"></span></span><span>Up to date</span><span class="chip-count">12</span></span>
-          <span class="chip chip-ai" aria-pressed="false" style="opacity:0.36;"><span class="chip-track"><span class="chip-thumb"></span></span><span>AI-drafted</span><span class="chip-count">0</span></span>
+          <span class="lc-chip chip chip-drifted active" aria-pressed="true" aria-checked="true"><span class="lc-chip-track chip-track"><span class="lc-chip-thumb chip-thumb"></span></span><span>Broken</span><span class="lc-chip-count chip-count">3</span></span>
+          <span class="lc-chip chip chip-aligned" aria-pressed="false" aria-checked="false"><span class="lc-chip-track chip-track"><span class="lc-chip-thumb chip-thumb"></span></span><span>Up to date</span><span class="lc-chip-count chip-count">12</span></span>
+          <span class="lc-chip chip chip-ai" aria-pressed="false" aria-checked="false" style="opacity:0.36;"><span class="lc-chip-track chip-track"><span class="lc-chip-thumb chip-thumb"></span></span><span>AI-drafted</span><span class="lc-chip-count chip-count">0</span></span>
         </div>
       </div>`,
   },
@@ -137,12 +137,12 @@ export const CHROME_FLAVORS: ProjectFlavorEntry[] = [
       "Connected ecosystem extensions appear as tactile sliding capsule switches with a fixed-width On/Off readout so toggling never shifts toolbar alignment. Disconnected extensions are omitted completely.",
     anchor: "#extSwitchBar",
     renderMiniSpecimen: () =>
-      `<span class="ext-switch ext-reqoncile" aria-checked="true" style="padding:2px 6px 2px 4px;font-size:10px;"><span class="ext-track"><span class="ext-thumb"></span></span><span class="ext-state">On</span></span>`,
+      `<span class="lc-capsule-switch ext-switch ext-reqoncile" aria-checked="true" style="padding:2px 6px 2px 4px;font-size:10px;"><span class="lc-track ext-track"><span class="lc-thumb ext-thumb"></span></span><span class="lc-switch-state ext-state">On</span></span>`,
     renderSpecimen: () => `
       <div class="spec-row">
-        <span class="ext-switch ext-reqoncile" aria-checked="true"><span class="ext-track"><span class="ext-thumb"></span></span><span class="ext-label">Reqoncile</span><span class="ext-state">On</span></span>
-        <span class="ext-switch ext-rattorney" aria-checked="false"><span class="ext-track"><span class="ext-thumb"></span></span><span class="ext-label">Rattorney</span><span class="ext-state">Off</span></span>
-        <span class="ext-switch ext-rizzstructions" aria-checked="true"><span class="ext-track"><span class="ext-thumb"></span></span><span class="ext-label">Rizzstructions</span><span class="ext-state">On</span></span>
+        <span class="lc-capsule-switch ext-switch ext-reqoncile" aria-checked="true"><span class="lc-track ext-track"><span class="lc-thumb ext-thumb"></span></span><span class="lc-switch-label ext-label">Reqoncile</span><span class="lc-switch-state ext-state">On</span></span>
+        <span class="lc-capsule-switch ext-switch ext-rattorney" aria-checked="false"><span class="lc-track ext-track"><span class="lc-thumb ext-thumb"></span></span><span class="lc-switch-label ext-label">Rattorney</span><span class="lc-switch-state ext-state">Off</span></span>
+        <span class="lc-capsule-switch ext-switch ext-rizzstructions" aria-checked="true"><span class="lc-track ext-track"><span class="lc-thumb ext-thumb"></span></span><span class="lc-switch-label ext-label">Rizzstructions</span><span class="lc-switch-state ext-state">On</span></span>
       </div>`,
   },
   {
@@ -156,10 +156,10 @@ export const CHROME_FLAVORS: ProjectFlavorEntry[] = [
       "Switches Reqcoon immediately between Dyed Charcoal Cotton Stock (Dark) and Warm Uncoated Comic Cream Stock (Light) while saving your manual preference in localStorage.",
     anchor: "#themeToggleBtn",
     renderMiniSpecimen: () =>
-      `<span class="theme-toggle" aria-checked="true" style="padding:2px 6px;"><span class="theme-track"><span class="theme-thumb"></span></span></span>`,
+      `<span class="lc-theme-toggle theme-toggle" aria-checked="true" style="padding:2px 6px;"><span class="lc-theme-track theme-track"><span class="lc-theme-thumb theme-thumb"></span></span></span>`,
     renderSpecimen: () => `
       <div class="spec-row">
-        <span class="theme-toggle" aria-checked="true"><svg class="theme-ico theme-ico-sun" viewBox="0 0 18 18" width="14" height="14"><circle cx="9" cy="9" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="theme-track"><span class="theme-thumb"></span></span><svg class="theme-ico theme-ico-moon" viewBox="0 0 18 18" width="14" height="14"><path d="M13.8 11.4A5.8 5.8 0 0 1 6.6 4.2a5.8 5.8 0 1 0 7.2 7.2Z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+        <span class="lc-theme-toggle theme-toggle" aria-checked="true"><svg class="lc-theme-ico lc-ico-sun theme-ico theme-ico-sun" viewBox="0 0 18 18" width="14" height="14"><circle cx="9" cy="9" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="lc-theme-track theme-track"><span class="lc-theme-thumb theme-thumb"></span></span><svg class="lc-theme-ico lc-ico-moon theme-ico theme-ico-moon" viewBox="0 0 18 18" width="14" height="14"><path d="M13.8 11.4A5.8 5.8 0 0 1 6.6 4.2a5.8 5.8 0 1 0 7.2 7.2Z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
       </div>`,
   },
   {
@@ -172,8 +172,8 @@ export const CHROME_FLAVORS: ProjectFlavorEntry[] = [
     explanation:
       "Every conceptually distinct UI surface — Main Canvas, Projects Drawer, and every floating Detail Window — carries its own circular 'i' trigger opening this anatomy explorer at that section's breadcrumb.",
     anchor: "#infoBtn",
-    renderMiniSpecimen: () => `<span class="info-trigger">i</span>`,
-    renderSpecimen: () => `<div class="spec-row"><span class="info-trigger">i</span></div>`,
+    renderMiniSpecimen: () => `<span class="lc-info-trigger info-trigger">i</span>`,
+    renderSpecimen: () => `<div class="spec-row"><span class="lc-info-trigger info-trigger">i</span></div>`,
   },
 
   /* ---- Main Canvas -> Requirement Ticket & its sub-elements ---- */
@@ -188,8 +188,8 @@ export const CHROME_FLAVORS: ProjectFlavorEntry[] = [
       "Clears two-tier focus dimming and restores full opacity across every branch. You can also press Escape or click empty canvas background.",
     anchor: "#fullGraphBtn",
     renderMiniSpecimen: () =>
-      `<span class="full-graph-btn spec-inline" style="min-height:22px;padding:2px 8px;font-size:10.5px;">Clear focus</span>`,
-    renderSpecimen: () => `<div class="spec-row"><span class="full-graph-btn spec-inline">Clear focus</span></div>`,
+      `<span class="lc-button lc-button-small full-graph-btn spec-inline" style="min-height:22px;padding:2px 8px;font-size:10.5px;">Clear focus</span>`,
+    renderSpecimen: () => `<div class="spec-row"><span class="lc-button lc-button-small full-graph-btn spec-inline">Clear focus</span></div>`,
   },
 
   /* ---- Main Canvas -> Camera HUD & its sub-elements ---- */
@@ -205,13 +205,13 @@ export const CHROME_FLAVORS: ProjectFlavorEntry[] = [
     anchor: "#camHud",
     children: ["reqcoon.hud-breadcrumb", "reqcoon.hud-next-issue"],
     renderMiniSpecimen: () =>
-      `<span class="cam-issue-btn" style="min-height:22px;padding:2px 7px;font-size:10px;"><span>Next</span><kbd class="lc-kbd">N</kbd></span>`,
+      `<span class="lc-button lc-button-small cam-issue-btn" style="min-height:22px;padding:2px 7px;font-size:10px;"><span>Next</span><kbd class="lc-kbd">N</kbd></span>`,
     renderSpecimen: () => `
-      <div class="cam-hud spec-inline-hud" style="flex-wrap:wrap;justify-content:center;gap:8px;padding:8px 11px;">
-        <span data-part="reqcoon.hud-breadcrumb" class="cam-breadcrumb" style="padding:2px;">
-          <span class="cam-crumb">PRQ-01</span><span class="cam-crumb-sep">/</span><span class="cam-crumb">EPI-01</span><span class="cam-crumb-sep">/</span><span class="cam-crumb active">SRQ-01</span>
+      <div class="lc-camera-hud cam-hud spec-inline-hud" style="flex-wrap:wrap;justify-content:center;gap:8px;padding:8px 11px;">
+        <span data-part="reqcoon.hud-breadcrumb" class="lc-breadcrumb cam-breadcrumb" style="padding:2px;">
+          <span class="lc-crumb cam-crumb">PRQ-01</span><span class="lc-crumb-sep cam-crumb-sep">/</span><span class="lc-crumb cam-crumb">EPI-01</span><span class="lc-crumb-sep cam-crumb-sep">/</span><span class="lc-crumb is-active cam-crumb active">SRQ-01</span>
         </span>
-        <span data-part="reqcoon.hud-next-issue" class="cam-issue-btn"><span>Next issue (3)</span><kbd class="lc-kbd">N</kbd></span>
+        <span data-part="reqcoon.hud-next-issue" class="lc-button lc-button-small cam-issue-btn"><span>Next issue (3)</span><kbd class="lc-kbd">N</kbd></span>
       </div>`,
   },
   {
@@ -225,10 +225,10 @@ export const CHROME_FLAVORS: ProjectFlavorEntry[] = [
       "Tracks the active card's full ancestor chain from Product Intent down to the focused Requirement. Clicking any crumb glides the camera smoothly back to that ancestor.",
     anchor: "#camBreadcrumb",
     renderMiniSpecimen: () =>
-      `<span class="cam-crumb active" style="min-height:20px;padding:1px 6px;font-size:10px;">SRQ-01</span>`,
+      `<span class="lc-crumb is-active cam-crumb active" style="min-height:20px;padding:1px 6px;font-size:10px;">SRQ-01</span>`,
     renderSpecimen: () => `
       <div class="spec-row">
-        <span class="cam-breadcrumb"><span class="cam-crumb">PRQ-01</span><span class="cam-crumb-sep">/</span><span class="cam-crumb">EPI-01</span><span class="cam-crumb-sep">/</span><span class="cam-crumb active">SRQ-01</span></span>
+        <span class="lc-breadcrumb cam-breadcrumb"><span class="lc-crumb cam-crumb">PRQ-01</span><span class="lc-crumb-sep cam-crumb-sep">/</span><span class="lc-crumb cam-crumb">EPI-01</span><span class="lc-crumb-sep cam-crumb-sep">/</span><span class="lc-crumb is-active cam-crumb active">SRQ-01</span></span>
       </div>`,
   },
   {
@@ -242,10 +242,10 @@ export const CHROME_FLAVORS: ProjectFlavorEntry[] = [
       "Glides the camera directly to the next broken, stale, or unreviewed requirement (or press N on your keyboard). Styled in calm neutral cardstock so red remains strictly reserved for rejection verdicts.",
     anchor: "#camNextIssueBtn",
     renderMiniSpecimen: () =>
-      `<span class="cam-issue-btn" style="min-height:22px;padding:2px 6px;font-size:10px;"><span>Next</span><kbd class="lc-kbd">N</kbd></span>`,
+      `<span class="lc-button lc-button-small cam-issue-btn" style="min-height:22px;padding:2px 6px;font-size:10px;"><span>Next</span><kbd class="lc-kbd">N</kbd></span>`,
     renderSpecimen: () => `
       <div class="spec-row">
-        <span class="cam-issue-btn"><span>Next issue (3)</span><kbd class="lc-kbd">N</kbd></span>
+        <span class="lc-button lc-button-small cam-issue-btn"><span>Next issue (3)</span><kbd class="lc-kbd">N</kbd></span>
       </div>`,
   },
 
@@ -262,9 +262,9 @@ export const CHROME_FLAVORS: ProjectFlavorEntry[] = [
     anchor: "#lc-icon-sprite",
     renderMiniSpecimen: () => `
       <span class="spec-row" style="gap:5px;">
-        <svg class="lc-icon legend-ico st-aligned-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-st-aligned"/></svg>
-        <svg class="lc-icon legend-ico hr-fulfilled-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-hr-fulfilled"/></svg>
-        <svg class="lc-icon legend-ico st-ai-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-ai-drafted"/></svg>
+        <svg class="lc-icon legend-ico st-aligned-ico" style="color:var(--status-aligned)" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-st-aligned"/></svg>
+        <svg class="lc-icon legend-ico hr-fulfilled-ico" style="color:var(--status-aligned)" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-hr-fulfilled"/></svg>
+        <svg class="lc-icon legend-ico st-ai-ico" style="color:var(--status-ai-draft)" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-ai-drafted"/></svg>
       </span>`,
     renderSpecimen: () => buildMarksLegendHtml(),
   },

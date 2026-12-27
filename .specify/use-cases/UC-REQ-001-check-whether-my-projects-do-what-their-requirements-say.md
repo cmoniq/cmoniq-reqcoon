@@ -23,7 +23,7 @@ looks at the rest only if needed.*
 
 ## Actors
 
-developer (primary) · agent · reqoncile (audits)
+developer (primary) · agent (queries and interactive `session-audit` stand-ins) · reqoncile (audits)
 
 ## Trigger
 
@@ -36,7 +36,7 @@ The projects are registered (UC-REQ-005).
 ## Basic flow
 
 1. The developer opens reqcoon's web interface or uses the command line.
-2. reqcoon reads the requirements, links, test results, reviews and audit reports of each project.
+2. reqcoon reads the requirements, links, test results, reviews, audit reports, and `session-audit` stand-ins of each project.
 3. reqcoon shows the six kinds of state, missing linked files, and alignment findings.
 4. The developer looks at what interests them.
 
@@ -62,6 +62,6 @@ The projects are registered (UC-REQ-005).
 
 | # | Criterion | How it is checked |
 |---|---|---|
-| 1 | The agentic state comes only from the last audit by reqoncile | test (planned) |
+| 1 | The agentic state comes from the newest semantic audit across `reqoncile` `audit-report` records and interactive `session-audit` stand-in records, with provenance displayed | test (`test/audit-state.test.ts`, `test/session-audit.test.ts`) |
 | 2 | A change to something that an audit used makes its agentic state outdated | test (planned) |
 | 3 | The states and alignment findings are available through the command line | test |

@@ -14,95 +14,101 @@ export const SCRIPT_OVERVIEW = `function renderSystemOverview(sys) {
   const relText = sys.release ? \`\${sys.release.tag} (\${sys.release.revision.slice(0, 7)})\` : "unreleased";
   const verText = sys.systemVersion ? \`\${sys.systemVersion.name || "v"} · \${sys.systemVersion.id.slice(0, 8)}\` : "unknown";
 
+  const testTone = testMeta.dot === "aligned" ? "good" : testMeta.dot === "drifted" ? "bad" : testMeta.dot === "stale" ? "warn" : "";
+
   return \`
     <div class="proj-dossier">
-      <section class="proj-hero-card">
+      <section class="lc-card proj-hero-card">
         <div class="proj-hero-top">
           <div>
-            <div class="proj-id-eyebrow">\${esc(sys.mode === "external" ? "External Project" : "Workspace Project")}</div>
+            <div class="lc-group-label proj-id-eyebrow">\${esc(sys.mode === "external" ? "External Project" : "Workspace Project")}</div>
             <h3 class="proj-hero-title">\${esc(systemDisplayName(sys))}</h3>
           </div>
-          <span class="pill test-\${esc(sys.testStatus || "unknown")}"><i class="dot dot-\${esc(testMeta.dot)}"></i> \${esc(testMeta.label)}</span>
+          <span class="lc-meta-chip pill test-\${esc(sys.testStatus || "unknown")}"\${testTone ? \` data-tone="\${testTone}"\` : ""}><i class="lc-dot dot dot-\${esc(testMeta.dot)}"\${testTone ? \` data-tone="\${testTone}"\` : ""}></i> \${esc(testMeta.label)}</span>
         </div>
-        \${sys.description ? \`<p class="proj-hero-desc">\${esc(sys.description)}</p>\` : ""}
+        \${sys.description ? \`<p class="lc-small-print proj-hero-desc">\${esc(sys.description)}</p>\` : ""}
         <div class="proj-meta-pills">
-          <span class="proj-meta-chip"><strong>Release</strong> \${esc(relText)}</span>
-          <span class="proj-meta-chip"><strong>Version</strong> \${esc(verText)}</span>
-          <span class="proj-meta-chip"><strong>Tests</strong> \${linkedTests}/\${sys.srqs.length} reqs</span>
+          <span class="lc-meta-chip proj-meta-chip"><strong>Release</strong> \${esc(relText)}</span>
+          <span class="lc-meta-chip proj-meta-chip"><strong>Version</strong> \${esc(verText)}</span>
+          <span class="lc-meta-chip proj-meta-chip"><strong>Tests</strong> \${linkedTests}/\${sys.srqs.length} reqs</span>
         </div>
       </section>
 
       <section class="proj-kpi-grid" aria-label="Automated alignment summary">
-        <button type="button" class="proj-kpi \${r.aligned ? "kpi-good" : ""}" data-filter-jump="aligned">
-          <span class="kpi-val">\${r.aligned}</span>
-          <span class="kpi-lbl">Synced</span>
+        <button type="button" class="lc-kpi proj-kpi \${r.aligned ? "kpi-good" : ""}"\${r.aligned ? ' data-tone="good"' : ""} data-filter-jump="aligned">
+          <span class="lc-kpi-val kpi-val">\${r.aligned}</span>
+          <span class="lc-kpi-lbl kpi-lbl">Synced</span>
         </button>
-        <button type="button" class="proj-kpi" data-filter-jump="stale">
-          <span class="kpi-val">\${r.stale}</span>
-          <span class="kpi-lbl">Stale</span>
+        <button type="button" class="lc-kpi proj-kpi" data-filter-jump="stale">
+          <span class="lc-kpi-val kpi-val">\${r.stale}</span>
+          <span class="lc-kpi-lbl kpi-lbl">Stale</span>
         </button>
-        <button type="button" class="proj-kpi \${r.drifted ? "kpi-bad" : ""}" data-filter-jump="drifted">
-          <span class="kpi-val">\${r.drifted}</span>
-          <span class="kpi-lbl">Broken</span>
+        <button type="button" class="lc-kpi proj-kpi \${r.drifted ? "kpi-bad" : ""}"\${r.drifted ? ' data-tone="bad"' : ""} data-filter-jump="drifted">
+          <span class="lc-kpi-val kpi-val">\${r.drifted}</span>
+          <span class="lc-kpi-lbl kpi-lbl">Broken</span>
         </button>
-        <button type="button" class="proj-kpi \${r.unimplemented ? "kpi-open" : ""}" data-filter-jump="unimplemented">
-          <span class="kpi-val">\${r.unimplemented}</span>
-          <span class="kpi-lbl">Planned</span>
+        <button type="button" class="lc-kpi proj-kpi \${r.unimplemented ? "kpi-open" : ""}"\${r.unimplemented ? ' data-tone="open"' : ""} data-filter-jump="unimplemented">
+          <span class="lc-kpi-val kpi-val">\${r.unimplemented}</span>
+          <span class="lc-kpi-lbl kpi-lbl">Planned</span>
         </button>
       </section>
 
       \${(r.orphanImpl || r.aiGenerated) ? \`
       <div class="proj-alert-strip">
-        \${r.orphanImpl ? \`<button type="button" class="proj-alert-btn" data-tab-jump="gaps">\${r.orphanImpl} unlinked code file\${r.orphanImpl === 1 ? "" : "s"}</button>\` : ""}
-        \${r.aiGenerated ? \`<button type="button" class="proj-alert-btn" data-filter-jump="ai-drafted">\${r.aiGenerated} AI-drafted awaiting review</button>\` : ""}
+        \${r.orphanImpl ? \`<button type="button" class="lc-button lc-button-small proj-alert-btn" data-tab-jump="gaps">\${r.orphanImpl} unlinked code file\${r.orphanImpl === 1 ? "" : "s"}</button>\` : ""}
+        \${r.aiGenerated ? \`<button type="button" class="lc-button lc-button-small proj-alert-btn" data-filter-jump="ai-drafted">\${r.aiGenerated} AI-drafted awaiting review</button>\` : ""}
       </div>\` : ""}
 
       <section class="proj-review-duo" aria-label="Review ledgers">
-        <div class="proj-ledger">
-          <div class="proj-ledger-head">Requirement Review <span class="proj-ledger-sub">Validity</span></div>
-          <div class="proj-ledger-row">
-            <span class="pl-who">Human</span>
-            <span class="pl-counts">
-              <span class="\${(r.humanRequirementAccepted ?? 0) ? "pl-good" : ""}">☑ \${r.humanRequirementAccepted ?? 0}</span>
-              <span class="\${(r.humanRequirementDisputed ?? 0) ? "pl-bad" : ""}">☒ \${r.humanRequirementDisputed ?? 0}</span>
-              <span class="pl-muted">☐ \${r.humanRequirementUnreviewed ?? 0}</span>
-            </span>
-          </div>
-          <div class="proj-ledger-row">
-            <span class="pl-who">Agent</span>
-            <span class="pl-counts">
-              <span class="\${(r.agenticRequirementSound ?? 0) ? "pl-good" : ""}">✓ \${r.agenticRequirementSound ?? 0}</span>
-              <span class="\${(r.agenticRequirementFlawed ?? 0) ? "pl-bad" : ""}">✕ \${r.agenticRequirementFlawed ?? 0}</span>
-              <span class="pl-muted">○ \${r.agenticRequirementUnaudited ?? 0}</span>
-            </span>
+        <div class="lc-panel proj-ledger">
+          <div class="lc-panel-head proj-ledger-head"><h4>Requirement Review</h4><span class="lc-small-print proj-ledger-sub">Validity</span></div>
+          <div class="lc-panel-body proj-ledger-body">
+            <div class="proj-ledger-row">
+              <span class="lc-group-label pl-who">Human</span>
+              <span class="lc-tally pl-counts">
+                <span class="\${(r.humanRequirementAccepted ?? 0) ? "pl-good" : ""}"\${(r.humanRequirementAccepted ?? 0) ? ' data-tone="good"' : ""}>☑ \${r.humanRequirementAccepted ?? 0}</span>
+                <span class="\${(r.humanRequirementDisputed ?? 0) ? "pl-bad" : ""}"\${(r.humanRequirementDisputed ?? 0) ? ' data-tone="bad"' : ""}>☒ \${r.humanRequirementDisputed ?? 0}</span>
+                <span class="pl-muted">☐ \${r.humanRequirementUnreviewed ?? 0}</span>
+              </span>
+            </div>
+            <div class="proj-ledger-row">
+              <span class="lc-group-label pl-who">Agent</span>
+              <span class="lc-tally pl-counts">
+                <span class="\${(r.agenticRequirementSound ?? 0) ? "pl-good" : ""}"\${(r.agenticRequirementSound ?? 0) ? ' data-tone="good"' : ""}>✓ \${r.agenticRequirementSound ?? 0}</span>
+                <span class="\${(r.agenticRequirementFlawed ?? 0) ? "pl-bad" : ""}"\${(r.agenticRequirementFlawed ?? 0) ? ' data-tone="bad"' : ""}>✕ \${r.agenticRequirementFlawed ?? 0}</span>
+                <span class="pl-muted">○ \${r.agenticRequirementUnaudited ?? 0}</span>
+              </span>
+            </div>
           </div>
         </div>
 
-        <div class="proj-ledger">
-          <div class="proj-ledger-head">Alignment Review <span class="proj-ledger-sub">Fulfilment</span></div>
-          <div class="proj-ledger-row">
-            <span class="pl-who">Human</span>
-            <span class="pl-counts">
-              <span class="\${(r.humanAlignmentFulfilled ?? 0) ? "pl-good" : ""}">☑ \${r.humanAlignmentFulfilled ?? 0}</span>
-              <span class="\${(r.humanAlignmentViolated ?? 0) ? "pl-bad" : ""}">☒ \${r.humanAlignmentViolated ?? 0}</span>
-              <span class="pl-muted">☐ \${r.humanAlignmentUnreviewed ?? 0}</span>
-            </span>
-          </div>
-          <div class="proj-ledger-row">
-            <span class="pl-who">Agent</span>
-            <span class="pl-counts">
-              <span class="\${(r.agenticAlignmentAligned ?? 0) ? "pl-good" : ""}">✓ \${r.agenticAlignmentAligned ?? 0}</span>
-              <span class="\${(r.agenticAlignmentDrifted ?? 0) ? "pl-bad" : ""}">✕ \${r.agenticAlignmentDrifted ?? 0}</span>
-              <span class="pl-muted">○ \${r.agenticAlignmentUnaudited ?? 0}</span>
-            </span>
+        <div class="lc-panel proj-ledger">
+          <div class="lc-panel-head proj-ledger-head"><h4>Alignment Review</h4><span class="lc-small-print proj-ledger-sub">Fulfilment</span></div>
+          <div class="lc-panel-body proj-ledger-body">
+            <div class="proj-ledger-row">
+              <span class="lc-group-label pl-who">Human</span>
+              <span class="lc-tally pl-counts">
+                <span class="\${(r.humanAlignmentFulfilled ?? 0) ? "pl-good" : ""}"\${(r.humanAlignmentFulfilled ?? 0) ? ' data-tone="good"' : ""}>☑ \${r.humanAlignmentFulfilled ?? 0}</span>
+                <span class="\${(r.humanAlignmentViolated ?? 0) ? "pl-bad" : ""}"\${(r.humanAlignmentViolated ?? 0) ? ' data-tone="bad"' : ""}>☒ \${r.humanAlignmentViolated ?? 0}</span>
+                <span class="pl-muted">☐ \${r.humanAlignmentUnreviewed ?? 0}</span>
+              </span>
+            </div>
+            <div class="proj-ledger-row">
+              <span class="lc-group-label pl-who">Agent</span>
+              <span class="lc-tally pl-counts">
+                <span class="\${(r.agenticAlignmentAligned ?? 0) ? "pl-good" : ""}"\${(r.agenticAlignmentAligned ?? 0) ? ' data-tone="good"' : ""}>✓ \${r.agenticAlignmentAligned ?? 0}</span>
+                <span class="\${(r.agenticAlignmentDrifted ?? 0) ? "pl-bad" : ""}"\${(r.agenticAlignmentDrifted ?? 0) ? ' data-tone="bad"' : ""}>✕ \${r.agenticAlignmentDrifted ?? 0}</span>
+                <span class="pl-muted">○ \${r.agenticAlignmentUnaudited ?? 0}</span>
+              </span>
+            </div>
           </div>
         </div>
       </section>
 
       \${LIVE && reviewableCount > 0 ? \`
-        <section class="proj-bulk-bar">
-          <button type="button" class="primary" data-review-action="fulfilled-all">Mark \${reviewableCount} Ready Requirement\${reviewableCount === 1 ? "" : "s"} Fulfilled</button>
-          <span class="proj-bulk-note">Records your decision on today's hashes (skips failing tests, broken links &amp; drifted audits).</span>
+        <section class="lc-card is-compact proj-bulk-bar">
+          <button type="button" class="lc-button lc-button-primary primary" data-review-action="fulfilled-all">Mark \${reviewableCount} Ready Requirement\${reviewableCount === 1 ? "" : "s"} Fulfilled</button>
+          <span class="lc-small-print proj-bulk-note">Records your decision on today's hashes (skips failing tests, broken links &amp; drifted audits).</span>
         </section>
       \` : ""}
     </div>
@@ -114,12 +120,12 @@ export const SCRIPT_OVERVIEW = `function renderSystemOverview(sys) {
     \${renderRattorneyPanel(sys)}
 
     \${deps.length ? \`
-      <div class="card">
-        <div class="card-head"><h3>Depends On (\${deps.length})</h3></div>
+      <div class="lc-card card">
+        <div class="lc-card-head card-head"><h3>Depends On (\${deps.length})</h3></div>
         <div class="proj-deps-grid">
-          \${deps.map(d => \`<button type="button" class="proj-dep-chip" data-switch-sys="\${esc(d.target)}" title="\${esc(d.note || d.kind)}">
-            <span class="proj-dep-name">\${esc(systemDisplayName(d.target))}</span>
-            <span class="proj-dep-kind">\${esc(d.kind)} →</span>
+          \${deps.map(d => \`<button type="button" class="lc-item-chip proj-dep-chip" data-switch-sys="\${esc(d.target)}" title="\${esc(d.note || d.kind)}">
+            <span class="lc-item-chip-name proj-dep-name">\${esc(systemDisplayName(d.target))}</span>
+            <span class="lc-small-print proj-dep-kind">\${esc(d.kind)} →</span>
           </button>\`).join("")}
         </div>
       </div>
@@ -135,24 +141,24 @@ function renderGaps(sys) {
   const orphans = (sys.reverseImpl || []).filter(r => r.orphan);
 
   if (!incidents.length && !broken.length && !planned.length && !orphans.length && !failingTests.length) {
-    return \`<div class="card"><div class="explain-box good" style="margin:0;"><strong>No open gaps!</strong> Every requirement is built and every tracked code file has a requirement claiming it.</div></div>\`;
+    return \`<div class="lc-card card"><div class="lc-explain-box explain-box good" style="margin:0;"><strong>No open gaps!</strong> Every requirement is built and every tracked code file has a requirement claiming it.</div></div>\`;
   }
 
   let html = "";
   if (failingTests.length) {
-    html += \`<div class="card"><h3>Failing Functional Tests (\${failingTests.length})</h3><p class="muted" style="margin-top:0;">These requirements cannot be reported as up to date: the test that proves them does not pass.</p><ul class="file-list">\${failingTests.map(s => \`<li><button type="button" class="file-item clickable" data-jump-srq="\${esc(s.id)}"><span class="file-item-body"><span class="fname">\${esc(s.requirement)}</span><span class="quiet-id">\${esc(s.id)}</span></span><span class="telemetry-tag st-drifted"><span class="telemetry-led" aria-hidden="true"></span>Test failed</span></button></li>\`).join("")}</ul></div>\`;
+    html += \`<div class="lc-card card"><h3>Failing Functional Tests (\${failingTests.length})</h3><p class="lc-small-print muted" style="margin-top:0;">These requirements cannot be reported as up to date: the test that proves them does not pass.</p><ul class="lc-row-list file-list">\${failingTests.map(s => \`<li><button type="button" class="lc-row file-item clickable" data-jump-srq="\${esc(s.id)}"><span class="lc-row-main file-item-body"><span class="lc-row-name fname">\${esc(s.requirement)}</span><span class="lc-row-detail quiet-id">\${esc(s.id)}</span></span><span class="lc-telemetry-tag telemetry-tag st-drifted"><span class="lc-telemetry-led telemetry-led" aria-hidden="true"></span>Test failed</span></button></li>\`).join("")}</ul></div>\`;
   }
   if (incidents.length) {
-    html += \`<div class="card"><h3>Code Changed Alone (\${incidents.length})</h3><p class="muted" style="margin-top:0;">Code changed since the last audit, without updating the requirement or docs.</p><ul class="file-list">\${incidents.map(s => \`<li><button type="button" class="file-item clickable" data-jump-srq="\${esc(s.id)}"><span class="file-item-body"><span class="fname">\${esc(s.requirement)}</span><span class="quiet-id">\${esc(s.id)}</span></span></button></li>\`).join("")}</ul></div>\`;
+    html += \`<div class="lc-card card"><h3>Code Changed Alone (\${incidents.length})</h3><p class="lc-small-print muted" style="margin-top:0;">Code changed since the last audit, without updating the requirement or docs.</p><ul class="lc-row-list file-list">\${incidents.map(s => \`<li><button type="button" class="lc-row file-item clickable" data-jump-srq="\${esc(s.id)}"><span class="lc-row-main file-item-body"><span class="lc-row-name fname">\${esc(s.requirement)}</span><span class="lc-row-detail quiet-id">\${esc(s.id)}</span></span></button></li>\`).join("")}</ul></div>\`;
   }
   if (broken.length) {
-    html += \`<div class="card"><h3>Broken Links (\${broken.length})</h3><ul class="file-list">\${broken.map(s => \`<li><button type="button" class="file-item clickable" data-jump-srq="\${esc(s.id)}"><span class="file-item-body"><span class="fname">\${esc(s.requirement)}</span><span class="quiet-id">\${esc(s.id)}</span></span></button></li>\`).join("")}</ul></div>\`;
+    html += \`<div class="lc-card card"><h3>Broken Links (\${broken.length})</h3><ul class="lc-row-list file-list">\${broken.map(s => \`<li><button type="button" class="lc-row file-item clickable" data-jump-srq="\${esc(s.id)}"><span class="lc-row-main file-item-body"><span class="lc-row-name fname">\${esc(s.requirement)}</span><span class="lc-row-detail quiet-id">\${esc(s.id)}</span></span></button></li>\`).join("")}</ul></div>\`;
   }
   if (planned.length) {
-    html += \`<div class="card"><h3>Planned — Not Built Yet (\${planned.length})</h3><ul class="file-list">\${planned.map(s => \`<li><button type="button" class="file-item clickable" data-jump-srq="\${esc(s.id)}"><span class="file-item-body"><span class="fname">\${esc(s.requirement)}</span><span class="quiet-id">\${esc(s.id)}</span></span></button></li>\`).join("")}</ul></div>\`;
+    html += \`<div class="lc-card card"><h3>Planned — Not Built Yet (\${planned.length})</h3><ul class="lc-row-list file-list">\${planned.map(s => \`<li><button type="button" class="lc-row file-item clickable" data-jump-srq="\${esc(s.id)}"><span class="lc-row-main file-item-body"><span class="lc-row-name fname">\${esc(s.requirement)}</span><span class="lc-row-detail quiet-id">\${esc(s.id)}</span></span></button></li>\`).join("")}</ul></div>\`;
   }
   if (orphans.length) {
-    html += \`<div class="card"><h3>Code Files Without a Requirement (\${orphans.length})</h3><p class="muted" style="margin-top:0;">Tracked code files that no requirement points to yet.</p><ul class="file-list">\${orphans.map(r => \`<li><button type="button" class="file-item clickable" data-jump-file="\${esc(r.path)}" data-jump-kind="IMPL"><span class="file-item-body"><span class="fname">\${esc(fileName(r.path))}</span><span class="fdir">\${dirNameHtml(r.path)}</span></span></button></li>\`).join("")}</ul></div>\`;
+    html += \`<div class="lc-card card"><h3>Code Files Without a Requirement (\${orphans.length})</h3><p class="lc-small-print muted" style="margin-top:0;">Tracked code files that no requirement points to yet.</p><ul class="lc-row-list file-list">\${orphans.map(r => \`<li><button type="button" class="lc-row file-item clickable" data-jump-file="\${esc(r.path)}" data-jump-kind="IMPL"><span class="lc-row-main file-item-body"><span class="lc-row-name fname">\${esc(fileName(r.path))}</span><span class="lc-row-detail fdir">\${dirNameHtml(r.path)}</span></span></button></li>\`).join("")}</ul></div>\`;
   }
   return html;
 }
@@ -162,20 +168,20 @@ function renderCoverage(sys) {
   const covered = rows.filter(r => !r.orphan).length;
   const pct = rows.length ? Math.round((covered / rows.length) * 100) : 100;
   return \`
-    <div class="card">
-      <div class="card-head"><h3>Code Coverage</h3><span class="quiet-id">\${covered}/\${rows.length} files (\${pct}%)</span></div>
-      <div class="cov-bar" role="progressbar" aria-valuenow="\${pct}" aria-valuemin="0" aria-valuemax="100"><div class="cov-fill" style="width:\${pct}%"></div></div>
-      <p class="muted" style="margin:8px 0 12px;">Shows whether every tracked code file belongs to at least one requirement.</p>
-      <ul class="file-list">
+    <div class="lc-card card">
+      <div class="lc-card-head card-head"><h3>Code Coverage</h3><span class="lc-mono lc-small-print quiet-id">\${covered}/\${rows.length} files (\${pct}%)</span></div>
+      <div class="lc-progress cov-bar" data-tone="good" role="progressbar" aria-valuenow="\${pct}" aria-valuemin="0" aria-valuemax="100"><span class="cov-fill" style="width:\${pct}%"></span></div>
+      <p class="lc-small-print muted" style="margin:8px 0 12px;">Shows whether every tracked code file belongs to at least one requirement.</p>
+      <ul class="lc-row-list file-list">
         \${rows.map(r => \`
-          <li><button type="button" class="file-item clickable" data-jump-file="\${esc(r.path)}" data-jump-kind="IMPL">
-            <span class="file-item-body">
-              <span class="fname">\${esc(fileName(r.path))}</span>
-              <span class="fdir">\${dirNameHtml(r.path)}</span>
+          <li><button type="button" class="lc-row file-item clickable" data-jump-file="\${esc(r.path)}" data-jump-kind="IMPL">
+            <span class="lc-row-main file-item-body">
+              <span class="lc-row-name fname">\${esc(fileName(r.path))}</span>
+              <span class="lc-row-detail fdir">\${dirNameHtml(r.path)}</span>
             </span>
             \${!r.exists
-              ? \`<span class="presence-tag missing"><span class="state-glyph" aria-hidden="true">\${presenceGlyph(false)}</span> Missing</span>\`
-              : \`<span class="telemetry-tag \${r.orphan ? "st-orphan" : "st-aligned"}"><span class="telemetry-led" aria-hidden="true"></span>\${r.orphan ? "No req" : \`\${r.srqs.length} req\${r.srqs.length === 1 ? "" : "s"}\`}</span>\`}
+              ? \`<span class="lc-meta-chip presence-tag missing" data-tone="bad"><span class="state-glyph" aria-hidden="true">\${presenceGlyph(false)}</span> Missing</span>\`
+              : \`<span class="lc-telemetry-tag telemetry-tag \${r.orphan ? "st-orphan" : "st-aligned"}"><span class="lc-telemetry-led telemetry-led" aria-hidden="true"></span>\${r.orphan ? "No req" : \`\${r.srqs.length} req\${r.srqs.length === 1 ? "" : "s"}\`}</span>\`}
           </button></li>
         \`).join("")}
       </ul>

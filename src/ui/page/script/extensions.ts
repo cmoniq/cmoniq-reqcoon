@@ -45,9 +45,9 @@ function renderExtensionBar() {
   if (bar.dataset.connected !== wanted) {
     bar.dataset.connected = wanted;
     bar.innerHTML = connected.map(e =>
-      '<button type="button" class="ext-switch ext-' + e.id + '" role="switch" aria-checked="true" data-ext="' + e.id + '" title="Show or hide the ' + e.label + ' panel">' +
-      '<span class="ext-track" aria-hidden="true"><span class="ext-thumb"></span></span>' +
-      '<span class="ext-label">' + e.label + '</span><span class="ext-state">On</span></button>'
+      '<button type="button" class="lc-capsule-switch ext-switch ext-' + e.id + '" role="switch" aria-checked="true" data-ext="' + e.id + '" title="Show or hide the ' + e.label + ' panel">' +
+      '<span class="lc-track ext-track" aria-hidden="true"><span class="lc-thumb ext-thumb"></span></span>' +
+      '<span class="lc-switch-label ext-label">' + e.label + '</span><span class="lc-switch-state ext-state">On</span></button>'
     ).join("");
     bar.querySelectorAll("[data-ext]").forEach(b => b.addEventListener("click", () => {
       const id = b.dataset.ext;

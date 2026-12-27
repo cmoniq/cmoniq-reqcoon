@@ -17,7 +17,7 @@ One service, one database, of its own:
   not the login, not the code.
 
 The records that live there are the ones the plan names: **system versions, release notes,
-audit reports, test reports, human requirement reviews and human alignment reviews**, the
+audit reports, parallel `session-audit` stand-ins, test reports, human requirement reviews and human alignment reviews**, the
 **proposals of new requirement text with the decisions of the developer about them**
 (§2.7, §2.8), the **benchmark records** of the v1 contract of `benchhound` (§2.9), and
 immutable **prompt versions** (§2.10). What
@@ -35,7 +35,7 @@ Every record carries:
 | `kind` | which kind of record it is |
 | `id` | the identity of the record — see §2.11 |
 
-The twelve kinds:
+The thirteen kinds:
 
 ### 2.1 System version (`system-version`)
 
@@ -131,6 +131,37 @@ client that sends an id anyway has to send the right one.
 
 A report of a *drifted* result names at least one difference — a difference without a
 difference is refused.
+
+### 2.3a Interactive `session-audit` stand-in (`session-audit`)
+
+The parallel result of an interactive post-implementation audit recorded by an authorized
+agent or developer (`agents`, `cli`, or `developer`), keeping `audit-report` exclusive to
+`reqoncile` (`SRQ-REQ-095`).
+
+| Field | Meaning |
+|---|---|
+| `system` | the system the audit belongs to (required — known both pre-land and post-land) |
+| `systemVersionId?` | optional system version the audit ran against (auto-bound post-land when checkout matches a stored snapshot; omitted pre-land) |
+| `startNode` | the node the audit started from (requirement ID or project-relative file path) |
+| `nodes` | the connected nodes with their deterministic disk hashes: `{ id, kind, hash }` |
+| `result` | `aligned` or `drifted` — never anything else |
+| `confidence` | how sure the auditor is, from 0% to 100% |
+| `evidence` | the evidence for the result |
+| `differences` | each difference with its own evidence and the nodes that may have to change (`>= 1` required when `drifted`) |
+| `requirementReview?` | optional requirement review (`{ verdict, findings, confidence, evidence }`) |
+| `codeQuality?` | optional code-quality reviews per linked implementation file (disk-computed `fileHash`, line-verified findings) |
+| `auditPhases?` | optional declarative audit-phase reviews (line-verified `quotes`) |
+| `auditor` | who audited |
+| `auditedAt` | ISO 8601 timestamp when audited |
+| `model?` | optional answering model identifier |
+| `sessionId?` | optional interactive session identifier |
+| `requestId?` | optional authorizing `rattorney` request identifier |
+
+**What may change:** nothing. Like `audit-report`, a `session-audit` is immutable and
+content-addressed. Across `reqcoon report`, `reqcoon show`, the read-only MCP bridge,
+system-version views, the Topology Cockpit, and `reqoncile` (`plan-audits`, `audit-changed`,
+`status`), the newest record across `audit-report` and `session-audit` serves as the Layer 2
+semantic audit stand-in while preserving its provenance.
 
 ### 2.4 Test report (`test-report`)
 
@@ -362,7 +393,7 @@ field, so that the sender can correct its own record.
 | Check | Rule |
 |---|---|
 | the shape | every field of §2 is present and has the type of §2 |
-| the kind | `kind` is one of the eleven kinds of §2.10 |
+| the kind | `kind` is one of the thirteen kinds of §2 |
 | the schema | `schemaVersion` is not newer than this package supports (1) |
 | the id | the id is the hash of the content (§2.11) |
 | the size | the canonical form of the record is not larger than `MAX_RECORD_BYTES` (1 MiB); a benchmark record may be as large as `MAX_BENCHMARK_RECORD_BYTES` (8 MiB) |

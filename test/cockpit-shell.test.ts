@@ -39,8 +39,8 @@ test("the Cockpit HTML carries the accessible shell the review flow needs", () =
     // The keyboard reaches every interactive surface.
     const keyboardSurfaces = html.match(/role="button" tabindex="0"/g) ?? []
     assert.ok(keyboardSurfaces.length >= 2, "the projects graph and the topology graph must be reachable by keyboard")
-    assert.match(html, /<button type="button" class="file-item clickable"/)
-    assert.match(html, /<button type="button" class="proj-kpi/)
+    assert.match(html, /<button type="button" class="[^"]*\bfile-item clickable\b"/)
+    assert.match(html, /<button type="button" class="[^"]*\bproj-kpi\b/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

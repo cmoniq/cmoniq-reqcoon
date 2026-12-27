@@ -42,9 +42,10 @@ test("the projects drawer hangs from the top edge and docks the rizzstructions r
     assert.match(html, /\.top-bar \{[^}]*z-index: 90/)
     assert.match(html, /--top-bar-h/)
 
-    // Domain chips keep accessible target sizing (24px desktop, 44px narrow screens).
-    assert.match(html, /\.rizz-domain-chip \{[^}]*min-height: 24px;/)
-    assert.match(html, /\.rizz-domain-chip \{ min-height: 44px; min-width: 44px; \}/)
+    // Domain chips keep accessible target sizing (28px desktop, 44px narrow screens in core.css).
+    assert.match(html, /\.lc-domain-chip \{[^}]*min-height: 28px;/)
+    const narrowMedia = html.match(/@media \(max-width: 880px\) \{([\s\S]*?)\n\}/)?.[1] ?? ""
+    assert.match(narrowMedia, /\.lc-domain-chip[^{}]*\{[^}]*min-height: 44px;[^}]*min-width: 44px;/)
 
     // The client script still compiles: a stray backtick would kill the page.
     const start = html.indexOf("<script>")

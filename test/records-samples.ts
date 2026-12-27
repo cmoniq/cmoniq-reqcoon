@@ -3,6 +3,7 @@ import type { RecordsAccess, RecordsClientId } from "../src/records/access.js"
 import type {
   RecordsAuditReportRecord,
   RecordsReleaseNotesRecord,
+  RecordsSessionAuditRecord,
   RecordsSystemVersionRecord,
   RecordsTestReportRecord,
 } from "../src/records/model.js"
@@ -127,6 +128,37 @@ export function sampleAuditReport(
       : {}),
     auditor: "reqoncile",
     auditedAt: "2026-11-30T10:00:00Z",
+  }
+  return { ...content, id: expectedRecordId(content) }
+}
+
+/** A parallel interactive session-audit stand-in for the sample project. */
+export function sampleSessionAudit(
+  result: "aligned" | "drifted" = "aligned",
+  options: { readonly withRequirementReview?: boolean; readonly systemVersionId?: string } = {},
+): RecordsSessionAuditRecord {
+  const content = {
+    schemaVersion: RECORDS_SCHEMA_VERSION,
+    kind: "session-audit" as const,
+    system: "reqcoon",
+    ...(options.systemVersionId !== undefined ? { systemVersionId: options.systemVersionId } : {}),
+    startNode: "SRQ-REQ-001",
+    nodes: [{ id: "SRQ-REQ-001", kind: "requirement", hash: "a".repeat(64) }],
+    result,
+    confidence: 92,
+    evidence: "Interactive post-implementation audit confirmed the requirement matches the code.",
+    differences:
+      result === "drifted"
+        ? [{ evidence: "The implementation omits a required check.", nodes: ["SRQ-REQ-001"] }]
+        : [],
+    ...(options.withRequirementReview
+      ? { requirementReview: SAMPLE_AGENTIC_REQUIREMENT_REVIEW }
+      : {}),
+    auditor: "session-agent",
+    auditedAt: "2026-11-30T10:30:00Z",
+    model: "gemini-neon",
+    sessionId: "session-sample-1",
+    requestId: "req-sample-1",
   }
   return { ...content, id: expectedRecordId(content) }
 }

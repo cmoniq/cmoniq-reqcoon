@@ -9,6 +9,7 @@ import { MAX_BENCHMARK_RECORD_BYTES, MAX_RECORD_BYTES } from "./protocol.js"
 import type { RecordsIssue } from "./errors.js"
 import {
   checkAuditReportShape,
+  checkSessionAuditShape,
   checkHumanAlignmentReviewShape,
   checkHumanRequirementReviewShape,
   checkReleaseNotesShape,
@@ -51,6 +52,8 @@ function buildRecord(
       return checkReleaseNotesShape(input, issues)
     case "audit-report":
       return checkAuditReportShape(input, issues)
+    case "session-audit":
+      return checkSessionAuditShape(input, issues)
     case "test-report":
       return checkTestReportShape(input, issues)
     case "human-requirement-review":

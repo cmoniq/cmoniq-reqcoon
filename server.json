@@ -4,6 +4,23 @@
   "title": "reqcoon (Cmoniq)",
   "description": "Local-first requirement traceability and drift detection",
   "version": "0.8.1",
+  "websiteUrl": "https://cmoniq.eu/#tool-reqcoon",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/cmoniq/cmoniq-reqcoon/main/assets/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ]
+    },
+    {
+      "src": "https://raw.githubusercontent.com/cmoniq/cmoniq-reqcoon/main/assets/icon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ]
+    }
+  ],
   "repository": {
     "url": "https://github.com/cmoniq/cmoniq-reqcoon",
     "source": "github"

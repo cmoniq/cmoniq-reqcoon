@@ -1,17 +1,19 @@
-# @cmoniq/cmoniq-reqcoon
+<!-- generated: public-kit.llms-header -->
+# reqcoon (@cmoniq/cmoniq-reqcoon)
 
 > Track every requirement from product intent to code, tests, and docs in a zero-config local graph — catching drift, gaps, and stale human reviews automatically.
 
-Local-first, strictly report-only requirement traceability engine, content-hash drift detector, read-only MCP bridge, and interactive Topology Cockpit UI for `VIS → PRQ → EPI → UC → SRQ → IMPL / TEST / DOC` graphs.
+Local-first requirement traceability and drift detection.
 
-## Documentation
-- [README](README.md): Overview, capabilities at a glance, quick start, and Cmoniq companions.
-- [Quickstart](docs/quickstart.md): 5-minute install, copy-paste agent setup prompt, core commands, and Topology Cockpit usage.
-- [Technical Reference](docs/reference.md): Complete CLI commands (`reqcoon`, `reqcoon-records`, `reqcoon-records-access`), two-status alignment model, JSON workspace/project manifests, ontology lookup, read-only MCP bridge, and records store.
+## Entry points
+- [README](README.md): Overview, highlights, quick start, and companions.
+- [Quickstart guide](docs/quickstart.md): 5-minute install, copy-paste agent prompt, workspace setup, search/show/report commands, and launching the Topology Cockpit
+- [Technical reference](docs/reference.md): Complete CLI commands and flags, two-status alignment model, JSON workspace and project manifests, ontology graph, read-only MCP bridge, and records service
+<!-- /generated -->
 - [Install skill](skills/install-reqcoon/SKILL.md): Self-contained bootstrap procedure for install, `init`, `doctor`, `update`, and `uninstall`.
 - [Architecture diagram spec](assets/architecture.json): Machine-readable local traceability graph (Markdown specs, code/tests/docs, Topology Cockpit, read-only MCP bridge).
 
-## Core Commands
+## Agent CLI commands
 - `reqcoon report [--root <dir>] [--json]`
 - `reqcoon search [--root <dir>] [--project <id>] [--path <file>] [--kind <VIS|PRQ|UC|SRQ>] [--limit <n>] [--json] [<query...>]`
 - `reqcoon show <ID...> [--root <dir>] [--project <id>] [--chain | --tree] [--tests] [--json]`
@@ -21,6 +23,7 @@ Local-first, strictly report-only requirement traceability engine, content-hash 
 - `reqcoon cockpit [--root <dir>] --out <file.html>`
 - `reqcoon mcp --readonly [--client <id>] [--root <dir>] [--allow <csv>]`
 - `reqcoon propose --target <ID> (--text <text> | --text-file <path>) --reason <text>`
+- `reqcoon session-audit --node <ID|path> --result <aligned|drifted> --confidence <0-100> --evidence <text> [--project <id>] [--input <file.json|->] [--dry-run] [--json]`
 - `reqcoon config migrate [--root <dir>] [--apply] [--json]`
 - `reqcoon init [--yes] [--ide <ide>] [--dry-run] [--json]`
 - `reqcoon update [--ide <ide>] [--dry-run] [--json]`
@@ -30,3 +33,10 @@ Local-first, strictly report-only requirement traceability engine, content-hash 
 - `reqcoon feedback [--rating 1-5] [--category <cat>] [--summary <text>] [--origin human|agent_assisted] [--dry-run|--send] [--json]`
 - `reqcoon-records version <set|resolve|list> [--system <id>] [--name <semver>] [--workspace <dir>] [--json]`
 - `reqcoon-records prompt <put|sync|list|show> [--system <id>] [--prompt-id <id>] [--lockfile <path>] [--workspace <dir>] [--json]`
+
+<!-- generated: public-kit.llms-companions -->
+## Works with
+- [rattorney](https://github.com/cmoniq/cmoniq-rattorney): Bind agent request readings and tasks to reqcoon requirement IDs and live text hashes, and view ongoing work directly in the Cockpit.
+- [reqflect](https://github.com/cmoniq/cmoniq-reqflect): Surface governing requirements inline inside CLIs, HTTP routes, and web UIs — and route human reviews and wording proposals back to reqcoon.
+- [tracehound](https://github.com/cmoniq/cmoniq-tracehound): Inspect reqcoon and reqcoon-records run archives read-only alongside sibling tools in one timeline.
+<!-- /generated -->

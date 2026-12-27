@@ -49,13 +49,13 @@ export const SCRIPT_CHAIN_GRAPH = `function renderChainGraph(resetCam = false, i
   /* SVG markers for crisp Ligne Claire directional schematic arrowheads (tip at x=8.5). */
   let out = [\`<defs>
     <marker id="edgeArrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
-      <path class="edge-arrow-fill" d="M 1 1.5 L 8.5 5 L 1 8.5 z" />
+      <path class="lc-graph-arrow edge-arrow-fill" d="M 1 1.5 L 8.5 5 L 1 8.5 z" />
     </marker>
     <marker id="edgeArrowHi" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path class="edge-arrow-hi" d="M 1 1.5 L 8.5 5 L 1 8.5 z" />
+      <path class="lc-graph-arrow is-active edge-arrow-hi" d="M 1 1.5 L 8.5 5 L 1 8.5 z" />
     </marker>
     <marker id="edgeArrowErr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path class="edge-arrow-err" d="M 1 1.5 L 8.5 5 L 1 8.5 z" />
+      <path class="lc-graph-arrow edge-arrow-err" data-edge="incident" d="M 1 1.5 L 8.5 5 L 1 8.5 z" />
     </marker>
   </defs>
   <g id="chainLayer" transform="translate(\${cam.x},\${cam.y}) scale(\${cam.scale})">\`];
@@ -65,10 +65,11 @@ export const SCRIPT_CHAIN_GRAPH = `function renderChainGraph(resetCam = false, i
   for (const g of graph.groups || []) {
     if (g.kind !== "uc" && g.kind !== "orphan") continue;
     const activeGroup = camFocusKey === g.key || (graph.parentOf && graph.parentOf.get(camFocusKey) === g.key);
-    const groupDim = graph.isFocused && graph.dimTierOf && (graph.dimTierOf.get(g.key) || 0) >= 2 ? "dim-far" : "";
+    const groupDim = graph.isFocused && graph.dimTierOf && (graph.dimTierOf.get(g.key) || 0) >= 2 ? "dim-far is-dim-far" : "";
+    const groupTone = g.kind === "orphan" ? ' data-tone="other"' : "";
     out.push(\`
-      <rect class="group-plate group-\${esc(g.kind)} \${activeGroup ? "cam-active" : ""} \${groupDim}" data-group-key="\${esc(g.key)}" x="\${g.x}" y="\${g.y}" width="\${g.w}" height="\${g.h}" />
-      <text class="group-label \${activeGroup ? "cam-active" : ""} \${groupDim}" data-group-key="\${esc(g.key)}" x="\${g.x + 12}" y="\${g.y + 18}">\${esc(g.label)}</text>
+      <rect class="lc-graph-group group-plate group-\${esc(g.kind)} \${activeGroup ? "cam-active is-active" : ""} \${groupDim}"\${groupTone} data-group-key="\${esc(g.key)}" x="\${g.x}" y="\${g.y}" width="\${g.w}" height="\${g.h}" rx="10" />
+      <text class="lc-graph-group-label group-label \${activeGroup ? "cam-active is-active" : ""} \${groupDim}" data-group-key="\${esc(g.key)}" x="\${g.x + 12}" y="\${g.y + 18}">\${esc(g.label)}</text>
     \`);
   }
   out.push("</g>");
@@ -106,12 +107,13 @@ export const SCRIPT_CHAIN_GRAPH = `function renderChainGraph(resetCam = false, i
     const edgeDim = Math.max(dimA, dimB);
     const inActiveLineage = graph.isFocused && edgeDim === 0;
     const isHi = inActiveLineage || (!graph.isFocused && (e.from === camFocusKey || e.to === camFocusKey));
-    const dimCls = edgeDim === 1 ? "dim-near" : edgeDim >= 2 ? "dim-far" : "";
-    const cls = ["g-edge", isHi ? "hi" : "", dimCls, e.style === "test" ? "edge-test" : e.style === "doc" ? "edge-doc" : e.style === "incident" ? "edge-incident" : ""].filter(Boolean).join(" ");
+    const dimCls = edgeDim === 1 ? "dim-near is-dim-near" : edgeDim >= 2 ? "dim-far is-dim-far" : "";
+    const cls = ["lc-graph-edge", "g-edge", isHi ? "hi is-active" : "", dimCls, e.style === "test" ? "edge-test" : e.style === "doc" ? "edge-doc" : e.style === "incident" ? "edge-incident" : ""].filter(Boolean).join(" ");
+    const edgeAttr = e.style === "test" ? ' data-edge="test"' : e.style === "doc" ? ' data-edge="document"' : e.style === "incident" ? ' data-edge="incident"' : "";
     const d = schematicEdgePath(a, b);
     const p1 = outPortOf(a), p2 = portOf(b);
     const marker = e.style === "incident" ? "url(#edgeArrowErr)" : isHi ? "url(#edgeArrowHi)" : "url(#edgeArrow)";
-    const pathHtml = \`<path class="\${cls}" data-edge-from="\${esc(e.from)}" data-edge-to="\${esc(e.to)}" d="\${d}" marker-end="\${marker}" />\`;
+    const pathHtml = \`<path class="\${cls}"\${edgeAttr} data-edge-from="\${esc(e.from)}" data-edge-to="\${esc(e.to)}" d="\${d}" marker-end="\${marker}" />\`;
     (isHi ? hiEdgesHtml : baseEdgesHtml).push(pathHtml);
     edgePaths.push({ d: d, x2: p2.x, y2: p2.y, from: e.from, to: e.to });
     const prevPt = parentPorts.get(e.from);
@@ -131,7 +133,7 @@ export const SCRIPT_CHAIN_GRAPH = `function renderChainGraph(resetCam = false, i
       const audit = signalsOf(a).audit || signalsOf(b).audit;
       if (!audit) continue;
       const strong = audit.verdict === "drifted";
-      out.push(\`<path class="conduit-marker-flow \${strong ? "strong" : ""}" data-edge-from="\${esc(ep.from)}" data-edge-to="\${esc(ep.to)}" d="\${ep.d}" />\`);
+      out.push(\`<path class="conduit-marker-flow \${strong ? "strong" : ""}" fill="none" stroke="var(--ext-reqoncile-wash)" stroke-width="\${strong ? 8 : 6}" stroke-linecap="round" opacity="\${strong ? "0.42" : "0.24"}" data-edge-from="\${esc(ep.from)}" data-edge-to="\${esc(ep.to)}" d="\${ep.d}" />\`);
     }
   }
   if (penOn) {
@@ -141,8 +143,8 @@ export const SCRIPT_CHAIN_GRAPH = `function renderChainGraph(resetCam = false, i
       const wip = signalsOf(a).wip + signalsOf(b).wip;
       if (!wip) continue;
       // The pen runs four units beside the broad marker stroke, never on it.
-      out.push(\`<path class="conduit-pen-flow" transform="translate(4,0)" data-edge-from="\${esc(ep.from)}" data-edge-to="\${esc(ep.to)}" d="\${ep.d}" />\`);
-      out.push(\`<circle class="conduit-pen-dot" data-edge-from="\${esc(ep.from)}" data-edge-to="\${esc(ep.to)}" cx="\${ep.x2 + 4}" cy="\${ep.y2}" r="2.4" />\`);
+      out.push(\`<path class="conduit-pen-flow" transform="translate(4,0)" fill="none" stroke="var(--ext-rattorney-line)" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="4 3" data-edge-from="\${esc(ep.from)}" data-edge-to="\${esc(ep.to)}" d="\${ep.d}" />\`);
+      out.push(\`<circle class="conduit-pen-dot" fill="var(--ext-rattorney-line)" data-edge-from="\${esc(ep.from)}" data-edge-to="\${esc(ep.to)}" cx="\${ep.x2 + 4}" cy="\${ep.y2}" r="2.4" />\`);
     }
   }
   out.push("</g>");
@@ -162,11 +164,11 @@ export const SCRIPT_CHAIN_GRAPH = `function renderChainGraph(resetCam = false, i
   function rollupSummaryHtml(rollup) {
     if (!rollup || !rollup.total) return "";
     const parts = [];
-    if (rollup.drifted) parts.push(\`<span class="ru-bad">✕ \${rollup.drifted}</span>\`);
-    if (rollup.aligned) parts.push(\`<span class="ru-good">✓ \${rollup.aligned}</span>\`);
-    if (rollup.stale) parts.push(\`<span class="ru-stale">◔ \${rollup.stale}</span>\`);
-    if (rollup.unimplemented) parts.push(\`<span class="ru-open">○ \${rollup.unimplemented}</span>\`);
-    return parts.length ? \`<span class="node-rollup">\${parts.join('<span class="ru-sep">·</span>')}</span>\` : "";
+    if (rollup.drifted) parts.push(\`<span class="ru-bad" data-tone="bad">✕ \${rollup.drifted}</span>\`);
+    if (rollup.aligned) parts.push(\`<span class="ru-good" data-tone="good">✓ \${rollup.aligned}</span>\`);
+    if (rollup.stale) parts.push(\`<span class="ru-stale" data-tone="warn">◔ \${rollup.stale}</span>\`);
+    if (rollup.unimplemented) parts.push(\`<span class="ru-open" data-tone="open">○ \${rollup.unimplemented}</span>\`);
+    return parts.length ? \`<span class="lc-tally node-rollup">\${parts.join("")}</span>\` : "";
   }
 
   /* LAYER 3 — the nodes: untruncated Ligne Claire cards with integrated inspection stubs (PRQ, EPI, UC, SRQ only). */
@@ -176,26 +178,27 @@ export const SCRIPT_CHAIN_GRAPH = `function renderChainGraph(resetCam = false, i
     const isSel = activeKey === n.key;
     const isCamActive = camFocusKey === n.key;
     const dimTier = graph.dimTierOf ? (graph.dimTierOf.get(n.key) || 0) : 0;
-    const dimCls = dimTier === 1 ? "dim-near" : dimTier >= 2 ? "dim-far" : "";
+    const dimCls = dimTier === 1 ? "dim-near is-dim-near" : dimTier >= 2 ? "dim-far is-dim-far" : "";
     const isAttention = n.state === "drifted" || n.incident || n.testFailed;
     const cls = [
+      "lc-card-ticket",
       "node-card",
-      n.orphan ? "n-orphan" : "",
-      isAttention ? "n-attention" : "",
-      isSel ? "selected" : "",
-      isCamActive ? "cam-active" : "",
+      n.orphan ? "n-orphan is-orphan" : "",
+      isAttention ? "n-attention is-attention" : "",
+      isSel ? "selected is-selected" : "",
+      isCamActive ? "cam-active is-active" : "",
       dimCls,
     ].filter(Boolean).join(" ");
-    const titleCls = n.kind === "SRQ" ? "node-title req-hero" : "node-title";
+    const titleCls = n.kind === "SRQ" ? "lc-card-prose node-title req-hero" : "lc-card-prose node-title";
     const sig = signalsOf(n);
 
     /* Automated state: shown ONCE inside the ticket stub (quiet when merely stale,
        high-contrast when Broken or Synced). */
     const telemetry = n.testFailed
-      ? '<span class="telemetry-tag st-drifted"><span class="telemetry-led" aria-hidden="true"></span>! Failed</span>'
+      ? '<span class="lc-telemetry-tag telemetry-tag st-drifted"><span class="lc-telemetry-led telemetry-led" aria-hidden="true"></span>! Failed</span>'
       : n.incident
-        ? '<span class="telemetry-tag st-drifted"><span class="telemetry-led" aria-hidden="true"></span>! Drift</span>'
-        : \`<span class="telemetry-tag st-\${esc(n.state)}\${n.state === "stale" ? " st-quiet" : ""}"><span class="telemetry-led" aria-hidden="true"></span><span class="state-glyph" aria-hidden="true">\${esc(alignmentGlyph(n.state))}</span> \${esc(stubStateLabel(n.state))}</span>\`;
+        ? '<span class="lc-telemetry-tag telemetry-tag st-drifted"><span class="lc-telemetry-led telemetry-led" aria-hidden="true"></span>! Drift</span>'
+        : \`<span class="lc-telemetry-tag telemetry-tag st-\${esc(n.state)}\${n.state === "stale" ? " st-quiet" : ""}"><span class="lc-telemetry-led telemetry-led" aria-hidden="true"></span><span class="state-glyph" aria-hidden="true">\${esc(alignmentGlyph(n.state))}</span> \${esc(stubStateLabel(n.state))}</span>\`;
 
     /* Reviews: clearly labeled Requirement & Alignment rows inside the perforated stub, muted when untouched. */
     const srq = n.kind === "SRQ" ? srqById.get(n.id) : null;
@@ -211,10 +214,10 @@ export const SCRIPT_CHAIN_GRAPH = `function renderChainGraph(resetCam = false, i
     ].join("");
 
     const markerTag = markerOn && sig.audit
-      ? \`<span class="conduit-marker-tag">L2 \${esc(auditGlyph(sig.audit.verdict))}</span>\`
+      ? \`<span class="lc-meta-chip conduit-marker-tag" data-tone="warn">L2 \${esc(auditGlyph(sig.audit.verdict))}</span>\`
       : "";
     const penTag = penOn && sig.wip
-      ? \`<span class="conduit-pen-tag">WIP · \${sig.wip}</span>\`
+      ? \`<span class="lc-meta-chip conduit-pen-tag" data-tone="good">WIP · \${sig.wip}</span>\`
       : "";
 
     const titleHtml = n.kind === "SRQ" ? formatInlineCode(n.title) : esc(n.title);
@@ -224,25 +227,25 @@ export const SCRIPT_CHAIN_GRAPH = `function renderChainGraph(resetCam = false, i
       <foreignObject class="node-fo" data-node-key="\${esc(n.key)}" x="\${n.x - NODE_PAD_X}" y="\${n.y - NODE_PAD_TOP}" width="\${n.w + NODE_PAD_X * 2}" height="\${n.h + NODE_PAD_TOP + 10}">
         <div xmlns="http://www.w3.org/1999/xhtml" class="node-frame" style="width:\${n.w + NODE_PAD_X * 2}px;height:\${n.h + NODE_PAD_TOP + 10}px;padding:\${NODE_PAD_TOP}px \${NODE_PAD_X}px 10px \${NODE_PAD_X}px;">
           <div class="\${cls} \${kindClass(n.kind)}" data-key="\${esc(n.key)}" data-kind="\${esc(n.kind)}" data-id="\${esc(n.id)}" role="button" tabindex="0" aria-label="\${esc(n.title)}">
-            <div class="node-stripe \${kindClass(n.kind)}"></div>
-            <div class="node-body">
-              <div class="node-meta-row">
+            <div class="lc-card-stripe node-stripe \${kindClass(n.kind)}" data-kind="\${esc(n.kind.toLowerCase())}"></div>
+            <div class="lc-card-body node-body">
+              <div class="lc-card-meta node-meta-row">
                 <span class="node-id-head">\${esc(n.id)}</span>
                 \${n.footRight ? \`<span class="node-meta-count">\${esc(n.footRight)}</span>\` : ""}
                 \${rollupHtml}
                 \${(markerTag || penTag) ? \`<span class="node-ext-tags">\${markerTag}\${penTag}</span>\` : ""}
               </div>
               <div class="\${titleCls}">\${titleHtml}</div>
-              \${n.subtitle ? \`<div class="node-sub">\${esc(n.subtitle)}</div>\` : ""}
+              \${n.subtitle ? \`<div class="lc-small-print node-sub">\${esc(n.subtitle)}</div>\` : ""}
             </div>
-            <div class="node-stub">
-              <span class="stub-notch stub-notch-top" aria-hidden="true"></span>
-              <button xmlns="http://www.w3.org/1999/xhtml" type="button" class="node-open" data-kind="\${esc(n.kind)}" data-id="\${esc(n.id)}" title="Details" aria-label="\${esc("Details of " + n.title)}">Details</button>
+            <div class="lc-card-stub node-stub">
+              <span class="lc-stub-notch top stub-notch stub-notch-top" aria-hidden="true"></span>
+              <button xmlns="http://www.w3.org/1999/xhtml" type="button" class="lc-button lc-button-small node-open" data-kind="\${esc(n.kind)}" data-id="\${esc(n.id)}" title="Details" aria-label="\${esc("Details of " + n.title)}">Details</button>
               <div class="node-tags">
                 \${telemetry}
                 \${pills}
               </div>
-              <span class="stub-notch stub-notch-bot" aria-hidden="true"></span>
+              <span class="lc-stub-notch bot stub-notch stub-notch-bot" aria-hidden="true"></span>
             </div>
           </div>
         </div>
@@ -254,8 +257,8 @@ export const SCRIPT_CHAIN_GRAPH = `function renderChainGraph(resetCam = false, i
   /* LAYER 4 — output port rivets seated cleanly on each parent card's right contour. */
   out.push('<g class="layer-ports">');
   for (const pt of parentPorts.values()) {
-    const ptDim = pt.dim === 1 ? "dim-near" : pt.dim >= 2 ? "dim-far" : "";
-    out.push(\`<circle class="edge-port-dot \${pt.hi ? "hi" : ""} \${ptDim}" data-port-from="\${esc(pt.from)}" cx="\${pt.x}" cy="\${pt.y}" r="3.4" />\`);
+    const ptDim = pt.dim === 1 ? "dim-near is-dim-near" : pt.dim >= 2 ? "dim-far is-dim-far" : "";
+    out.push(\`<circle class="lc-graph-port edge-port-dot \${pt.hi ? "hi is-active" : ""} \${ptDim}" data-port-from="\${esc(pt.from)}" cx="\${pt.x}" cy="\${pt.y}" r="3.4" />\`);
   }
   out.push("</g>");
   out.push("</g>");

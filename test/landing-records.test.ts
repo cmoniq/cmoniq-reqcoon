@@ -99,11 +99,10 @@ function makeAuditor(root: string, log: string): void {
     join(root, "auditor.mjs"),
     [
       "import { appendFileSync } from 'node:fs'",
-      "appendFileSync(process.env.AUDIT_LOG, JSON.stringify(process.argv.slice(2)) + '\\n')",
+      `appendFileSync(${JSON.stringify(log)}, JSON.stringify(process.argv.slice(2)) + '\\n')`,
       "",
     ].join("\n"),
   )
-  process.env.AUDIT_LOG = log
 }
 
 /**

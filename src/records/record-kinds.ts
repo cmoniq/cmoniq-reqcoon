@@ -14,6 +14,7 @@ import type {
 } from "./proposal-model.js"
 import type { RecordsBenchmarkRecord } from "./benchmark-model.js"
 import type { RecordsPromptVersionRecord } from "./prompt-model.js"
+import type { RecordsSessionAuditRecord } from "./session-audit-model.js"
 
 /**
  * The kinds of record and the content the id of a record is taken over.
@@ -28,6 +29,7 @@ export const RECORDS_RECORD_KINDS = [
   "system-version",
   "release-notes",
   "audit-report",
+  "session-audit",
   "test-report",
   "human-requirement-review",
   "human-alignment-review",
@@ -57,6 +59,7 @@ export type RecordsRecord =
   | RecordsSystemVersionRecord
   | RecordsReleaseNotesRecord
   | RecordsAuditReportRecord
+  | RecordsSessionAuditRecord
   | RecordsTestReportRecord
   | RecordsHumanRequirementReviewRecord
   | RecordsHumanAlignmentReviewRecord

@@ -12,6 +12,7 @@ import {
   sampleHumanAlignmentReview,
   sampleHumanRequirementReview,
   sampleReleaseNotes,
+  sampleSessionAudit,
   sampleSystemVersion,
   sampleSystemVersionOf,
   sampleTestReport,
@@ -47,6 +48,7 @@ const KINDS = [
   "system-version",
   "release-notes",
   "audit-report",
+  "session-audit",
   "test-report",
   "human-requirement-review",
   "human-alignment-review",
@@ -64,6 +66,7 @@ const TABLE: Readonly<Record<string, Readonly<Record<RecordsRecordKind, boolean>
     "system-version": false,
     "release-notes": true,
     "audit-report": false,
+    "session-audit": true,
     "test-report": false,
     "human-requirement-review": true,
     "human-alignment-review": true,
@@ -78,6 +81,7 @@ const TABLE: Readonly<Record<string, Readonly<Record<RecordsRecordKind, boolean>
     "system-version": false,
     "release-notes": false,
     "audit-report": false,
+    "session-audit": true,
     "test-report": false,
     "human-requirement-review": false,
     "human-alignment-review": false,
@@ -92,6 +96,7 @@ const TABLE: Readonly<Record<string, Readonly<Record<RecordsRecordKind, boolean>
     "system-version": false,
     "release-notes": false,
     "audit-report": false,
+    "session-audit": true,
     "test-report": false,
     "human-requirement-review": false,
     "human-alignment-review": false,
@@ -106,6 +111,7 @@ const TABLE: Readonly<Record<string, Readonly<Record<RecordsRecordKind, boolean>
     "system-version": true,
     "release-notes": false,
     "audit-report": false,
+    "session-audit": false,
     "test-report": true,
     "human-requirement-review": false,
     "human-alignment-review": false,
@@ -120,6 +126,7 @@ const TABLE: Readonly<Record<string, Readonly<Record<RecordsRecordKind, boolean>
     "system-version": false,
     "release-notes": false,
     "audit-report": true,
+    "session-audit": false,
     "test-report": true,
     "human-requirement-review": false,
     "human-alignment-review": false,
@@ -134,6 +141,7 @@ const TABLE: Readonly<Record<string, Readonly<Record<RecordsRecordKind, boolean>
     "system-version": false,
     "release-notes": false,
     "audit-report": false,
+    "session-audit": false,
     "test-report": false,
     "human-requirement-review": false,
     "human-alignment-review": false,
@@ -148,6 +156,7 @@ const TABLE: Readonly<Record<string, Readonly<Record<RecordsRecordKind, boolean>
     "system-version": false,
     "release-notes": false,
     "audit-report": false,
+    "session-audit": false,
     "test-report": false,
     "human-requirement-review": false,
     "human-alignment-review": false,
@@ -169,6 +178,8 @@ function recordOfKind(kind: RecordsRecordKind): RecordsRecord {
       return sampleReleaseNotes()
     case "audit-report":
       return sampleAuditReport()
+    case "session-audit":
+      return sampleSessionAudit()
     case "test-report":
       return sampleTestReport()
     case "human-requirement-review":

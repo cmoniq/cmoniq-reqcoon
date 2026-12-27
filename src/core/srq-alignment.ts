@@ -187,7 +187,8 @@ export function evaluateSrq(input: SrqEvaluationInput): SrqEvaluation {
     // Layer 2 drift is a statement about the files of today, so it is an incident of its
     // own — the deterministic checks above keep their precedence over it.
     if (layer2Drifted) {
-      findings.push({ severity: "incident", kind: "drifted", nodeId: raw.id, message: `${raw.id}: semantic audit (reqoncile) reported drift (${semanticAudit?.reasoning || "no details"})` })
+      const auditLabel = semanticAudit?.kind === "session-audit" ? "session-audit" : "reqoncile"
+      findings.push({ severity: "incident", kind: "drifted", nodeId: raw.id, message: `${raw.id}: semantic audit (${auditLabel}) reported drift (${semanticAudit?.reasoning || "no details"})` })
     }
   } else if (UNBUILT_DOC_STATES.has(raw.docState)) {
     alignmentState = "unimplemented"

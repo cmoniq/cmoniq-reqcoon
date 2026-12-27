@@ -1,12 +1,15 @@
 import assert from "node:assert/strict"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { createServer } from "node:http"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 import vm from "node:vm"
+import { setCmoniqToolUi } from "@cmoniq/cmoniq-config"
 import { loadWorkspaceRattorneyConfig } from "../src/core/rattorney-config.js"
 import { SCRIPT_DEEP_LINK } from "../src/ui/page/script/deep-link.js"
 import { SCRIPT_PANELS } from "../src/ui/page/script/panels.js"
+import { startCockpitServer } from "../src/ui/server.js"
 
 function makeDeepLinkSandbox(hash: string) {
   const opened: Array<{ kind: string; sysId: string; id: string }> = []
@@ -152,6 +155,57 @@ test("loadWorkspaceRattorneyConfig falls back to cmoniq-tools.json uiUrl when wo
     })
     assert.equal(cfg?.uiUrl, "http://127.0.0.1:4175")
   } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("reqcoon cockpit GET /api/cockpits dynamically expands and shrinks as sibling UIs start and stop", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "reqcoon-live-cockpits-"))
+  mkdirSync(join(dir, ".reqcoon"), { recursive: true })
+  const toolsFile = join(dir, "cmoniq-tools.json")
+  const env = { ...process.env, CMONIQ_TOOLS_FILE: toolsFile }
+
+  const sibling = createServer((req, res) => {
+    if (req.url === "/healthz") {
+      res.writeHead(200, { "Content-Type": "application/json" })
+      res.end(JSON.stringify({ ok: true, service: "rattorney" }))
+      return
+    }
+    res.writeHead(404)
+    res.end()
+  })
+  await new Promise<void>((resolve) => sibling.listen(0, "127.0.0.1", () => resolve()))
+  const closeSibling = async () => {
+    if (!sibling.listening) return
+    await new Promise<void>((resolve) => {
+      sibling.closeAllConnections?.()
+      sibling.close(() => resolve())
+    })
+  }
+  let server: Awaited<ReturnType<typeof startCockpitServer>> | undefined
+
+  try {
+    const sibUrl = `http://127.0.0.1:${(sibling.address() as { port: number }).port}`
+    server = await startCockpitServer({ workspaceRoot: dir, host: "127.0.0.1", port: 0, env })
+    const empty = (await (await fetch(`${server.url}/api/cockpits?refresh=1`)).json()) as {
+      available: Array<{ tool: string; label: string; url: string }>
+    }
+    assert.deepEqual(empty.available, [])
+
+    setCmoniqToolUi(toolsFile, "rattorney", { uiUrl: sibUrl, uiLabel: "Rattorney", uiHealthPath: "/healthz" })
+    const expanded = (await (await fetch(`${server.url}/api/cockpits?refresh=1`)).json()) as {
+      available: Array<{ tool: string; label: string; url: string }>
+    }
+    assert.deepEqual(expanded.available, [{ tool: "rattorney", label: "Rattorney", url: sibUrl }])
+
+    await closeSibling()
+    const shrunk = (await (await fetch(`${server.url}/api/cockpits?refresh=1`)).json()) as {
+      available: Array<{ tool: string; label: string; url: string }>
+    }
+    assert.deepEqual(shrunk.available, [])
+  } finally {
+    await closeSibling()
+    await server?.close()
     rmSync(dir, { recursive: true, force: true })
   }
 })

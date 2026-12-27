@@ -5,7 +5,7 @@
  * without them; `query.ts` re-exports them, so that every caller keeps one import.
  */
 
-import type { OntologyValidity, RequirementRef } from "./ontology.js"
+import type { OntologyAuthorityRef, OntologyNeighborRef, OntologyValidity } from "./ontology.js"
 import type { WorkspaceRecords } from "../records/workspace-records.js"
 import type { AlignmentReviewView, RequirementReviewView } from "./review-states.js"
 import type { AlignmentState, FileHashEntry, SrqTestStatus, SystemAlignmentReport, TestCaseResult } from "./types.js"
@@ -112,8 +112,9 @@ export interface RequirementTestsInfo {
 }
 
 export interface ShownRequirementItem {
-  readonly dependsOn?: readonly RequirementRef[]
-  readonly requiredBy?: readonly RequirementRef[]
+  readonly authorityFor?: readonly OntologyAuthorityRef[]
+  readonly dependsOn?: readonly OntologyNeighborRef[]
+  readonly requiredBy?: readonly OntologyNeighborRef[]
   readonly project: string
   readonly kind: QueryNodeKind
   readonly id: string

@@ -63,7 +63,7 @@ function renderFilterBar() {
   const bar = document.getElementById("filterBar");
   if (!bar) return;
   if (bar.childElementCount !== ALIGNMENT_FILTERS.length) {
-    bar.innerHTML = ALIGNMENT_FILTERS.map(([k, lbl]) => \`<button type="button" class="chip \${CHIP_TONE[k] || ""}" data-flt="\${k}" aria-pressed="false"><span class="chip-track" aria-hidden="true"><span class="chip-thumb"></span></span><span>\${lbl}</span><span class="chip-count" data-flt-count="\${k}">0</span></button>\`).join("");
+    bar.innerHTML = ALIGNMENT_FILTERS.map(([k, lbl]) => \`<button type="button" class="lc-chip chip \${CHIP_TONE[k] || ""}" data-flt="\${k}" aria-pressed="false" aria-checked="false"><span class="lc-chip-track chip-track" aria-hidden="true"><span class="lc-chip-thumb chip-thumb"></span></span><span>\${lbl}</span><span class="lc-chip-count chip-count" data-flt-count="\${k}">0</span></button>\`).join("");
     bar.querySelectorAll("[data-flt]").forEach(b => b.addEventListener("click", () => {
       if (b.disabled) return;
       stateFilter = b.dataset.flt;
@@ -77,6 +77,7 @@ function renderFilterBar() {
     const cnt = countFacetMatches({ stateFilter: k });
     b.classList.toggle("active", on);
     b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.setAttribute("aria-checked", on ? "true" : "false");
     b.disabled = k !== "all" && !on && cnt === 0;
     const cntEl = b.querySelector("[data-flt-count]");
     if (cntEl) cntEl.textContent = String(cnt);
@@ -94,7 +95,7 @@ function renderReviewFilterGroup(barId, filters, active, facetKey, onPick) {
   const bar = document.getElementById(barId);
   if (!bar) return;
   if (bar.childElementCount !== filters.length) {
-    bar.innerHTML = filters.map(([k, lbl]) => \`<button type="button" class="chip \${CHIP_TONE[k] || ""}" data-rflt="\${k}" aria-pressed="false"><span class="chip-track" aria-hidden="true"><span class="chip-thumb"></span></span><span>\${lbl}</span><span class="chip-count" data-rflt-count="\${k}">0</span></button>\`).join("");
+    bar.innerHTML = filters.map(([k, lbl]) => \`<button type="button" class="lc-chip chip \${CHIP_TONE[k] || ""}" data-rflt="\${k}" aria-pressed="false" aria-checked="false"><span class="lc-chip-track chip-track" aria-hidden="true"><span class="lc-chip-thumb chip-thumb"></span></span><span>\${lbl}</span><span class="lc-chip-count chip-count" data-rflt-count="\${k}">0</span></button>\`).join("");
     bar.querySelectorAll("[data-rflt]").forEach(b => b.addEventListener("click", () => {
       if (b.disabled) return;
       onPick(b.dataset.rflt);
@@ -108,6 +109,7 @@ function renderReviewFilterGroup(barId, filters, active, facetKey, onPick) {
     const cnt = countFacetMatches({ [facetKey]: k });
     b.classList.toggle("active", on);
     b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.setAttribute("aria-checked", on ? "true" : "false");
     b.disabled = k !== "all" && !on && cnt === 0;
     const cntEl = b.querySelector("[data-rflt-count]");
     if (cntEl) cntEl.textContent = String(cnt);
@@ -184,6 +186,7 @@ function renderFilterBadge() {
   if (ai) {
     const aiCnt = countFacetMatches({ aiDraftOnly: true });
     ai.setAttribute("aria-pressed", aiDraftOnly ? "true" : "false");
+    ai.setAttribute("aria-checked", aiDraftOnly ? "true" : "false");
     ai.classList.toggle("active", aiDraftOnly);
     ai.disabled = !aiDraftOnly && aiCnt === 0;
     const cntEl = document.getElementById("aiDraftFilterCount");
@@ -213,6 +216,11 @@ function renderCanvasProjectLockup() {
   if (tpl && tpl.content) {
     host.innerHTML = "";
     host.appendChild(tpl.content.cloneNode(true));
+    const lockup = host.querySelector(".lc-lockup");
+    if (lockup) {
+      lockup.style.setProperty("--lc-size", "44px");
+      lockup.style.setProperty("--lc-gap", "13px");
+    }
     return;
   }
   const symId = "bm-" + slug;
@@ -220,7 +228,7 @@ function renderCanvasProjectLockup() {
     ? \`<svg class="lc-lockup__mark" viewBox="0 0 32 32" aria-hidden="true"><use href="#\${esc(symId)}"/></svg>\`
     : "";
   const label = systemDisplayName(sys);
-  host.innerHTML = \`<span class="lc-lockup" aria-label="\${esc(label)}">\${markHtml}<span class="lc-lockup__word">\${esc(label)}</span></span>\`;
+  host.innerHTML = \`<span class="lc-lockup" style="--lc-size:44px;--lc-gap:13px;" aria-label="\${esc(label)}">\${markHtml}<span class="lc-lockup__word">\${esc(label)}</span></span>\`;
 }
 
 /** Renders centered architectural column headers (PRQ / EPI / UC / SRQ) directly above each column. */
@@ -244,7 +252,7 @@ function renderTierFilterBar() {
   if (bar.dataset.tierSig !== keySig) {
     bar.dataset.tierSig = keySig;
     bar.innerHTML = present.map(([t, name, title]) =>
-      \`<button type="button" class="tier-col-head tier-\${t.toLowerCase()}" data-tier-flt="\${t}" aria-pressed="true" title="Show or hide all \${esc(title)}"><span class="tch-code">\${t}</span><span class="tch-name">\${esc(name)}</span><span class="tch-count" data-tier-count="\${t}">0</span></button>\`
+      \`<button type="button" class="lc-column-head tier-col-head tier-\${t.toLowerCase()}" data-kind="\${t.toLowerCase()}" data-tier-flt="\${t}" aria-pressed="true" title="Show or hide all \${esc(title)}"><span class="lc-column-code tch-code">\${t}</span><span class="lc-column-name tch-name">\${esc(name)}</span><span class="lc-count tch-count" data-tier-count="\${t}">0</span></button>\`
     ).join("");
     bar.querySelectorAll("[data-tier-flt]").forEach(btn => btn.addEventListener("click", () => {
       const tier = btn.dataset.tierFlt;

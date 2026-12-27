@@ -20,8 +20,12 @@ const rows = [{ id: link.provider, project: "a" }, { id: link.consumer, project:
 
 /** The requirements the ontology of a test may link to. */
 function referencesOf(
-  requirements: readonly { id: string; project: string }[],
-  extra: { visions?: readonly { id: string; project: string }[]; prqs?: readonly { id: string; project: string }[] } = {},
+  requirements: readonly { id: string; project: string; serves?: readonly string[] }[],
+  extra: {
+    visions?: readonly { id: string; project: string }[]
+    prqs?: readonly { id: string; project: string }[]
+    ucs?: readonly { id: string; project: string }[]
+  } = {},
 ): OntologyReferences {
   const toMap = (refs: readonly { id: string; project: string }[]) => {
     const map = new Map<string, { id: string; project: string } | null>()
@@ -29,10 +33,17 @@ function referencesOf(
     for (const ref of refs) map.set(ref.id, map.has(ref.id) ? null : ref)
     return map
   }
+  const srqServes = new Map<string, readonly string[]>()
+  for (const ref of requirements) {
+    if (srqServes.has(ref.id)) srqServes.delete(ref.id)
+    else if (ref.serves) srqServes.set(ref.id, ref.serves)
+  }
   return {
     srqs: toMap(requirements),
     visions: toMap(extra.visions ?? []),
     prqs: toMap(extra.prqs ?? []),
+    ...(extra.ucs ? { ucs: toMap(extra.ucs) } : {}),
+    ...(srqServes.size ? { srqServes } : {}),
   }
 }
 
@@ -128,6 +139,7 @@ test("supports structured avoid terms and optional vision/PRQ links on concepts"
   const concept = {
     id: "tool-a",
     label: "tool-a",
+    scope: "workspace" as const,
     avoid: ["Tool-A", "TOOL-A"],
     definition: "A tool concept.",
     visions: ["VIS-A-001"],
@@ -136,6 +148,7 @@ test("supports structured avoid terms and optional vision/PRQ links on concepts"
   const index = indexOf({ version: 1, concepts: [concept], dependsOn: [] }, referencesOf(rows, extra))
   const view = queryOntology(index, "VIS-A-001")
   assert.equal(view.concepts.length, 1)
+  assert.equal(view.concepts[0]!.scope, "workspace")
   assert.deepEqual(view.concepts[0]!.avoid, ["Tool-A", "TOOL-A"])
   assert.deepEqual(view.concepts[0]!.visions, ["VIS-A-001"])
   assert.deepEqual(view.concepts[0]!.prqs, ["PRQ-A-001"])
@@ -148,6 +161,47 @@ test("supports structured avoid terms and optional vision/PRQ links on concepts"
     diagnosticsOf({ version: 1, concepts: [{ ...concept, visions: ["VIS-Z-999"] }], dependsOn: [] }, referencesOf(rows, extra)).join("; "),
     /unknown VIS/i,
   )
+})
+
+test("validates explicit concept scope and requires scope whenever avoid is set", t => {
+  const scopedConcept = {
+    id: "game-term",
+    label: "Player",
+    scope: ["a", "b"],
+    avoid: ["user"],
+    definition: "A human participant in projects a and b.",
+    srqs: ["SRQ-A-001"],
+  }
+  const index = indexOf({ version: 1, concepts: [scopedConcept], dependsOn: [] }, referencesOf(rows))
+  assert.deepEqual(index.concepts.get("game-term")!.scope, ["a", "b"])
+
+  const missingScope = diagnosticsOf(
+    { version: 1, concepts: [{ id: "x", label: "X", avoid: ["bad"], definition: "Missing scope." }], dependsOn: [] },
+    referencesOf(rows),
+  )
+  assert.match(missingScope.join("; "), /concepts\[0\]\.scope: explicit scope .* required when avoid is set/)
+
+  for (const [badScope, pattern] of [
+    ["local", /expected "workspace" or a non-empty list/],
+    [[], /expected "workspace" or a non-empty list/],
+    [["a", "a"], /unique project IDs in scope/],
+    [["missing"], /concepts\[0\]\.scope\[0\]: unknown project missing/],
+  ] as const) {
+    const diags = diagnosticsOf(
+      { version: 1, concepts: [{ ...scopedConcept, scope: badScope }], dependsOn: [] },
+      referencesOf(rows),
+    )
+    assert.match(diags.join("; "), pattern)
+  }
+
+  const { root, cli } = makeOntologyWorkspace(t, {
+    graph: { version: 1, concepts: [scopedConcept], dependsOn: [] },
+  })
+  const out = spawnSync(process.execPath, [cli, "ontology", "--root", root, "game-term"], { encoding: "utf8" })
+  assert.equal(out.status, 0, out.stderr)
+  assert.match(out.stdout, /Scope a, b/)
+  const jsonOut = spawnSync(process.execPath, [cli, "ontology", "--root", root, "game-term", "--json"], { encoding: "utf8" })
+  assert.deepEqual(JSON.parse(jsonOut.stdout).concepts[0].scope, ["a", "b"])
 })
 
 /**
@@ -372,4 +426,159 @@ test("Cockpit SRQ detail window names the problems of a broken ontology", t => {
   const text = ontCard.textContent || ""
   assert.match(text, /invalid/)
   assert.match(text, /unknown SRQ SRQ-M-404/)
+})
+
+test("SRQ-REQ-082 validates authority, ucs with Serves alignment, and edge contract invariants", () => {
+  const richRows = [
+    { id: "SRQ-A-001", project: "a", serves: ["UC-A-001"] },
+    { id: "SRQ-B-003", project: "b", serves: ["UC-B-001"] },
+  ]
+  const ucs = [
+    { id: "UC-A-001", project: "a" },
+    { id: "UC-B-001", project: "b" },
+    { id: "UC-B-002", project: "b" },
+  ]
+  const refs = referencesOf(richRows, { ucs })
+  const validConcept = {
+    id: "land",
+    label: "Branch landing",
+    definition: "Integrate work.",
+    scope: ["a", "b"],
+    authority: "SRQ-A-001",
+    ucs: ["UC-A-001"],
+    srqs: ["SRQ-A-001"],
+  }
+  const validEdge = {
+    consumer: "SRQ-B-003",
+    provider: "SRQ-A-001",
+    contract: "Must verify clean branch landing before reporting completion",
+  }
+  const index = indexOf({ version: 1, concepts: [validConcept], dependsOn: [validEdge] }, refs)
+  assert.equal(index.concepts.get("land")!.authority, "SRQ-A-001")
+  assert.deepEqual(index.concepts.get("land")!.ucs, ["UC-A-001"])
+  assert.equal(index.edges[0]!.contract, validEdge.contract)
+  assert.deepEqual(queryOntology(index, "UC-A-001").concepts.map(c => c.id), ["land"])
+
+  // A concept with ucs and no srqs yet is valid.
+  const emptySrqs = validateOntology(
+    { version: 1, concepts: [{ id: "planned", label: "Planned", definition: "Not linked to SRQs yet.", ucs: ["UC-B-002"] }], dependsOn: [] },
+    refs,
+  )
+  assert.equal(emptySrqs.valid, true)
+
+  // Authority failures: non-string/empty, unknown, ambiguous, not in concept.srqs, outside project-list scope.
+  for (const [patch, pattern] of [
+    [{ authority: "" }, /concepts\[0\]\.authority: invalid authority/],
+    [{ authority: 42 }, /concepts\[0\]\.authority: invalid authority/],
+    [{ authority: "SRQ-Z-999" }, /concepts\[0\]\.authority: unknown authority SRQ SRQ-Z-999/],
+    [{ authority: "SRQ-B-003" }, /concepts\[0\]\.authority: authority SRQ-B-003 must be present in srqs/],
+    [{ scope: ["b"], authority: "SRQ-A-001" }, /concepts\[0\]\.authority: authority SRQ-A-001 belongs to project a outside scope/],
+  ] as const) {
+    assert.match(
+      diagnosticsOf({ version: 1, concepts: [{ ...validConcept, ...patch }], dependsOn: [] }, refs).join("; "),
+      pattern,
+    )
+  }
+  assert.match(
+    diagnosticsOf(
+      { version: 1, concepts: [validConcept], dependsOn: [] },
+      referencesOf([...richRows, richRows[0]!], { ucs }),
+    ).join("; "),
+    /ambiguous authority SRQ SRQ-A-001/,
+  )
+
+  // UCs failures: empty array, duplicate, non-UC prefix, unknown, ambiguous, Serves mismatch, reserved uc- alias.
+  for (const [patch, pattern] of [
+    [{ ucs: [] }, /concepts\[0\]\.ucs: expected a non-empty ucs array/],
+    [{ ucs: ["UC-A-001", "UC-A-001"] }, /concepts\[0\]\.ucs: expected unique UCs/],
+    [{ ucs: ["PRQ-A-001"] }, /concepts\[0\]\.ucs\[0\]: invalid UC PRQ-A-001/],
+    [{ ucs: ["UC-Z-999"] }, /concepts\[0\]\.ucs\[0\]: unknown UC UC-Z-999/],
+    [{ ucs: ["UC-B-001"] }, /concepts\[0\]\.ucs: SRQ SRQ-A-001 serves none of the declared ucs/],
+    [{ aliases: ["UC-A-001"] }, /concepts\[0\]: ambiguous term uc-a-001/],
+  ] as const) {
+    assert.match(
+      diagnosticsOf({ version: 1, concepts: [{ ...validConcept, ...patch }], dependsOn: [] }, refs).join("; "),
+      pattern,
+    )
+  }
+  assert.match(
+    diagnosticsOf(
+      { version: 1, concepts: [validConcept], dependsOn: [] },
+      referencesOf(richRows, { ucs: [...ucs, ucs[0]!] }),
+    ).join("; "),
+    /concepts\[0\]\.ucs\[0\]: ambiguous UC UC-A-001/,
+  )
+
+  // Edge contract failures: empty, whitespace-only, non-string.
+  for (const badContract of ["", "   ", 123, null]) {
+    assert.match(
+      diagnosticsOf(
+        { version: 1, concepts: [validConcept], dependsOn: [{ ...validEdge, contract: badContract }] },
+        refs,
+      ).join("; "),
+      /dependsOn\[0\]\.contract: expected a non-empty contract string/,
+    )
+  }
+})
+
+test("SRQ-REQ-082 CLI ontology, show, and Cockpit display authority, ucs, and edge contracts", t => {
+  const contract = "Consumer must read clean branch state from SRQ-A-001"
+  const richGraph = {
+    version: 1,
+    concepts: [
+      { ...first, scope: "workspace", authority: "SRQ-A-001", ucs: ["UC-A-001"] },
+      second,
+    ],
+    dependsOn: [{ ...link, contract }],
+  }
+  const { root, cli } = makeOntologyWorkspace(t, { graph: richGraph })
+  withPrqAndUc(root)
+
+  const run = (...args: string[]) =>
+    spawnSync(process.execPath, [cli, ...args, "--root", root], { encoding: "utf8" })
+
+  // Valid against real workspace UC files and SRQ Serves column.
+  const check = run("ontology", "--check")
+  assert.equal(check.status, 0, check.stderr)
+
+  // Lookup by UC ID and text rendering of Authority, UCs, and edge contract.
+  const byUc = run("ontology", "UC-A-001")
+  assert.equal(byUc.status, 0, byUc.stderr)
+  assert.match(byUc.stdout, /Authority SRQ-A-001/)
+  assert.match(byUc.stdout, /UCs UC-A-001/)
+  assert.match(byUc.stdout, new RegExp(`SRQ-B-003 depends on SRQ-A-001 — ${contract}`))
+
+  // `reqcoon show` names canonical authority concepts and edge contracts in JSON and text.
+  const showJson = JSON.parse(run("show", "SRQ-A-001", "SRQ-B-003", "--json").stdout)
+  const [provider, consumer] = showJson.items
+  assert.deepEqual(provider.authorityFor, [{ id: "land", label: "Branch landing" }])
+  assert.equal(consumer.authorityFor, undefined)
+  assert.deepEqual(provider.requiredBy, [{ id: "SRQ-B-003", project: "b", contract }])
+  assert.deepEqual(consumer.dependsOn, [{ id: "SRQ-A-001", project: "a", contract }])
+
+  const showProviderText = run("show", "SRQ-A-001").stdout
+  assert.match(showProviderText, /Authority for: Branch landing \[land\]/)
+  assert.match(showProviderText, new RegExp(`Required by: SRQ-B-003 \\[b\\] — ${contract}`))
+  const showConsumerText = run("show", "SRQ-B-003").stdout
+  assert.doesNotMatch(showConsumerText, /Authority for:/)
+  assert.match(showConsumerText, new RegExp(`Depends on: SRQ-A-001 \\[a\\] — ${contract}`))
+
+  // Cockpit SRQ detail card displays authority marker and edge contract.
+  const window = renderCockpitInDom(root)
+  const srqOpen = window.document.querySelector('.node-card[data-kind="SRQ"][data-id="SRQ-A-001"] .node-open')
+  assert.ok(srqOpen)
+  click(window, srqOpen)
+  const ontCard = window.document.querySelector('[data-srq-ontology="SRQ-A-001"]')
+  const cardText = ontCard?.textContent || ""
+  assert.match(cardText, /Branch landing \(authority\)/)
+  assert.match(cardText, new RegExp(contract))
+
+  // Real workspace rejection when SRQ Serves no longer matches concept.ucs.
+  writeFileSync(
+    join(root, "a/.specify/system-requirements/spec.md"),
+    "| SRQ-A-001 | Do work | Test | UC-A-999 | implemented |\n",
+  )
+  const mismatch = run("ontology", "--check")
+  assert.equal(mismatch.status, 1)
+  assert.match(mismatch.stderr, /SRQ SRQ-A-001 serves none of the declared ucs/)
 })

@@ -168,16 +168,22 @@ function syncCameraHighlight(skipSticky = false) {
     const isActive = k === camFocusKey;
     const dt = tierOf(k);
     el.classList.toggle("cam-active", isActive);
+    el.classList.toggle("is-active", isActive);
     el.classList.toggle("selected", focusActive && isActive);
+    el.classList.toggle("is-selected", focusActive && isActive);
     el.classList.toggle("dim-near", dt === 1);
+    el.classList.toggle("is-dim-near", dt === 1);
     el.classList.toggle("dim-far", dt >= 2);
+    el.classList.toggle("is-dim-far", dt >= 2);
   });
   if (typeof syncEdgeLayerOrder === "function") syncEdgeLayerOrder(svg, focusActive, tierOf);
   const groupKey = camFocusKey && (model.groupByKey.has(camFocusKey) ? camFocusKey : (model.parentOf.get(camFocusKey) && model.groupByKey.has(model.parentOf.get(camFocusKey)) ? model.parentOf.get(camFocusKey) : null));
   svg.querySelectorAll("[data-group-key]").forEach(el => {
     const gk = el.getAttribute("data-group-key");
     el.classList.toggle("cam-active", gk === groupKey);
+    el.classList.toggle("is-active", gk === groupKey);
     el.classList.toggle("dim-far", focusActive && tierOf(gk) >= 2);
+    el.classList.toggle("is-dim-far", focusActive && tierOf(gk) >= 2);
   });
 }
 

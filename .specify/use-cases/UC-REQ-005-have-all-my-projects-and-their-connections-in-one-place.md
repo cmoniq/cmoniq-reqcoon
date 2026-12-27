@@ -38,7 +38,7 @@ The project has requirements in Markdown pages.
 2. reqcoon reads its requirements.
 3. reqcoon shows the project with its requirements and its registered connections (dependencies with reasons, documentation links, and connected rizzstructions instructions).
 4. The developer looks up a shared term or requirement to see which requirements depend on each other across projects.
-5. The developer selects an item, and sees only what is connected to it.
+5. The developer selects a node in the graph, and reqcoon keeps all visible nodes on the canvas while showing the connected lineage at full opacity, dimming sibling nodes lightly, and dimming other branches more strongly.
 
 ## Alternative flows
 

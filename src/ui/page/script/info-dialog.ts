@@ -45,15 +45,15 @@ function renderInfoDialogView() {
   const active = reg.byId.get(activeId);
   if (!active) return;
 
-  const crumbs = ['<button type="button" class="info-crumb" data-crumb-idx="0">' + esc(reg.project) + "</button>"];
+  const crumbs = ['<button type="button" class="lc-info-crumb info-crumb" data-crumb-idx="0">' + esc(reg.project) + "</button>"];
   infoTrail.forEach((id, idx) => {
     const item = reg.byId.get(id);
     if (!item) return;
-    crumbs.push('<span class="info-crumb-sep" aria-hidden="true">/</span>');
+    crumbs.push('<span class="lc-info-crumb-sep info-crumb-sep" aria-hidden="true">/</span>');
     if (idx === infoTrail.length - 1) {
-      crumbs.push('<span class="info-crumb is-current" aria-current="page">' + esc(item.name) + "</span>");
+      crumbs.push('<span class="lc-info-crumb info-crumb is-current" aria-current="page">' + esc(item.name) + "</span>");
     } else {
-      crumbs.push('<button type="button" class="info-crumb" data-crumb-idx="' + idx + '">' + esc(item.name) + "</button>");
+      crumbs.push('<button type="button" class="lc-info-crumb info-crumb" data-crumb-idx="' + idx + '">' + esc(item.name) + "</button>");
     }
   });
   crumbsEl.innerHTML = crumbs.join("");
@@ -66,7 +66,7 @@ function renderInfoDialogView() {
       + children.map(c =>
         '<li><button type="button" class="lc-part-link" data-drill-id="' + esc(c.id) + '">'
         + '<span class="lc-part-mini" aria-hidden="true">' + c.miniHtml + "</span>"
-        + '<span class="lc-part-copy"><span class="lc-part-head"><span class="lc-part-name">' + esc(c.name) + '</span><span class="info-core-id">' + esc(c.coreComponent) + "</span></span>"
+        + '<span class="lc-part-copy"><span class="lc-part-head"><span class="lc-part-name">' + esc(c.name) + '</span><span class="lc-specimen-core info-core-id">' + esc(c.coreComponent) + "</span></span>"
         + '<span class="lc-part-role">' + esc(c.summary) + "</span></span>"
         + '<span class="lc-part-go" aria-hidden="true">›</span></button></li>'
       ).join("")
@@ -84,7 +84,7 @@ function renderInfoDialogView() {
     + '<p class="lc-specimen-hint">' + esc(hintText) + "</p>"
     + "</div>"
     + '<div class="lc-info-explain-pane">'
-    + '<div class="lc-info-meta-row"><span class="info-core-id">' + esc(active.coreComponent) + '</span><span class="info-anchor">' + esc(active.anchor) + "</span></div>"
+    + '<div class="lc-info-meta-row"><span class="lc-specimen-core info-core-id">' + esc(active.coreComponent) + '</span><span class="lc-specimen-anchor info-anchor">' + esc(active.anchor) + "</span></div>"
     + '<p class="lc-info-prose">' + esc(active.explanation) + "</p>"
     + partsHtml
     + "</div></div>";

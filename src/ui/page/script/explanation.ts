@@ -21,7 +21,8 @@ export const SCRIPT_EXPLANATION = `function partialParts(verification) {
 }
 
 function explainBoxHtml(tone, iconId, bodyHtml) {
-  return \`<div class="explain-box \${tone}"><svg class="explain-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#\${iconId}"/></svg><div class="explain-copy">\${bodyHtml}</div></div>\`;
+  const toneAttr = tone === "aigen" ? ' data-tone="draft"' : "";
+  return \`<div class="lc-explain-box explain-box \${tone}"\${toneAttr}><svg class="lc-icon explain-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#\${iconId}"/></svg><div class="explain-copy">\${bodyHtml}</div></div>\`;
 }
 
 function srqStatusExplanation(s) {

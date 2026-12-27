@@ -1,6 +1,6 @@
-import type { RecordsAuditReportRecord, RecordsSnapshotNode } from "../records/model.js"
+import type { RecordsSemanticAuditRecord, RecordsSnapshotNode } from "../records/model.js"
 import type { RecordsHumanAlignmentReviewRecord } from "../records/review-model.js"
-import type { WorkspaceRecords } from "../records/workspace-records.js"
+import { allSemanticAudits, type WorkspaceRecords } from "../records/workspace-records.js"
 import { findSnapshotRequirementNode, requirementNodeMatchesCurrent } from "./audit-freshness.js"
 import { combineFileHashes } from "./hash.js"
 import type { FileHashEntry, HumanReviewRecord, HumanReviewStatus } from "./types.js"
@@ -107,22 +107,26 @@ export function auditState(
   current: CurrentRequirementFiles,
 ): RequirementAudit | undefined {
   if (!records?.available) return undefined
-  const report = newestAudit(records.auditReports, srqId)
+  const audits = allSemanticAudits(records)
+  const report = newestAudit(audits, srqId)
   if (!report) return undefined
   const hashes = auditHashes(report, srqId)
-  const auditedSnapshotNode = findSnapshotRequirementNode(
-    records.systemVersions,
-    report.systemVersionId,
-    srqId,
-  )
+  const auditedSnapshotNode =
+    report.systemVersionId !== undefined
+      ? findSnapshotRequirementNode(records.systemVersions, report.systemVersionId, srqId)
+      : undefined
   return {
     srq: srqId,
+    kind: report.kind,
     verdict: report.result,
     confidence: report.confidence,
     auditedAt: report.auditedAt,
     agent: report.auditor,
+    ...(report.model ? { model: report.model } : {}),
+    ...(report.kind === "session-audit" && report.sessionId ? { sessionId: report.sessionId } : {}),
+    ...(report.kind === "session-audit" && report.requestId ? { requestId: report.requestId } : {}),
     reasoning: report.evidence,
-    differences: differenceStates(records.auditReports, srqId, report),
+    differences: differenceStates(audits, srqId, report),
     srqHash: hashes.srqHash,
     implHash: hashes.implHash,
     testHash: hashes.testHash,
@@ -139,9 +143,9 @@ export function auditState(
  * `gone`: it was reported once and is not there any more.
  */
 function differenceStates(
-  reports: readonly RecordsAuditReportRecord[],
+  reports: readonly RecordsSemanticAuditRecord[],
   srqId: string,
-  newest: RecordsAuditReportRecord,
+  newest: RecordsSemanticAuditRecord,
 ): ReqoncileDifference[] {
   const open = newest.differences.map(
     (difference): ReqoncileDifference => ({
@@ -196,10 +200,10 @@ function newestReview(
  * the chain it looked at.
  */
 function newestAudit(
-  reports: readonly RecordsAuditReportRecord[],
+  reports: readonly RecordsSemanticAuditRecord[],
   srqId: string,
-): RecordsAuditReportRecord | undefined {
-  let newest: RecordsAuditReportRecord | undefined
+): RecordsSemanticAuditRecord | undefined {
+  let newest: RecordsSemanticAuditRecord | undefined
   for (const report of reports) {
     if (!coversNode(report, srqId)) continue
     if (!newest || report.auditedAt > newest.auditedAt) newest = report
@@ -208,14 +212,14 @@ function newestAudit(
 }
 
 /** Whether a report covers a requirement. */
-function coversNode(report: RecordsAuditReportRecord, srqId: string): boolean {
+function coversNode(report: RecordsSemanticAuditRecord, srqId: string): boolean {
   if (report.startNode === srqId) return true
   return report.nodes.some((node) => node.kind === "requirement" && node.id === srqId)
 }
 
 /** The hashes of the nodes of an audit, as the cockpit counts them. */
 function auditHashes(
-  report: RecordsAuditReportRecord,
+  report: RecordsSemanticAuditRecord,
   srqId: string,
 ): {
   srqHash: string
@@ -260,7 +264,7 @@ function auditHashes(
  * requirement.
  */
 function auditMatchesCurrent(
-  report: RecordsAuditReportRecord,
+  report: RecordsSemanticAuditRecord,
   current: CurrentRequirementFiles,
   srqId: string,
   auditedSnapshotNode: RecordsSnapshotNode | undefined,
@@ -307,7 +311,7 @@ function auditMatchesCurrent(
  * the audit did not look at it.
  */
 function auditChanges(
-  report: RecordsAuditReportRecord,
+  report: RecordsSemanticAuditRecord,
   current: CurrentRequirementFiles,
   srqId: string,
   auditedSnapshotNode: RecordsSnapshotNode | undefined,

@@ -16,14 +16,14 @@ test("the section info triggers power a v1.4.0 breadcrumb drill-down dialog with
   assert.match(html, /id="themeToggleBtn"[\s\S]{0,1400}id="infoBtn"/)
   assert.match(html, /id="infoBtn"[^>]*data-info-section="Main Canvas"[^>]*aria-haspopup="dialog"[^>]*aria-expanded="false"/)
   assert.match(html, /id="projectsInfoBtn"[^>]*data-info-section="Projects Drawer"[^>]*aria-haspopup="dialog"[^>]*aria-expanded="false"/)
-  assert.match(html, /class="info-trigger float-win-info"[^>]*data-info-section="Detail Window"[^>]*aria-haspopup="dialog"[^>]*aria-expanded="false"/)
+  assert.match(html, /class="[^"]*\binfo-trigger\b[^"]*\bfloat-win-info\b"[^>]*data-info-section="Detail Window"[^>]*aria-haspopup="dialog"[^>]*aria-expanded="false"/)
   assert.match(html, /id="infoLayer"[^>]*hidden/)
   assert.match(html, /role="dialog" aria-modal="true"/)
 
   // Breadcrumb header starting with project name + Back control + JSON flavor registry.
   const layer = html.slice(html.indexOf('id="infoLayer"'), html.indexOf('id="toast"'))
   assert.match(layer, /id="infoBackBtn"[^>]*hidden/)
-  assert.match(layer, /id="infoDialogTitle" class="info-breadcrumbs"/)
+  assert.match(layer, /id="infoDialogTitle" class="[^"]*\binfo-breadcrumbs\b"/)
   assert.match(layer, /Reqcoon[\s\S]{0,160}Main Canvas/)
   assert.ok(!layer.includes("The Cockpit in names"), "the old monolithic title must be gone")
   assert.match(layer, /id="reqcoonInfoRegistry"/)

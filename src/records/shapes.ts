@@ -8,10 +8,10 @@ import type {
   RecordsTestResult,
 } from "./model.js"
 import type { RecordsIssue } from "./errors.js"
-import { checkAuditReportShape } from "./audit-report-shape.js"
+import { checkAuditReportShape, checkSessionAuditShape } from "./audit-report-shape.js"
 import { isFilledString, isNumberInRange, isRecordObject, isTimestamp } from "./shape-helpers.js"
 
-export { checkAuditReportShape } from "./audit-report-shape.js"
+export { checkAuditReportShape, checkSessionAuditShape } from "./audit-report-shape.js"
 export {
   checkAuditPhaseReviewsShape,
   checkCodeQualityReviewsShape,

@@ -36,7 +36,7 @@
 - **Why** — Two orthogonal status sets · Zero-config local SQLite & JSON manifests · Concept-aware search & text hashes · Strictly read-only MCP bridge → [more](#why-reqcoon)
 - **Better with** — <img src="./assets/companions/rattorney.svg" alt="" width="20" height="20" align="absmiddle" /> rattorney · <img src="./assets/companions/reqflect.svg" alt="" width="20" height="20" align="absmiddle" /> reqflect · <img src="./assets/companions/tracehound.svg" alt="" width="20" height="20" align="absmiddle" /> tracehound → [gains](#better-with-cmoniq)
 - **Start** — `npm install -g @cmoniq/cmoniq-reqcoon` then `reqcoon report --json` → [Get Started](#get-started)
-- **Surface** — `reqcoon report` · `reqcoon search` · `reqcoon show <ID...>` · `reqcoon ontology` · `reqcoon test` · `reqcoon ui` / `cockpit` · `reqcoon mcp --readonly` / `bridge` · `reqcoon propose` · `reqcoon config migrate` · `reqcoon init` / `uninstall` · `reqcoon-records` / `reqcoon-records-access` → [Interface Surface](#interface-surface)
+- **Surface** — `reqcoon report` · `reqcoon search` · `reqcoon show <ID...>` · `reqcoon ontology` · `reqcoon test` · `reqcoon ui` / `cockpit` · `reqcoon mcp --readonly` / `bridge` · `reqcoon propose` · `reqcoon session-audit` · `reqcoon config migrate` · `reqcoon init` / `uninstall` · `reqcoon-records` / `reqcoon-records-access` → [Interface Surface](#interface-surface)
 <!-- /generated -->
 
 <!-- diagram-spec: ./assets/architecture.json -->
@@ -125,6 +125,21 @@ reqcoon show SRQ-APP-001 --chain --tests           # 4. Inspect full VIS -> PRQ 
 reqcoon ui                                         # 5. Open the interactive Topology Cockpit
 ```
 
+### MCP Client Config
+
+Add `reqcoon mcp --readonly` (`io.github.cmoniq/reqcoon`) to your MCP client configuration for strictly read-only requirement lookups:
+
+```json
+{
+  "mcpServers": {
+    "reqcoon": {
+      "command": "reqcoon",
+      "args": ["mcp", "--readonly"]
+    }
+  }
+}
+```
+
 > [!TIP]
 > Ready to wire a project manifest, configure `.reqcoon/ontology.json`, or connect the read-only MCP bridge? See the **[5-Minute Quickstart](docs/quickstart.md)** for a copy-paste agent prompt and core recipes.
 
@@ -140,6 +155,7 @@ reqcoon ui                                         # 5. Open the interactive Top
 | `reqcoon ui` / `cockpit` | Serve the interactive Topology Cockpit UI or export a standalone static HTML cockpit |
 | `reqcoon mcp --readonly` / `bridge` | Run the strictly read-only JSON-RPC MCP server or CLI bridge for coding agents |
 | `reqcoon propose` | Submit a wording-change proposal (`--target`, `--text`, `--reason`) for human decision |
+| `reqcoon session-audit` | Record an interactive post-implementation `session-audit` stand-in (`--node`, `--result`, `--confidence`, `--evidence`, `--input`, `--dry-run`, `--json`) |
 | `reqcoon config migrate` | Plan or apply migration from legacy TOML manifests to pure JSON (`--apply`) |
 | `reqcoon init` / `uninstall` | Register `reqcoon` and its MCP agent permissions in `cmoniq-tools.json`, install or remove its compiled IDE skills |
 | `reqcoon-records` / `reqcoon-records-access` | Snapshot system versions, manage access credentials, and serve or sync the records store |

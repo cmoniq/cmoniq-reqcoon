@@ -4,6 +4,8 @@ import type {
   RecordsAuditReportRecord,
   RecordsRecord,
   RecordsReleaseNotesRecord,
+  RecordsSemanticAuditRecord,
+  RecordsSessionAuditRecord,
   RecordsSystemVersionRecord,
   RecordsTestReportRecord,
 } from "./model.js"
@@ -42,6 +44,8 @@ export interface WorkspaceRecords {
   readonly requirementReviews: readonly RecordsHumanRequirementReviewRecord[]
   /** The reports of the audits. */
   readonly auditReports: readonly RecordsAuditReportRecord[]
+  /** Parallel interactive session audits acting as stand-ins for reqoncile audits (SRQ-REQ-095). */
+  readonly sessionAudits?: readonly RecordsSessionAuditRecord[]
   /** The reports of the test runs. */
   readonly testReports: readonly RecordsTestReportRecord[]
   /** The release notes of the versions. */
@@ -61,6 +65,7 @@ export function unavailableRecords(reason: string): WorkspaceRecords {
     alignmentReviews: [],
     requirementReviews: [],
     auditReports: [],
+    sessionAudits: [],
     testReports: [],
     releaseNotes: [],
     proposals: [],
@@ -131,6 +136,7 @@ export function groupRecords(records: readonly RecordsRecord[]): WorkspaceRecord
   const alignmentReviews: RecordsHumanAlignmentReviewRecord[] = []
   const requirementReviews: RecordsHumanRequirementReviewRecord[] = []
   const auditReports: RecordsAuditReportRecord[] = []
+  const sessionAudits: RecordsSessionAuditRecord[] = []
   const testReports: RecordsTestReportRecord[] = []
   const releaseNotes: RecordsReleaseNotesRecord[] = []
   const proposals: RecordsProposalRecord[] = []
@@ -148,6 +154,9 @@ export function groupRecords(records: readonly RecordsRecord[]): WorkspaceRecord
         break
       case "audit-report":
         auditReports.push(record as RecordsAuditReportRecord)
+        break
+      case "session-audit":
+        sessionAudits.push(record as RecordsSessionAuditRecord)
         break
       case "test-report":
         testReports.push(record as RecordsTestReportRecord)
@@ -169,9 +178,17 @@ export function groupRecords(records: readonly RecordsRecord[]): WorkspaceRecord
     alignmentReviews,
     requirementReviews,
     auditReports,
+    sessionAudits,
     testReports,
     releaseNotes,
     proposals,
     proposalDecisions,
   }
+}
+
+/** All semantic audits (automated `audit-report` and parallel `session-audit` stand-ins). */
+export function allSemanticAudits(
+  records: Pick<WorkspaceRecords, "auditReports" | "sessionAudits">,
+): readonly RecordsSemanticAuditRecord[] {
+  return [...records.auditReports, ...(records.sessionAudits ?? [])]
 }

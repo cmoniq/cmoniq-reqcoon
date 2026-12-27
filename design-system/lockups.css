@@ -1,0 +1,252 @@
+/* ==========================================================================
+   SIMON'S ECOSYSTEM — LIGNE CLAIRE BRAND LOCKUPS (HTML + CSS)
+   Crisp unstroked neutral ink + fine inset-centered outline on colored
+   letters only (zero blur on dark/white text, uniform kerning, optical
+   vertical centering), matching the standalone SVG lockups 1:1.
+   Works on both Dark (default) and Light ([data-theme="light"] / body.light).
+   ========================================================================== */
+
+.lc-lockup {
+  --lc-ink: #2A221B;
+  --lc-outline-ink: #161310;
+  --lc-word-base: #EDE7DC;
+  --lc-word-muted: #9E9488;
+  --lc-gap: 9px;
+  --lc-size: 28px; /* Reqcoon UI header default (--text-3xl) */
+
+  /* Monocle glass tokens (Dark default vs Light/Plaque) */
+  --lc-monocle-glass: #28363D;
+  --lc-monocle-outer: #14110E;
+  --lc-monocle-gold: #F0C454;
+
+  /* IDE Adapter D-hub slate token */
+  --lc-hub-slate: #354656;
+
+  /* Redactor censor-bar pill tokens */
+  --lc-redact-bg: #161412;
+  --lc-redact-border: #5A5248;
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lc-gap);
+  font-family: var(--font-display, "Space Grotesk", system-ui, -apple-system, sans-serif);
+  font-size: var(--lc-size);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-kerning: normal;
+  font-feature-settings: "kern" 1;
+  line-height: 1;
+  color: var(--lc-word-base);
+  text-decoration: none;
+  white-space: nowrap;
+  user-select: none;
+}
+
+[data-theme="light"] .lc-lockup,
+body.light .lc-lockup {
+  --lc-outline-ink: #2A221B;
+  --lc-word-base: #2A221B;
+  --lc-word-muted: #7C7469;
+  --lc-monocle-glass: #DCEEF2;
+  --lc-monocle-outer: #2A221B;
+  --lc-monocle-gold: #E6B84C;
+  --lc-hub-slate: #23303B;
+  --lc-redact-bg: #23201D;
+  --lc-redact-border: #2A221B;
+}
+
+.lc-lockup--plaque {
+  --lc-outline-ink: #2A221B;
+  --lc-word-base: #2A221B;
+  --lc-word-muted: #7C7469;
+  --lc-monocle-glass: #DCEEF2;
+  --lc-monocle-outer: #2A221B;
+  --lc-monocle-gold: #E6B84C;
+  --lc-hub-slate: #23303B;
+  --lc-redact-bg: #23201D;
+  --lc-redact-border: #2A221B;
+  padding: 5px 13px 5px 7px;
+  background: #ECE3D0;
+  border: var(--contour-default, 2px) solid var(--lc-ink);
+  border-radius: var(--radius-plaque, 9px);
+  box-shadow: inset 0 1px 0 #FAF5E8, 2px 3px 0 rgba(18, 17, 14, 0.30);
+}
+
+[data-theme="light"] .lc-lockup--plaque,
+body.light .lc-lockup--plaque {
+  box-shadow: inset 0 1px 0 #FAF5E8, 2px 3px 0 rgba(46, 39, 29, 0.16);
+}
+
+.lc-lockup__mark {
+  display: block;
+  width: 1.28em;
+  height: 1.28em;
+  flex-shrink: 0;
+}
+
+.lc-lockup__word {
+  display: inline-flex;
+  align-items: baseline;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.022em currentColor;
+  stroke-linejoin: round;
+}
+
+/* Outer Ligne Claire Ink on colored letters ONLY — bold stroke painted behind solid fill
+   keeps letterforms strong and crisp without crowding against solid neighbors. */
+.lc-outlined {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.062em var(--lc-outline-ink);
+  stroke-linejoin: round;
+}
+
+/* Inline SVG custom motif glyphs */
+.lc-g-svg {
+  display: inline-block;
+  align-self: center;
+  height: 0.72em;
+  width: auto;
+  overflow: visible;
+}
+
+/* Reqcoon mask eyes: keep crisp raccoon-fur rim on Dark backgrounds so the bandit masks stand out */
+.lc-reqcoon-mask {
+  fill: #1A1714;
+  stroke: #D8D0C2;
+  stroke-width: 1.45;
+  stroke-linejoin: round;
+}
+[data-theme="light"] .lc-reqcoon-mask,
+body.light .lc-reqcoon-mask,
+.lc-lockup--plaque .lc-reqcoon-mask {
+  fill: #2A221B;
+  stroke: #2A221B;
+  stroke-width: 1.3;
+}
+
+/* Rattorney v2 inline SVG monocle theme bindings */
+.lc-monocle-glass { fill: var(--lc-monocle-glass); }
+.lc-monocle-outer { stroke: var(--lc-monocle-outer); }
+.lc-monocle-gold { stroke: var(--lc-monocle-gold); }
+.lc-monocle-lug { fill: var(--lc-monocle-gold); stroke: var(--lc-monocle-outer); }
+
+/* Per-project vibrant matte icon pigments (crisp on Dark & Light thanks to .lc-outlined!) */
+.lc-p-reqcoon-a { color: var(--lc-word-base); }
+.lc-p-reqcoon-b { color: var(--lc-word-muted); }
+
+.lc-p-squirrelevant-a { color: #D9753B; }
+.lc-p-squirrelevant-b { color: var(--lc-word-base); }
+
+.lc-p-quotapus-a { color: #EE80A4; }
+.lc-p-quotapus-b { color: var(--lc-word-base); }
+
+.lc-p-rizz-a { color: #F0C64A; }
+.lc-p-rizz-b { color: var(--lc-word-base); }
+
+.lc-p-reqoncile-a { color: #62B87E; }
+.lc-p-reqoncile-b { color: #D96B52; }
+
+.lc-p-reqflect-a { color: #E0B24C; }
+.lc-p-reqflect-b { color: #689DC2; }
+
+.lc-p-cmon-a { color: #EBBF4E; }
+.lc-p-cmon-b { color: var(--lc-word-base); }
+
+.lc-p-adapter-i { color: #D98A4E; }
+.lc-p-adapter-d { color: var(--lc-hub-slate); }
+.lc-p-adapter-word { color: var(--lc-word-base); }
+
+.lc-p-noblerot-a { color: #7A5887; }
+.lc-p-noblerot-b { color: #44A092; }
+
+.lc-p-taskybara-a { color: #58C480; }
+.lc-p-taskybara-b { color: #C89B68; }
+
+/* Redactor: bright crimson 'Redact' stamped inside a black redaction-bar pill */
+.lc-redact-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.06em 0.18em;
+  margin-right: 0.09em;
+  background: var(--lc-redact-bg);
+  color: #E25244;
+  border: 0.06em solid var(--lc-redact-border);
+  border-radius: 0.16em;
+  line-height: 0.95;
+}
+
+/* Single-letter motif helpers */
+.lc-g {
+  position: relative;
+  display: inline-block;
+}
+
+/* Marvin: emerald diamond antenna atop dotless 'ı' (uniform ink word) */
+.lc-g-optic::after {
+  content: "";
+  position: absolute;
+  top: -0.15em;
+  left: 50%;
+  width: 0.24em;
+  height: 0.24em;
+  background: #58CF84;
+  border: 0.055em solid var(--lc-ink);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+/* cmon-logging: 3-dot INFO/WARN/ERR severity stack replacing '-' */
+.lc-g-logdots {
+  display: inline-flex;
+  align-self: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.06em;
+  margin: 0 0.16em;
+  transform: translateY(0.04em);
+}
+.lc-g-logdots i {
+  display: block;
+  width: 0.17em;
+  height: 0.17em;
+  border-radius: 50%;
+  border: 0.045em solid var(--lc-ink);
+}
+
+/* Noble Rot dev (ND2): glowing green 'dev' inside miniature mustard-framed oscilloscope screen */
+.lc-dev-screen {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  margin-left: 0.22em;
+  padding: 0.10em 0.26em 0.12em;
+  background: #2A695E;
+  color: #68E88E;
+  font-size: 0.72em;
+  font-weight: 800;
+  line-height: 1;
+  border: 0.11em solid #E2B852;
+  border-radius: 0.22em;
+  box-shadow: 0 0 0 0.06em var(--lc-ink), inset 0 0 0 0.05em var(--lc-ink);
+  transform: translateY(0.02em);
+}
+
+/* Commercial Pro stamp: gold uppercase 'PRO' inside double-framed brass & obsidian badge */
+.lc-pro-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  margin-left: 0.22em;
+  padding: 0.11em 0.28em 0.11em;
+  background: var(--lc-redact-bg);
+  color: #F0C64A;
+  font-size: 0.62em;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  border: 0.11em solid #E8BE4A;
+  border-radius: 0.22em;
+  box-shadow: 0 0 0 0.06em var(--lc-ink), inset 0 0 0 0.05em var(--lc-ink);
+  transform: translateY(-0.02em);
+}

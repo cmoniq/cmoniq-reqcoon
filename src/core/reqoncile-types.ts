@@ -37,11 +37,19 @@ export interface ReqoncileDifference {
  */
 export interface ReqoncileAuditRecord {
   readonly srq: string
+  /** Record kind that produced this Layer 2 verdict (`audit-report` or parallel `session-audit` stand-in). */
+  readonly kind?: "audit-report" | "session-audit"
   readonly verdict: ReqoncileAuditVerdict
   /** How sure the auditor was, in percent. */
   readonly confidence: number
   readonly auditedAt: string
   readonly agent: string
+  /** Optional model identifier recorded on the audit. */
+  readonly model?: string
+  /** Optional interactive session identifier (present on `session-audit` records). */
+  readonly sessionId?: string
+  /** Optional authorizing rattorney request identifier (present on `session-audit` records). */
+  readonly requestId?: string
   readonly reasoning: string
   /** The differences the auditor found. */
   readonly differences: readonly ReqoncileDifference[]

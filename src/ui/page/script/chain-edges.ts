@@ -60,8 +60,11 @@ function syncEdgeLayerOrder(svg, focusActive, tierOf) {
     const dt = Math.max(tierOf(a), tierOf(b));
     const hi = focusActive ? dt === 0 : (a === camFocusKey || b === camFocusKey);
     el.classList.toggle("hi", hi);
+    el.classList.toggle("is-active", hi);
     el.classList.toggle("dim-near", dt === 1);
+    el.classList.toggle("is-dim-near", dt === 1);
     el.classList.toggle("dim-far", dt >= 2);
+    el.classList.toggle("is-dim-far", dt >= 2);
     if (!el.classList.contains("edge-incident")) {
       el.setAttribute("marker-end", hi ? "url(#edgeArrowHi)" : "url(#edgeArrow)");
     }
@@ -76,8 +79,11 @@ function syncEdgeLayerOrder(svg, focusActive, tierOf) {
     const hi = hiPorts.has(from);
     const dt = portDim.get(from) || 0;
     dot.classList.toggle("hi", hi);
+    dot.classList.toggle("is-active", hi);
     dot.classList.toggle("dim-near", !hi && dt === 1);
+    dot.classList.toggle("is-dim-near", !hi && dt === 1);
     dot.classList.toggle("dim-far", !hi && dt >= 2);
+    dot.classList.toggle("is-dim-far", !hi && dt >= 2);
     if (hi) hiDots.push(dot);
   });
   for (const dot of hiDots) if (dot.parentNode) dot.parentNode.appendChild(dot);

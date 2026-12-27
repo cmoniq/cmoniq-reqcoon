@@ -1,6 +1,6 @@
 import { resolveCommitSha, GitReadError } from "../records/git.js"
 import type { RecordsSystemCommit, RecordsSystemVersionRecord } from "../records/model.js"
-import type { WorkspaceRecords } from "../records/workspace-records.js"
+import { allSemanticAudits, type WorkspaceRecords } from "../records/workspace-records.js"
 
 /**
  * The version of a system, as the clients show it.
@@ -62,7 +62,7 @@ function versionSortRank(
 ): readonly [number, string] {
   if (version.committedAt) return [1, version.committedAt]
   let newest = ""
-  for (const audit of records.auditReports) {
+  for (const audit of allSemanticAudits(records)) {
     if (audit.systemVersionId === version.id && audit.auditedAt > newest) newest = audit.auditedAt
   }
   for (const report of records.testReports) {

@@ -185,10 +185,10 @@ export const SCRIPT_DAG = `function renderDag() {
 
   let parts = [\`<defs>
     <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" class="dag-arr-muted"/>
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" class="lc-graph-arrow dag-arr-muted"/>
     </marker>
     <marker id="arrHi" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" class="dag-arr-hi"/>
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" class="lc-graph-arrow is-active dag-arr-hi"/>
     </marker>
   </defs>\`];
 
@@ -208,9 +208,9 @@ export const SCRIPT_DAG = `function renderDag() {
     const my = (p1.y + p2.y) / 2 + ny * bend;
     const isHi = e.from === activeInspectId || e.to === activeInspectId;
     const isDim = hasInspectedEdges && !isHi;
-    const cls = ["dag-edge", isHi ? "hi" : "", isDim ? "dim" : ""].filter(Boolean).join(" ");
+    const cls = ["lc-graph-edge", "dag-edge", isHi ? "hi is-active" : "", isDim ? "dim is-dim-near" : ""].filter(Boolean).join(" ");
     parts.push(\`<path class="\${cls}" data-from="\${esc(e.from)}" data-to="\${esc(e.to)}" d="M \${p1.x.toFixed(1)} \${p1.y.toFixed(1)} Q \${mx.toFixed(1)} \${my.toFixed(1)} \${p2.x.toFixed(1)} \${p2.y.toFixed(1)}" marker-end="url(#\${isHi ? "arrHi" : "arr"})"><title>\${esc(systemDisplayName(e.from) + " → " + systemDisplayName(e.to) + (e.kind ? " (" + e.kind + ")" : ""))}</title></path>\`);
-    parts.push(\`<circle class="dag-port-dot \${isHi ? "hi" : ""} \${isDim ? "dim" : ""}" data-from="\${esc(e.from)}" data-to="\${esc(e.to)}" cx="\${p1.x.toFixed(1)}" cy="\${p1.y.toFixed(1)}" r="2.6" />\`);
+    parts.push(\`<circle class="lc-graph-port dag-port-dot \${isHi ? "hi is-active" : ""} \${isDim ? "dim is-dim-near" : ""}" data-from="\${esc(e.from)}" data-to="\${esc(e.to)}" cx="\${p1.x.toFixed(1)}" cy="\${p1.y.toFixed(1)}" r="2.6" />\`);
   });
   parts.push("</g>");
 
@@ -226,7 +226,7 @@ export const SCRIPT_DAG = `function renderDag() {
     const hasHandbook = Boolean(s.instructionSet && s.instructionSet.linked);
     const attachedDomains = (s.instructionSet && s.instructionSet.domains) || [];
     const hasRizz = rizzOn && (hasHandbook || attachedDomains.length > 0);
-    const cls = ["sys-circle-g", isLoaded ? "selected" : "", isInspected ? "inspected" : ""].filter(Boolean).join(" ");
+    const cls = ["lc-graph-node", "sys-circle-g", isLoaded ? "selected is-current" : "", isInspected ? "inspected is-selected" : ""].filter(Boolean).join(" ");
     const displayName = systemDisplayName(s);
     const labelText = labelFor(s);
     const drifted = s.rollup && s.rollup.drifted ? \` · ✕\${s.rollup.drifted}\` : "";
@@ -240,17 +240,17 @@ export const SCRIPT_DAG = `function renderDag() {
     const actionIcon = isLoaded
       ? \`<g class="sys-loaded-mark" transform="translate(\${hw - 26}, 0)" aria-hidden="true">
            <title>Currently loaded in workspace</title>
-           <rect class="sys-loaded-bg" x="-13" y="-13" width="26" height="26" rx="9" />
-           <path class="sys-loaded-ico" d="M -5 0.3 L -1.4 3.8 L 5.4 -3.6" />
+           <rect class="sys-loaded-bg" x="-13" y="-13" width="26" height="26" rx="9" fill="var(--status-aligned-bg)" stroke="var(--status-aligned-border)" stroke-width="1.6" />
+           <path class="sys-loaded-ico" d="M -5 0.3 L -1.4 3.8 L 5.4 -3.6" fill="none" stroke="var(--status-aligned)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
          </g>\`
       : \`<g class="sys-load-btn" data-load-sys="\${esc(s.id)}" transform="translate(\${hw - 26}, 0)" role="button" tabindex="0" aria-label="\${esc("Load project " + displayName)}">
            <title>\${esc("Load " + displayName + " into workspace")}</title>
-           <rect class="sys-load-bg" x="-13" y="-13" width="26" height="26" rx="9" />
-           <path class="sys-load-ico" d="M -5.2 0 L 2.8 0 M -0.4 -3.5 L 3.2 0 L -0.4 3.5 M 5.6 -4.6 L 5.6 4.6" />
+           <rect class="sys-load-bg" x="-13" y="-13" width="26" height="26" rx="9" fill="var(--surface-sunken)" stroke="var(--border-control)" stroke-width="1.6" />
+           <path class="sys-load-ico" d="M -5.2 0 L 2.8 0 M -0.4 -3.5 L 3.2 0 L -0.4 3.5 M 5.6 -4.6 L 5.6 4.6" fill="none" stroke="var(--text-secondary)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
          </g>\`;
 
     const rizzPip = hasRizz
-      ? \`<polygon class="sys-rizz-pip" points="\${hw - 12},\${-hh - 4.5} \${hw - 6.5},\${-hh + 1} \${hw - 12},\${-hh + 6.5} \${hw - 17.5},\${-hh + 1}"><title>\${esc("rizzstructions: " + [hasHandbook ? "handbook" : "", ...attachedDomains].filter(Boolean).join(", "))}</title></polygon>\`
+      ? \`<polygon class="sys-rizz-pip" fill="var(--status-ai-draft)" stroke="var(--ink-contour)" stroke-width="1.4" points="\${hw - 12},\${-hh - 4.5} \${hw - 6.5},\${-hh + 1} \${hw - 12},\${-hh + 6.5} \${hw - 17.5},\${-hh + 1}"><title>\${esc("rizzstructions: " + [hasHandbook ? "handbook" : "", ...attachedDomains].filter(Boolean).join(", "))}</title></polygon>\`
       : "";
 
     const markSymId = brandMarkIdFor(s.id);
@@ -264,13 +264,13 @@ export const SCRIPT_DAG = `function renderDag() {
     parts.push(\`
       <g class="\${cls}" data-sys="\${esc(s.id)}" transform="translate(\${p.cx},\${p.cy})" role="button" tabindex="0" aria-label="\${esc("Select the project " + displayName)}">
         <title>\${esc(displayName + (isExt ? " (external slice)" : "") + " — Click to inspect · Double-click or click →| to load")}</title>
-        \${isInspected ? \`<rect class="sys-inspect-ring" x="\${-hw - 4.5}" y="\${-hh - 4.5}" width="\${cardW + 9}" height="\${cardH + 9}" rx="\${cardRx + 3}" />\` : ""}
-        <rect class="sys-shadow" x="\${-hw + 2.5}" y="\${-hh + 3.5}" width="\${cardW}" height="\${cardH}" rx="\${cardRx}" />
-        <rect class="sys-plaque" x="\${-hw}" y="\${-hh}" width="\${cardW}" height="\${cardH}" rx="\${cardRx}" \${isExt ? 'stroke-dasharray="5 3"' : ""} />
+        \${isInspected ? \`<rect class="lc-graph-ring sys-inspect-ring" x="\${-hw - 4.5}" y="\${-hh - 4.5}" width="\${cardW + 9}" height="\${cardH + 9}" rx="\${cardRx + 3}" />\` : ""}
+        <rect class="lc-graph-shadow sys-shadow" x="\${-hw + 2.5}" y="\${-hh + 3.5}" width="\${cardW}" height="\${cardH}" rx="\${cardRx}" />
+        <rect class="lc-graph-plaque sys-plaque" x="\${-hw}" y="\${-hh}" width="\${cardW}" height="\${cardH}" rx="\${cardRx}" \${isExt ? 'stroke-dasharray="5 3"' : ""} />
         \${markSvg}
-        <text class="sys-label" x="\${textX}" y="-3" font-size="18.5">\${esc(labelText)}</text>
+        <text class="lc-graph-name sys-label" x="\${textX}" y="-3" font-size="18.5">\${esc(labelText)}</text>
         <circle cx="\${dotX}" cy="16" r="4.2" style="fill: \${stColor}" />
-        <text class="sys-count" x="\${countX}" y="20.5">\${s.rollup.total}\${esc(drifted)}</text>
+        <text class="lc-graph-count sys-count" x="\${countX}" y="20.5">\${s.rollup.total}\${esc(drifted)}</text>
         \${actionIcon}
         \${rizzPip}
       </g>
@@ -284,11 +284,15 @@ export const SCRIPT_DAG = `function renderDag() {
     svg.querySelectorAll(".dag-edge, .dag-port-dot").forEach(el => {
       if (!hoverId) {
         el.classList.remove("hover-hi", "hover-dim");
+        el.classList.toggle("is-active", el.classList.contains("hi"));
+        el.classList.toggle("is-dim-near", el.classList.contains("dim"));
         return;
       }
       const match = el.dataset.from === hoverId || el.dataset.to === hoverId;
       el.classList.toggle("hover-hi", match);
+      el.classList.toggle("is-active", match);
       el.classList.toggle("hover-dim", !match);
+      el.classList.toggle("is-dim-near", !match);
     });
   };
 

@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-import { spawn } from "node:child_process"
+import {
+  findRunningToolUi,
+  openBrowserUrl,
+  registerRunningToolUi,
+} from "@cmoniq/cmoniq-config"
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -28,7 +32,7 @@ import { runLandingRecordsCommand } from "./cli-landing-records.js"
 import { runTests } from "./cli-test-command.js"
 import { runConfigCommand } from "./cli-config.js"
 import { LegacyConfigError } from "./core/config/read-config.js"
-import { readFlag, readFlags, readPositionals } from "./cli-args.js"
+import { parsePortFlag, readFlag, readFlags, readPositionals } from "./cli-args.js"
 import { printHelp, VERSION } from "./cli-help.js"
 import {
   asksForUsage,
@@ -46,6 +50,7 @@ import { runOntology } from "./cli-ontology.js"
 import { runReportCommand } from "./cli-report.js"
 import { runReqflectCommand } from "./cli-reqflect.js"
 import { runProposeCommand } from "./cli-propose.js"
+import { runSessionAuditCommand } from "./cli-session-audit.js"
 import { runSearchCommand } from "./cli-search.js"
 import { runShowCommand } from "./cli-show.js"
 import { importReviews } from "./cli-import-reviews.js"
@@ -63,37 +68,15 @@ import {
   unknownCommandRefusal,
 } from "./cli-refusals.js"
 import { isRefusalOfRecords } from "./records/errors.js"
+import {
+  DEFAULT_REQCOON_UI_PORT,
+  REQCOON_TOOL_KEY,
+  REQCOON_UI_HEALTH_PATH,
+  REQCOON_UI_LABEL,
+} from "./ui/cockpit-links.js"
 import { renderCockpitHtml } from "./ui/page.js"
 import { startCockpitServer } from "./ui/server.js"
 import { writeReportFile } from "./ui/report-file.js"
-
-/**
- * Write the report of the running cockpit into a file.
- *
- * `reqoncile` reads the report of Reqcoon from a file: a tool that runs on another host
- * must not have to call a cockpit that runs somewhere else. The file is written under a
- * temporary name and renamed, so a reader never meets half a report.
- */
-function tryOpenBrowser(url: string): void {
-  const candidates: Array<[string, string[]]> =
-    process.platform === "darwin"
-      ? [["open", [url]]]
-      : process.platform === "win32"
-        ? [["cmd.exe", ["/c", "start", "", url]]]
-        : [
-            ["wslview", [url]],
-            ["cmd.exe", ["/c", "start", "", url]],
-            ["xdg-open", [url]],
-          ]
-  const tryNext = (idx: number) => {
-    if (idx >= candidates.length) return
-    const [bin, args] = candidates[idx]!
-    const child = spawn(bin, args, { stdio: "ignore", detached: true })
-    child.on("error", () => tryNext(idx + 1))
-    child.unref()
-  }
-  tryNext(0)
-}
 
 /**
  * The command line of reqcoon — the number is the exit code.
@@ -185,16 +168,9 @@ async function runCommand(argv: string[]): Promise<number> {
     return await runLandingRecordsCommand(rest, root)
   }
 
-  // The configs of a workspace are JSON; the migration of the workspaces that still carry
-  // the configs of the past is a command of its own.
-  if (cmd === "config") {
-    return await runConfigCommand(rest, root, writeOut)
-  }
-
-  // The developer and the agents propose; the developer decides (SRQ-REQ-049).
-  if (cmd === "propose") {
-    return await runProposeCommand(rest, root)
-  }
+  if (cmd === "config") return await runConfigCommand(rest, root, writeOut)
+  if (cmd === "propose") return await runProposeCommand(rest, root)
+  if (cmd === "session-audit") return await runSessionAuditCommand(rest, root, writeOut)
 
   const offlineCode = await runOfflineCliCommand(cmd, rest, root, writeOut)
   if (offlineCode !== undefined) return offlineCode
@@ -295,23 +271,53 @@ async function runCommand(argv: string[]): Promise<number> {
     }
   }
 
-  if (cmd === "mcp") {
-    return runMcpCommand(rest, root)
-  }
+  if (cmd === "mcp") return runMcpCommand(rest, root)
 
   if (cmd === "ui") {
     const portFlag = readFlag(rest, "--port")
-    const port = portFlag !== undefined ? Number(portFlag) : 0
+    const parsedPort = parsePortFlag(portFlag, "reqcoon ui --port 4173")
+    if (!parsedPort.ok) {
+      reportRefusal(parsedPort.refusal, eventOf("reqcoon", "cli", "refused"))
+      return 2
+    }
+    const { port } = parsedPort
     const host = readFlag(rest, "--host") ?? "127.0.0.1"
     const noOpen = rest.includes("--no-open")
     const reportFile = readFlag(rest, "--report-file")
     const intervalSeconds = Number(readFlag(rest, "--report-interval") ?? "300")
     const manifestPaths = readFlags(rest, "--manifest").map((path) => resolve(path))
+
+    if (!noOpen && !reportFile && manifestPaths.length === 0) {
+      const running = await findRunningToolUi({
+        tool: REQCOON_TOOL_KEY,
+        expectedService: "reqcoon",
+        host,
+        port,
+        explicitPort: portFlag !== undefined,
+        defaultPort: DEFAULT_REQCOON_UI_PORT,
+        healthPath: REQCOON_UI_HEALTH_PATH,
+      })
+      if (running.running) {
+        printResult(`Alignment Topology Cockpit already running at ${running.url}`)
+        openBrowserUrl(running.url)
+        return 0
+      }
+    }
+
     const server = await startCockpitServer({
       workspaceRoot: root,
       host,
-      port: Number.isFinite(port) ? port : 0,
+      port,
       ...(manifestPaths.length > 0 ? { manifestPaths } : {}),
+    })
+    const registration = await registerRunningToolUi({
+      tool: REQCOON_TOOL_KEY,
+      url: server.url,
+      label: REQCOON_UI_LABEL,
+      healthPath: REQCOON_UI_HEALTH_PATH,
+      expectedService: "reqcoon",
+      package: "@cmoniq/cmoniq-reqcoon",
+      ephemeral: server.port !== DEFAULT_REQCOON_UI_PORT,
     })
     printResult(`Alignment Topology Cockpit running at ${server.url}`)
     printResult(`Workspace: ${root}`)
@@ -324,13 +330,19 @@ async function runCommand(argv: string[]): Promise<number> {
       timer.unref()
     }
     printResult("Press Ctrl+C to exit.")
-    if (!noOpen) tryOpenBrowser(server.url)
+    if (!noOpen) openBrowserUrl(server.url)
     const onSig = () => {
       void server.close()
     }
     process.once("SIGINT", onSig)
     process.once("SIGTERM", onSig)
-    await server.closed
+    try {
+      await server.closed
+    } finally {
+      process.removeListener("SIGINT", onSig)
+      process.removeListener("SIGTERM", onSig)
+      registration.cleanup()
+    }
     return 0
   }
 

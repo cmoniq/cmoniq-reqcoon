@@ -14,6 +14,7 @@ import {
 import type { RecordsProposalDecisionRecord, RecordsProposalRecord } from "./proposal-model.js"
 import { benchmarkIdentityContent } from "./benchmark-model.js"
 import { promptVersionIdentityContent } from "./prompt-model.js"
+import { sessionAuditIdentityContent } from "./session-audit-model.js"
 import { mergeSystemVersion } from "./system-version-merge.js"
 import type {
   RecordsRecord,
@@ -23,6 +24,10 @@ import type {
 } from "./record-kinds.js"
 
 export { RECORDS_RECORD_KINDS } from "./record-kinds.js"
+export type {
+  RecordsSemanticAuditRecord,
+  RecordsSessionAuditRecord,
+} from "./session-audit-model.js"
 export type {
   RecordsRecord,
   RecordsRecordBase,
@@ -257,6 +262,8 @@ export function recordsIdentityContent(record: RecordsRecordContent): unknown {
         auditor: record.auditor,
         auditedAt: record.auditedAt,
       }
+    case "session-audit":
+      return sessionAuditIdentityContent(record)
     case "test-report":
       return {
         systemVersionId: record.systemVersionId,

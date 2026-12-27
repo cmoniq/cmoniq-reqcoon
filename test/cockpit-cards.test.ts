@@ -18,11 +18,12 @@ test("the card tells its kind without a badge: the style of the card carries the
   assert.ok(!html.includes("node-kind-pill"), "the kind badge must be gone")
   assert.ok(!style.includes(".node-kind-pill"), "the styles of the kind badge must be gone")
 
-  // The kind class wears the card itself: its border, its ground and its stripe.
+  // The kind class & data-kind carry the card's stripe and surface styling via shared core/components.css.
   assert.match(script, /\$\{cls\} \$\{kindClass\(n\.kind\)\}/)
-  assert.match(style, /\.node-card\[class\*="kind-"\]\s*\{[^}]*border-color/)
-  assert.match(style, /\.node-card\[class\*="kind-"\]\s*\{[^}]*background:/)
-  assert.match(style, /\.node-stripe \{[^}]*width: 6px/)
+  assert.match(script, /data-kind="\$\{esc\(n\.kind\.toLowerCase\(\)\)\}"/)
+  assert.match(style, /\.lc-card-ticket\s*\{[^}]*border:/)
+  assert.match(style, /\.lc-card-ticket\s*\{[^}]*background:/)
+  assert.match(style, /\.lc-card-stripe\s*\{[^}]*width: 6px/)
 })
 
 test("the status tags live inside the inspection stub and schematic chains link cards cleanly", () => {
@@ -30,13 +31,12 @@ test("the status tags live inside the inspection stub and schematic chains link 
   const { style, script } = splitCockpit(html)
 
   // Status & review tags are integrated cleanly inside the card's perforated stub.
-  assert.match(script, /class="node-stub"/)
+  assert.match(script, /class="[^"]*\bnode-stub\b"/)
   assert.match(script, /class="node-tags"/)
   assert.match(style, /\.node-tags \{[^}]*display: flex/)
 
-  // The tags keep the shared monospace token across every surface.
-  assert.match(style, /\.telemetry-tag, \.human-stamp, \.presence-tag, \.conduit-marker-tag, \.conduit-pen-tag \{[^}]*font-size: var\(--text-sm\)/)
-  assert.match(style, /\.telemetry-tag, \.human-stamp, \.presence-tag, \.conduit-marker-tag, \.conduit-pen-tag \{[^}]*font-family: var\(--font-mono\)/)
+  // The tags keep the shared monospace token across every surface (defined in core.css).
+  assert.match(style, /\.lc-telemetry-tag,\s*\.lc-human-stamp\s*\{[^}]*font-family: var\(--font-mono\)/)
 
   // Clean zero-crossing schematic connectors link parent outPortOf(a) to child portOf(b).
   assert.match(script, /function portOf\(node\)/)

@@ -172,7 +172,8 @@ function testStatusMeta(status) { return TEST_STATUS[status] || TEST_STATUS.unkn
 function testStatusPill(status) {
   const key = Object.prototype.hasOwnProperty.call(TEST_STATUS, status) ? status : "unknown";
   const m = TEST_STATUS[key];
-  return \`<span class="pill test-\${esc(key)}">\${esc(m.label)}</span>\`;
+  const tone = m.dot === "aligned" ? "good" : m.dot === "drifted" ? "bad" : m.dot === "stale" ? "warn" : "";
+  return \`<span class="lc-meta-chip pill test-\${esc(key)}"\${tone ? \` data-tone="\${tone}"\` : ""}>\${esc(m.label)}</span>\`;
 }
 
 function esc(s) { return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
@@ -212,6 +213,9 @@ function reviewPill(label, kind, state) {
   if (!state) return "";
   const human = HUMAN_VERDICTS.indexOf(state) >= 0;
   const quiet = state === "unaudited" || state === "unreviewed" || state === "unavailable";
+  const good = state === "accepted" || state === "fulfilled" || state === "sound" || state === "aligned";
+  const bad = state === "disputed" || state === "violated" || state === "flawed" || state === "drifted";
+  const toneCls = good ? " rp-good" : bad ? " rp-bad" : "";
   const glyph = quiet ? "·" : (human ? humanGlyph(state) : agentGlyph(state));
   const text = quiet
     ? "—"
@@ -221,14 +225,14 @@ function reviewPill(label, kind, state) {
   const titleText = label + ": " + (kind === "requirement"
     ? (human ? requirementHumanLabel(state) : requirementAgentLabel(state))
     : (human ? alignmentHumanLabel(state) : alignmentAgentLabel(state)));
-  return \`<span class="review-pill rp-\${esc(label.toLowerCase())} rp-\${esc(state)}\${human ? " rp-human" : ""}\${quiet ? " rp-quiet" : ""}" title="\${esc(titleText)}"><span class="rp-key">\${esc(label)}</span><span class="rp-val"><span class="state-glyph" aria-hidden="true">\${esc(glyph)}</span> \${esc(text)}</span></span>\`;
+  return \`<span class="lc-review-pill review-pill rp-\${esc(label.toLowerCase())} rp-\${esc(state)}\${toneCls}\${human ? " rp-human" : ""}\${quiet ? " rp-quiet" : ""}" title="\${esc(titleText)}"><span class="rp-key">\${esc(label)}</span><span class="rp-val"><span class="state-glyph" aria-hidden="true">\${esc(glyph)}</span> \${esc(text)}</span></span>\`;
 }
 /* The disagreement of the human and the agent: a mark of its own, never a verdict. */
 function disagreementMark(review) {
   if (!review) return "";
   const expected = { accepted: "sound", disputed: "flawed", fulfilled: "aligned", violated: "drifted" }[review.human];
   if (!expected || expected === review.agentic) return "";
-  return \`<span class="disagreement-mark" title="The human and the agent disagree about this requirement">≠</span>\`;
+  return \`<span class="lc-attention-mark disagreement-mark" title="The human and the agent disagree about this requirement">≠</span>\`;
 }
 /* The presence of a thing on the disk: the glyph of its own family, so that a
    mark on the disk never looks like a verdict of the agent or of the human. */
@@ -248,10 +252,10 @@ function auditGlyph(verdict) {
 function renderConduitTags(obj) {
   if (!obj) return "";
   const markerTag = extVisible.reqoncile && obj.semanticAudit
-    ? \`<span class="conduit-marker-tag">L2 \${esc(auditGlyph(obj.semanticAudit.verdict))}</span>\`
+    ? \`<span class="lc-meta-chip conduit-marker-tag" data-tone="warn">L2 \${esc(auditGlyph(obj.semanticAudit.verdict))}</span>\`
     : "";
   const penTag = extVisible.rattorney && obj.activeRequests && obj.activeRequests.length
-    ? \`<span class="conduit-pen-tag">WIP · \${obj.activeRequests.length}</span>\`
+    ? \`<span class="lc-meta-chip conduit-pen-tag" data-tone="good">WIP · \${obj.activeRequests.length}</span>\`
     : "";
   if (!markerTag && !penTag) return "";
   return \`<span class="tree-conduits">\${markerTag}\${penTag}</span>\`;
@@ -278,8 +282,9 @@ function toast(msg, isError) {
   const el = document.getElementById("toast");
   el.textContent = msg;
   el.classList.toggle("error", Boolean(isError));
-  el.style.display = "block";
-  clearTimeout(window.__tt); window.__tt = setTimeout(() => el.style.display = "none", 3500);
+  el.classList.toggle("is-error", Boolean(isError));
+  el.hidden = false;
+  clearTimeout(window.__tt); window.__tt = setTimeout(() => { el.hidden = true; }, 3500);
 }
 function curSystem() { return report.systems.find(s => s.id === selectedSystemId) || report.systems[0] || null; }
 

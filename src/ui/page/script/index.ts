@@ -11,6 +11,7 @@ import { SCRIPT_CAMERA_HUD } from "./camera-hud.js"
 import { SCRIPT_CAMERA } from "./camera.js"
 import { SCRIPT_CHAIN_EDGES } from "./chain-edges.js"
 import { SCRIPT_CHAIN_GRAPH } from "./chain-graph.js"
+import { SCRIPT_COCKPIT_SWITCHER } from "./cockpit-switcher.js"
 import { SCRIPT_DAG } from "./dag.js"
 import { SCRIPT_DEEP_LINK } from "./deep-link.js"
 import { SCRIPT_EXPLANATION } from "./explanation.js"
@@ -74,6 +75,7 @@ export function pageScript(
     SCRIPT_OVERVIEW,
     SCRIPT_INFO_DIALOG,
     SCRIPT_DEEP_LINK,
+    SCRIPT_COCKPIT_SWITCHER,
     SCRIPT_VIEW,
   ].join("")
 }

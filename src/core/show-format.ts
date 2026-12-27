@@ -31,8 +31,15 @@ export function formatShowText(result: ShowRequirementsResult): string {
     })) {
       lines.push(line)
     }
-    for (const ref of item.dependsOn ?? []) lines.push(`Depends on: ${ref.id} [${ref.project}]`)
-    for (const ref of item.requiredBy ?? []) lines.push(`Required by: ${ref.id} [${ref.project}]`)
+    if (item.authorityFor?.length) {
+      lines.push(`Authority for: ${item.authorityFor.map((c) => `${c.label} [${c.id}]`).join(", ")}`)
+    }
+    for (const ref of item.dependsOn ?? []) {
+      lines.push(`Depends on: ${ref.id} [${ref.project}]${ref.contract ? ` — ${ref.contract}` : ""}`)
+    }
+    for (const ref of item.requiredBy ?? []) {
+      lines.push(`Required by: ${ref.id} [${ref.project}]${ref.contract ? ` — ${ref.contract}` : ""}`)
+    }
     if (item.serves?.length) lines.push(`Serves: ${item.serves.join(", ")}`)
     if (item.visions?.length) lines.push(`Vision: ${item.visions.join(", ")}`)
     if (item.prqs?.length) lines.push(`PRQs: ${item.prqs.join(", ")}`)

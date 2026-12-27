@@ -23,18 +23,18 @@ function renderReqoncilePanel(sys) {
   const r = sys.reqoncile;
   if (!r) return "";
   const link = r.uiUrl
-    ? \`<a class="docs-link" href="\${esc(r.uiUrl)}" target="_blank" rel="noopener noreferrer">Open reqoncile</a>\`
+    ? \`<a class="lc-docs-link docs-link" href="\${esc(r.uiUrl)}" target="_blank" rel="noopener noreferrer">Open reqoncile</a>\`
     : "";
   return \`
-    <div class="card reqoncile-card">
-      <div class="card-head"><h3>Semantic Audit (reqoncile)</h3>\${link}</div>
-      <div class="muted" style="font-size:12.5px;margin-bottom:8px;">Last Layer 2 audit: <span class="mono">\${esc(r.lastAuditAt || "never")}</span></div>
-      <div class="stat-rows">
-        <div class="stat-row"><span class="stat-left"><i class="dot dot-aligned"></i><span class="state-glyph" aria-hidden="true">✓</span> Aligned</span><span class="stat-num">\${r.alignedCount}</span></div>
-        <div class="stat-row"><span class="stat-left"><i class="dot dot-drifted"></i><span class="state-glyph" aria-hidden="true">✕</span> Drifted</span><span class="stat-num">\${r.driftedCount}</span></div>
-        <div class="stat-row"><span class="stat-left"><i class="dot dot-reqoncile"></i><span class="state-glyph" aria-hidden="true">◌</span> Outdated audits</span><span class="stat-num">\${r.outdatedCount}</span></div>
+    <div class="lc-card card reqoncile-card" data-tone="warn">
+      <div class="lc-card-head card-head"><h3>Semantic Audit (reqoncile)</h3>\${link}</div>
+      <div class="lc-small-print muted" style="margin-bottom:8px;">Last Layer 2 audit: <span class="lc-mono mono">\${esc(r.lastAuditAt || "never")}</span></div>
+      <div class="lc-row-list stat-rows">
+        <div class="lc-row stat-row"><span class="lc-row-main stat-left"><i class="lc-dot dot dot-aligned" data-tone="good"></i><span class="state-glyph" aria-hidden="true">✓</span> Aligned</span><span class="lc-row-value stat-num">\${r.alignedCount}</span></div>
+        <div class="lc-row stat-row"><span class="lc-row-main stat-left"><i class="lc-dot dot dot-drifted" data-tone="bad"></i><span class="state-glyph" aria-hidden="true">✕</span> Drifted</span><span class="lc-row-value stat-num">\${r.driftedCount}</span></div>
+        <div class="lc-row stat-row"><span class="lc-row-main stat-left"><i class="lc-dot dot dot-reqoncile" data-tone="warn"></i><span class="state-glyph" aria-hidden="true">◌</span> Outdated audits</span><span class="lc-row-value stat-num">\${r.outdatedCount}</span></div>
       </div>
-      <div class="muted" style="font-size:12.5px;">Nothing is scheduled: an audit runs when it is asked for.</div>
+      <div class="lc-small-print muted">Nothing is scheduled: an audit runs when it is asked for.</div>
     </div>
   \`;
 }
@@ -46,24 +46,34 @@ function renderReqoncileAuditCard(s, sys) {
   const a = s.semanticAudit;
   if (!a) return "";
   const verdictPill = a.verdict === "aligned"
-    ? \`<span class="telemetry-tag st-aligned"><span class="telemetry-led" aria-hidden="true"></span><span class="state-glyph" aria-hidden="true">✓</span> Aligned</span>\`
-    : \`<span class="telemetry-tag st-drifted"><span class="telemetry-led" aria-hidden="true"></span><span class="state-glyph" aria-hidden="true">✕</span> Drifted</span>\`;
+    ? \`<span class="lc-telemetry-tag telemetry-tag st-aligned"><span class="lc-telemetry-led telemetry-led" aria-hidden="true"></span><span class="state-glyph" aria-hidden="true">✓</span> Aligned</span>\`
+    : \`<span class="lc-telemetry-tag telemetry-tag st-drifted"><span class="lc-telemetry-led telemetry-led" aria-hidden="true"></span><span class="state-glyph" aria-hidden="true">✕</span> Drifted</span>\`;
   const freshness = a.matchesCurrentHashes
-    ? \`<span class="telemetry-tag st-aligned"><span class="telemetry-led" aria-hidden="true"></span><span class="state-glyph" aria-hidden="true">✓</span> matches current files</span>\`
-    : \`<span class="telemetry-tag st-stale"><span class="telemetry-led" aria-hidden="true"></span><span class="state-glyph" aria-hidden="true">◌</span> audit outdated</span>\`;
+    ? \`<span class="lc-telemetry-tag telemetry-tag st-aligned"><span class="lc-telemetry-led telemetry-led" aria-hidden="true"></span><span class="state-glyph" aria-hidden="true">✓</span> matches current files</span>\`
+    : \`<span class="lc-telemetry-tag telemetry-tag st-stale"><span class="lc-telemetry-led telemetry-led" aria-hidden="true"></span><span class="state-glyph" aria-hidden="true">◌</span> audit outdated</span>\`;
   const differences = a.differences || [];
   const differenceRows = differences.length
-    ? \`<ul class="file-list">\${differences.map(d => \`<li class="file-item"><span class="file-item-body"><span class="fname">\${esc(d.evidence)}</span><span class="quiet-id">\${d.nodes.map(n => esc(n)).join(", ")}\${d.status === "gone" ? " · gone" : ""}</span></span></li>\`).join("")}</ul>\`
-    : \`<div class="muted" style="font-size:12.5px;">No difference was reported.</div>\`;
+    ? \`<ul class="lc-row-list file-list">\${differences.map(d => \`<li class="lc-row file-item"><span class="lc-row-main file-item-body"><span class="lc-row-name fname">\${esc(d.evidence)}</span><span class="lc-row-detail quiet-id">\${d.nodes.map(n => esc(n)).join(", ")}\${d.status === "gone" ? " · gone" : ""}</span></span></li>\`).join("")}</ul>\`
+    : \`<div class="lc-small-print muted">No difference was reported.</div>\`;
+  const isSessionAudit = a.kind === "session-audit";
+  const heading = isSessionAudit ? "Semantic Audit (session-audit)" : "Semantic Audit (reqoncile)";
+  const badge = isSessionAudit ? "Layer 2 · Session stand-in" : "Layer 2";
+  const provenanceParts = [
+    esc(a.agent),
+    esc(a.auditedAt),
+    \`\${esc(String(a.confidence))}% sure\`,
+  ];
+  if (isSessionAudit && a.model) provenanceParts.push(esc(a.model));
+  if (isSessionAudit && a.sessionId) provenanceParts.push(\`session \${esc(a.sessionId)}\`);
   return \`
-    <div class="card reqoncile-card">
-      <div class="card-head"><h3>Semantic Audit (reqoncile)</h3><span class="pill pill-reqoncile">Layer 2</span></div>
+    <div class="lc-card card reqoncile-card" data-tone="warn">
+      <div class="lc-card-head card-head"><h3>\${heading}</h3><span class="lc-meta-chip pill pill-reqoncile" data-tone="warn">\${badge}</span></div>
       <div class="pill-row">
         \${verdictPill}
         \${freshness}
-        <span class="quiet-id">\${esc(a.agent)} · \${esc(a.auditedAt)} · \${esc(String(a.confidence))}% sure</span>
+        <span class="lc-mono lc-small-print quiet-id">\${provenanceParts.join(" · ")}</span>
       </div>
-      \${a.reasoning ? \`<div class="muted" style="margin:10px 0;">\${esc(a.reasoning)}</div>\` : ""}
+      \${a.reasoning ? \`<div class="lc-small-print muted" style="margin:10px 0;">\${esc(a.reasoning)}</div>\` : ""}
       <h4>Differences</h4>
       \${differenceRows}
     </div>
@@ -90,15 +100,15 @@ function renderRattorneyPanel(sys) {
       ? String(report.workspaceInstructions.uiUrl).split("#")[0].replace(/\\/+$/, "")
       : "";
   const link = ratBase
-    ? \`<a class="docs-link" href="\${esc(\`\${ratBase}/?project=\${encodeURIComponent(sys.id)}\`)}" target="_blank" rel="noopener noreferrer">Open rattorney</a>\`
+    ? \`<a class="lc-docs-link docs-link" href="\${esc(\`\${ratBase}/?project=\${encodeURIComponent(sys.id)}\`)}" target="_blank" rel="noopener noreferrer">Open rattorney</a>\`
     : "";
   // The time of the data: the work in flight is as old as the reading of the service.
-  const asOf = r.asOf ? \`<div class="muted" style="font-size:11.5px;">As of \${esc(r.asOf)}</div>\` : "";
+  const asOf = r.asOf ? \`<div class="lc-small-print muted">As of \${esc(r.asOf)}</div>\` : "";
   if (r.unavailable) {
     return \`
-      <div class="card rattorney-card">
-        <div class="card-head"><h3>Ongoing Work (rattorney)</h3>\${link}</div>
-        <div class="muted" style="font-size:12.5px;">Unavailable — \${esc(r.unavailable)}</div>
+      <div class="lc-card card rattorney-card" data-tone="good">
+        <div class="lc-card-head card-head"><h3>Ongoing Work (rattorney)</h3>\${link}</div>
+        <div class="lc-small-print muted">Unavailable — \${esc(r.unavailable)}</div>
         \${asOf}
       </div>
     \`;
@@ -106,9 +116,9 @@ function renderRattorneyPanel(sys) {
   const requests = r.requests || [];
   if (requests.length === 0) {
     return \`
-      <div class="card rattorney-card">
-        <div class="card-head"><h3>Ongoing Work (rattorney)</h3>\${link}</div>
-        <div class="muted" style="font-size:12.5px;">Idle — no request is in flight.</div>
+      <div class="lc-card card rattorney-card" data-tone="good">
+        <div class="lc-card-head card-head"><h3>Ongoing Work (rattorney)</h3>\${link}</div>
+        <div class="lc-small-print muted">Idle — no request is in flight.</div>
         \${asOf}
       </div>
     \`;
@@ -119,24 +129,24 @@ function renderRattorneyPanel(sys) {
     const taskHref = ratBase ? \`\${ratBase}/?q=\${encodeURIComponent(q.session || q.requestId)}\` : "";
     const studioHref = studioBase && q.session ? \`\${studioBase}/#session=\${encodeURIComponent(q.session)}\` : "";
     const links = [
-      taskHref ? \`<a class="docs-link" href="\${esc(taskHref)}" target="_blank" rel="noopener noreferrer">Tasks</a>\` : "",
-      studioHref ? \`<a class="docs-link" href="\${esc(studioHref)}" target="_blank" rel="noopener noreferrer">Session</a>\` : "",
+      taskHref ? \`<a class="lc-docs-link docs-link" href="\${esc(taskHref)}" target="_blank" rel="noopener noreferrer">Tasks</a>\` : "",
+      studioHref ? \`<a class="lc-docs-link docs-link" href="\${esc(studioHref)}" target="_blank" rel="noopener noreferrer">Session</a>\` : "",
     ].filter(Boolean).join(" ");
     return \`
-    <li class="file-item">
-      <span class="file-item-body">
-        <span class="fname">\${esc(q.title)}</span>
-        <span class="quiet-id">\${esc(q.state)}\${q.branch ? \` · \${esc(q.branch)}\` : ""}\${bound ? \` · \${esc(bound)}\` : ""}</span>
+    <li class="lc-row file-item">
+      <span class="lc-row-main file-item-body">
+        <span class="lc-row-name fname">\${esc(q.title)}</span>
+        <span class="lc-row-detail quiet-id">\${esc(q.state)}\${q.branch ? \` · \${esc(q.branch)}\` : ""}\${bound ? \` · \${esc(bound)}\` : ""}</span>
       </span>
       \${links}
-      <span class="pill pill-rattorney">WIP</span>
+      <span class="lc-meta-chip pill pill-rattorney" data-tone="good">WIP</span>
     </li>\`;
   }).join("");
   return \`
-    <div class="card rattorney-card">
-      <div class="card-head"><h3>Ongoing Work (rattorney)</h3>\${link}</div>
-      <div class="muted" style="font-size:12.5px;margin-bottom:8px;">\${r.activeCount} request\${r.activeCount === 1 ? "" : "s"} in flight.</div>
-      <ul class="file-list">\${rows}</ul>
+    <div class="lc-card card rattorney-card" data-tone="good">
+      <div class="lc-card-head card-head"><h3>Ongoing Work (rattorney)</h3>\${link}</div>
+      <div class="lc-small-print muted" style="margin-bottom:8px;">\${r.activeCount} request\${r.activeCount === 1 ? "" : "s"} in flight.</div>
+      <ul class="lc-row-list file-list">\${rows}</ul>
       \${asOf}
     </div>
   \`;
@@ -165,22 +175,22 @@ function renderRattorneyWipCard(node) {
     const taskHref = ratBase ? \`\${ratBase}/?q=\${encodeURIComponent(q.session || q.requestId)}\` : "";
     const studioHref = studioBase && q.session ? \`\${studioBase}/#session=\${encodeURIComponent(q.session)}\` : "";
     const links = [
-      taskHref ? \`<a class="docs-link" href="\${esc(taskHref)}" target="_blank" rel="noopener noreferrer">Tasks</a>\` : "",
-      studioHref ? \`<a class="docs-link" href="\${esc(studioHref)}" target="_blank" rel="noopener noreferrer">Session</a>\` : "",
+      taskHref ? \`<a class="lc-docs-link docs-link" href="\${esc(taskHref)}" target="_blank" rel="noopener noreferrer">Tasks</a>\` : "",
+      studioHref ? \`<a class="lc-docs-link docs-link" href="\${esc(studioHref)}" target="_blank" rel="noopener noreferrer">Session</a>\` : "",
     ].filter(Boolean).join(" ");
     return \`
-    <li class="file-item">
-      <span class="file-item-body">
-        <span class="fname">\${esc(q.title)}</span>
-        <span class="quiet-id">\${esc(q.state)}\${q.branch ? \` · \${esc(q.branch)}\` : ""} · \${esc(q.requestId)}</span>
+    <li class="lc-row file-item">
+      <span class="lc-row-main file-item-body">
+        <span class="lc-row-name fname">\${esc(q.title)}</span>
+        <span class="lc-row-detail quiet-id">\${esc(q.state)}\${q.branch ? \` · \${esc(q.branch)}\` : ""} · \${esc(q.requestId)}</span>
       </span>
       \${links}
     </li>\`;
   }).join("");
   return \`
-    <div class="card rattorney-card">
-      <div class="card-head"><h3>WIP (rattorney)</h3><span class="pill pill-rattorney">\${requests.length} in flight</span></div>
-      <ul class="file-list">\${rows}</ul>
+    <div class="lc-card card rattorney-card" data-tone="good">
+      <div class="lc-card-head card-head"><h3>WIP (rattorney)</h3><span class="lc-meta-chip pill pill-rattorney" data-tone="good">\${requests.length} in flight</span></div>
+      <ul class="lc-row-list file-list">\${rows}</ul>
     </div>
   \`;
 }

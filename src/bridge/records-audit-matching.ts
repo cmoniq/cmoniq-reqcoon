@@ -4,8 +4,8 @@ import {
   type SystemVersionLookup,
 } from "../core/audit-freshness.js"
 import { wordingOfSnapshotText } from "../core/requirement-text.js"
-import type { RecordsAuditReportRecord, RecordsSnapshotNode } from "../records/model.js"
-import type { WorkspaceRecords } from "../records/workspace-records.js"
+import type { RecordsSemanticAuditRecord, RecordsSnapshotNode } from "../records/model.js"
+import { allSemanticAudits, type WorkspaceRecords } from "../records/workspace-records.js"
 
 const NON_FILE_NODE_KINDS = new Set(["requirement", "vision", "prq"])
 
@@ -22,11 +22,12 @@ export function projectAudits(
   records: WorkspaceRecords,
   project: string,
   requirementIds: ReadonlySet<string>,
-): readonly RecordsAuditReportRecord[] {
+): readonly RecordsSemanticAuditRecord[] {
   const systemByVersionId = new Map(
     records.systemVersions.map((candidate) => [candidate.id, candidate.system]),
   )
-  return records.auditReports.filter((audit) => {
+  return allSemanticAudits(records).filter((audit) => {
+    if (audit.kind === "session-audit") return audit.system === project
     const owner = systemByVersionId.get(audit.systemVersionId)
     if (owner !== undefined) return owner === project
     return (
@@ -38,10 +39,10 @@ export function projectAudits(
 
 /** The newest audit that covers a requirement. */
 export function newestAudit(
-  audits: readonly RecordsAuditReportRecord[],
+  audits: readonly RecordsSemanticAuditRecord[],
   requirementId: string,
-): RecordsAuditReportRecord | undefined {
-  let newest: RecordsAuditReportRecord | undefined
+): RecordsSemanticAuditRecord | undefined {
+  let newest: RecordsSemanticAuditRecord | undefined
   for (const audit of audits) {
     if (!covers(audit, requirementId)) continue
     if (!newest || audit.auditedAt > newest.auditedAt) newest = audit
@@ -50,7 +51,7 @@ export function newestAudit(
 }
 
 /** Whether an audit covers a requirement. */
-function covers(audit: RecordsAuditReportRecord, requirementId: string): boolean {
+function covers(audit: RecordsSemanticAuditRecord, requirementId: string): boolean {
   if (audit.startNode === requirementId) return true
   return audit.nodes.some((node) => node.kind === "requirement" && node.id === requirementId)
 }
@@ -88,7 +89,7 @@ function resolveLinkedNode(
  * it is outdated, and it is shown as outdated.
  */
 export function auditIsOutdated(
-  audit: RecordsAuditReportRecord,
+  audit: RecordsSemanticAuditRecord,
   node: RecordsSnapshotNode,
   byId: ReadonlyMap<string, RecordsSnapshotNode>,
   systemVersions?: SystemVersionLookup,
@@ -96,11 +97,10 @@ export function auditIsOutdated(
   const linkIds = node.links !== undefined ? new Set(node.links) : undefined
   const matchedLinks = new Set<string>()
   let auditHasFiles = false
-  const auditedSnapshotNode = findSnapshotRequirementNode(
-    systemVersions,
-    audit.systemVersionId,
-    node.id,
-  )
+  const auditedSnapshotNode =
+    audit.systemVersionId !== undefined
+      ? findSnapshotRequirementNode(systemVersions, audit.systemVersionId, node.id)
+      : undefined
   const currentWording = node.text !== undefined ? wordingOfSnapshotText(node.text) : undefined
 
   for (const named of audit.nodes) {

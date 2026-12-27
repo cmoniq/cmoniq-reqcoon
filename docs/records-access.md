@@ -22,8 +22,8 @@ The service checks the access of **every** request — a read is a request like 
 
 | Client | May |
 |---|---|
-| Developer in the Cockpit, with login | read, review, add a name/releaseTag and release notes, write prompt versions, propose and decide |
-| Agents and the command line | read, propose |
+| Developer in the Cockpit, with login | read, review, add a name/releaseTag and release notes, write prompt versions, record `session-audit` stand-ins, propose and decide |
+| Agents and the command line | read, propose, record `session-audit` stand-ins |
 | Recorder (after a landing or a test run) | read, add system versions, test reports, and prompt versions |
 | reqoncile | read, add audit reports and test reports |
 | Marvin | read only its own projects |
@@ -37,8 +37,7 @@ What follows from the table:
 - the recorder writes the system versions, the test reports are written by the recorder
   and by `reqoncile` (the recorder after a test run of the release, `reqoncile` after a
   test run of the audit);
-- the agents and the command line **propose** changes of requirements — they write a
-  proposal and nothing else (SRQ-REQ-049, SRQ-REQ-072);
+- the agents and the command line **propose** changes of requirements (SRQ-REQ-049, SRQ-REQ-072) and record parallel **`session-audit`** stand-in records (`SRQ-REQ-095`), while `audit-report` remains exclusive to `reqoncile`;
 - the **decision** about a proposal is the one thing only the developer may write: an
   agent that decides is refused with `forbidden` (SRQ-REQ-052, SRQ-REQ-072);
 - the **benchmark records** are written by `benchhound` alone: it is the evaluator of a

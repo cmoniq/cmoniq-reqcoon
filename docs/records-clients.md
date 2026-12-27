@@ -128,7 +128,7 @@ unreviewed, never unaudited:
 | the semantic audits | from the local store of the workspace — none when it holds nothing |
 | the version of the system | from the local store of the workspace — unknown when it holds nothing |
 | the writing of a review | the review goes into the local store of the workspace; a service that is away takes it into the local outbox until the service is back |
-| the writing of an audit report | the report waits in the local outbox until the service is back — `reqoncile` hands it to `reqcoon record-audit --records-file`, and the report of the workspace shows it while the service is away |
+| the writing of an audit report | without `REQCOON_RECORDS_URL`, `reqcoon record-audit --records-file` writes the report directly into `.reqcoon/records.db` (`SRQ-REQ-080`); when a remote service is configured and away, it waits in the local outbox until the service is back (`SRQ-REQ-064`), and the report of the workspace shows it either way |
 
 `unavailable` is counted apart from `unreviewed` in the rollup: "nobody reviewed it" and
 "nobody could read the answers" are two different truths, and the report keeps them apart.

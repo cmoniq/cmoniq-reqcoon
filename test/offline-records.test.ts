@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, it } from "node:test"
@@ -8,8 +8,9 @@ import { makeRecordsToken, recordsAccessRegistry } from "../src/records/access-c
 import type { RecordsAccess } from "../src/records/access.js"
 import { RecordsClient } from "../src/records/client.js"
 import { startRecordsHttpService } from "../src/records/http-service.js"
+import { localRecordsPath } from "../src/records/local-records.js"
 import { cacheRecords, offlineStore, queueRecord, readCachedRecords, replayQueuedRecords } from "../src/records/offline-cache.js"
-import { readRecordsWithFallback } from "../src/records/records-connection.js"
+import { RECORDS_SERVICE_URL_ENV, readRecordsAs, readRecordsWithFallback } from "../src/records/records-connection.js"
 import { RecordsService } from "../src/records/service.js"
 import type { RecordsHumanAlignmentReviewRecord } from "../src/records/review-model.js"
 import { RECORDS_COLLECTION, REQCOON_CACHE_DIR_ENV } from "../src/store/index.js"
@@ -159,7 +160,9 @@ describe("the records of the clients while the service of the records is away (S
     const cacheRoot = makeTempDir("reqcoon-offline-cache-")
     const env = { [REQCOON_CACHE_DIR_ENV]: cacheRoot }
     const previous = process.env[REQCOON_CACHE_DIR_ENV]
+    const previousUrl = process.env[RECORDS_SERVICE_URL_ENV]
     process.env[REQCOON_CACHE_DIR_ENV] = cacheRoot
+    process.env[RECORDS_SERVICE_URL_ENV] = "http://127.0.0.1:1"
     try {
       const report = auditReportFor(
         { id: "SRQ-REQ-040", srqHash: "srq-hash", impl: [], tests: [], docs: [] },
@@ -187,6 +190,7 @@ describe("the records of the clients while the service of the records is away (S
       assert.equal(store.status().collections[RECORDS_COLLECTION]?.pendingOutbox, 1)
       const entry = store.outbox.get(RECORDS_COLLECTION, report.id)
       assert.equal(entry?.state, "pending")
+      assert.equal(existsSync(localRecordsPath(workspace)), false)
 
       // The record is readable while the service is away: the report of the workspace
       // shows the audit that was queued.
@@ -198,6 +202,93 @@ describe("the records of the clients while the service of the records is away (S
     } finally {
       if (previous === undefined) delete process.env[REQCOON_CACHE_DIR_ENV]
       else process.env[REQCOON_CACHE_DIR_ENV] = previous
+      if (previousUrl === undefined) delete process.env[RECORDS_SERVICE_URL_ENV]
+      else process.env[RECORDS_SERVICE_URL_ENV] = previousUrl
+      rmSync(workspace, { recursive: true, force: true })
+      rmSync(cacheRoot, { recursive: true, force: true })
+    }
+  })
+
+  it("stores a record directly in .reqcoon/records.db with `record-audit` when no service is configured (SRQ-REQ-080)", async () => {
+    const workspace = makeTempDir("reqcoon-local-record-audit-")
+    const cacheRoot = makeTempDir("reqcoon-local-cache-")
+    const env = { [REQCOON_CACHE_DIR_ENV]: cacheRoot }
+    const previous = process.env[REQCOON_CACHE_DIR_ENV]
+    const previousUrl = process.env[RECORDS_SERVICE_URL_ENV]
+    process.env[REQCOON_CACHE_DIR_ENV] = cacheRoot
+    delete process.env[RECORDS_SERVICE_URL_ENV]
+    try {
+      const report = auditReportFor(
+        { id: "SRQ-REQ-080", srqHash: "srq-hash", impl: [], tests: [], docs: [] },
+        { system: "reqcoon", result: "drifted" },
+      )
+      const { id: _id, ...content } = report
+      const file = join(workspace, "records.json")
+      writeFileSync(file, JSON.stringify({ records: [content] }), "utf8")
+
+      const code = await runCli([
+        "record-audit",
+        "--root",
+        workspace,
+        "--system",
+        "reqcoon",
+        "--records-file",
+        file,
+        "--json",
+      ])
+      assert.equal(code, 0)
+      assert.equal(existsSync(localRecordsPath(workspace)), true)
+
+      const store = offlineStore({ workspaceRoot: workspace })
+      assert.equal(store.status().pending, 0)
+
+      // Immediately visible through the standard local read path without a remote service.
+      const records = await readRecordsAs("developer", { workspaceRoot: workspace, env })
+      assert.equal(records.available, true)
+      assert.equal(records.auditReports.length, 1)
+      assert.equal(records.auditReports[0]?.id, report.id)
+      assert.equal(records.auditReports[0]?.result, "drifted")
+
+      // Identical redelivery stays idempotent.
+      const repeatCode = await runCli([
+        "record-audit",
+        "--root",
+        workspace,
+        "--system",
+        "reqcoon",
+        "--records-file",
+        file,
+        "--json",
+      ])
+      assert.equal(repeatCode, 0)
+      const afterRepeat = await readRecordsAs("developer", { workspaceRoot: workspace, env })
+      assert.equal(afterRepeat.auditReports.length, 1)
+
+      // An invalid record (drifted audit-report with no differences) is refused and leaves the store unchanged.
+      const invalidFile = join(workspace, "invalid-records.json")
+      writeFileSync(
+        invalidFile,
+        JSON.stringify({ records: [{ ...content, result: "drifted", differences: [] }] }),
+        "utf8",
+      )
+      const refusedCode = await runCli([
+        "record-audit",
+        "--root",
+        workspace,
+        "--system",
+        "reqcoon",
+        "--records-file",
+        invalidFile,
+        "--json",
+      ])
+      assert.equal(refusedCode, 1)
+      const afterRefused = await readRecordsAs("developer", { workspaceRoot: workspace, env })
+      assert.equal(afterRefused.auditReports.length, 1)
+    } finally {
+      if (previous === undefined) delete process.env[REQCOON_CACHE_DIR_ENV]
+      else process.env[REQCOON_CACHE_DIR_ENV] = previous
+      if (previousUrl === undefined) delete process.env[RECORDS_SERVICE_URL_ENV]
+      else process.env[RECORDS_SERVICE_URL_ENV] = previousUrl
       rmSync(workspace, { recursive: true, force: true })
       rmSync(cacheRoot, { recursive: true, force: true })
     }

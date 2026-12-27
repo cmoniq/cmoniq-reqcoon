@@ -65,67 +65,79 @@ ${buildBrandLockupsTemplatesHtml()}
 <div class="app-shell">
   <!-- LEFT SIDE: the Reqcoon topology -->
   <section class="left-col">
-    <header class="top-bar">
+    <header class="lc-top-bar top-bar">
       <div class="top-zone top-zone-left">
         <div class="brand-cluster">
-          <h1 class="brand" aria-label="Reqcoon"><svg class="brand-mark" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><polygon class="bm-ear" points="5,13 8,4 14,9" /><polygon class="bm-ear" points="27,13 24,4 18,9" /><polygon class="bm-face" points="5,14 9,9 23,9 27,14 25,23 16,28 7,23" /><polygon class="bm-mask" points="6,15 14,14 14,20 8,20" /><polygon class="bm-mask" points="26,15 18,14 18,20 24,20" /><circle class="bm-eye" cx="11" cy="17" r="1.5" /><circle class="bm-eye" cx="21" cy="17" r="1.5" /><polygon class="bm-nose" points="14,22 18,22 16,25" /></svg><span class="brand-word" aria-label="Reqcoon"><span class="brand-word-a">Req</span><span class="brand-word-b">c</span><svg class="brand-word-eyes" viewBox="0 0 24 14" aria-hidden="true"><polygon class="bm-word-mask" points="1.0,2.8 10.6,1.3 10.6,12.5 2.8,12.5" /><circle class="bm-word-eye" cx="6.2" cy="7.2" r="2.15" /><polygon class="bm-word-mask" points="23.0,2.8 13.4,1.3 13.4,12.5 21.2,12.5" /><circle class="bm-word-eye" cx="17.8" cy="7.2" r="2.15" /></svg><span class="brand-word-b">n</span></span></h1>
+          <h1 class="brand lc-lockup" aria-label="Reqcoon"><svg class="lc-lockup__mark brand-mark" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><use href="#bm-reqcoon"/></svg><span class="lc-lockup__word brand-word" aria-label="Reqcoon"><span class="lc-p-reqcoon-a brand-word-a">Req</span><span class="lc-p-reqcoon-b lc-outlined brand-word-b">c</span><svg class="lc-g-svg brand-word-eyes" viewBox="0 0 24 14" style="height:0.58em;transform:translateY(0.06em);margin:0 0.04em" aria-hidden="true"><polygon class="lc-reqcoon-mask bm-word-mask" points="1.0,2.8 10.6,1.3 10.6,12.5 2.8,12.5" /><circle class="bm-word-eye" cx="6.2" cy="7.2" r="2.15" fill="var(--text-primary)" /><polygon class="lc-reqcoon-mask bm-word-mask" points="23.0,2.8 13.4,1.3 13.4,12.5 21.2,12.5" /><circle class="bm-word-eye" cx="17.8" cy="7.2" r="2.15" fill="var(--text-primary)" /></svg><span class="lc-p-reqcoon-b lc-outlined brand-word-b">n</span></span></h1>
         </div>
       </div>
 
       <div class="top-zone top-zone-right">
         <div id="extSwitchBar" class="ext-bar" role="group" aria-label="Connected extensions" hidden></div>
-        <button id="themeToggleBtn" class="theme-toggle" type="button" role="switch" aria-checked="true" aria-label="Toggle dark mode" title="Switch between Light and Dark theme">
-          <svg class="theme-ico theme-ico-sun" viewBox="0 0 18 18" width="14" height="14" aria-hidden="true"><circle cx="9" cy="9" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 1.8v2M9 14.2v2M1.8 9h2M14.2 9h2M3.9 3.9l1.4 1.4M12.7 12.7l1.4 1.4M14.1 3.9l-1.4 1.4M5.3 12.7l-1.4 1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-          <span class="theme-track" aria-hidden="true"><span class="theme-thumb"></span></span>
-          <svg class="theme-ico theme-ico-moon" viewBox="0 0 18 18" width="14" height="14" aria-hidden="true"><path d="M13.8 11.4A5.8 5.8 0 0 1 6.6 4.2a5.8 5.8 0 1 0 7.2 7.2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <div class="cockpits-anchor">
+          <button id="cockpitsMenuBtn" class="lc-button lc-button-small filter-trigger" type="button" aria-expanded="false" aria-controls="cockpitsPopover" hidden>
+            <span>Cockpits</span><span id="cockpitsCount" class="lc-count filter-badge" hidden>0</span>
+          </button>
+          <div id="cockpitsPopover" class="lc-popover filters-popover cockpits-popover" hidden>
+            <div class="cockpits-popover-head">
+              <span class="lc-group-label filter-group-title">Live cockpits</span>
+              <button id="cockpitsPaletteBtn" class="lc-text-button strip-rizz-note" type="button" title="Open quick-jump palette (Ctrl+K)"><kbd class="lc-kbd">Ctrl+K</kbd></button>
+            </div>
+            <nav id="cockpitLinks" class="lc-row-list file-list" aria-label="Live Cmoniq cockpits"></nav>
+          </div>
+        </div>
+        <button id="themeToggleBtn" class="lc-theme-toggle theme-toggle" type="button" role="switch" aria-checked="true" aria-label="Toggle dark mode" title="Switch between Light and Dark theme">
+          <svg class="lc-theme-ico lc-ico-sun theme-ico theme-ico-sun" viewBox="0 0 18 18" width="14" height="14" aria-hidden="true"><circle cx="9" cy="9" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 1.8v2M9 14.2v2M1.8 9h2M14.2 9h2M3.9 3.9l1.4 1.4M12.7 12.7l1.4 1.4M14.1 3.9l-1.4 1.4M5.3 12.7l-1.4 1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <span class="lc-theme-track theme-track" aria-hidden="true"><span class="lc-theme-thumb theme-thumb"></span></span>
+          <svg class="lc-theme-ico lc-ico-moon theme-ico theme-ico-moon" viewBox="0 0 18 18" width="14" height="14" aria-hidden="true"><path d="M13.8 11.4A5.8 5.8 0 0 1 6.6 4.2a5.8 5.8 0 1 0 7.2 7.2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
         </button>
-        <button id="infoBtn" class="info-trigger" type="button" data-info-section="Main Canvas" aria-haspopup="dialog" aria-expanded="false" aria-controls="infoDialog" aria-label="Explain Main Canvas" title="Explain Main Canvas">i</button>
+        <button id="infoBtn" class="lc-info-trigger info-trigger" type="button" data-info-section="Main Canvas" aria-haspopup="dialog" aria-expanded="false" aria-controls="infoDialog" aria-label="Explain Main Canvas" title="Explain Main Canvas">i</button>
       </div>
     </header>
 
     <main class="stage-body">
-      ${zoneOpen("graph", zones)}<div id="graphViewport" class="graph-viewport">
+      ${zoneOpen("graph", zones)}<div id="graphViewport" class="lc-drafting-grid graph-viewport">
         <svg id="chainSvg" role="group" aria-label="Requirement topology"></svg>
         <div id="canvasWorldHeader" class="canvas-world-header">
           <div id="canvasHeader" class="canvas-header" aria-label="Project header and filters">
             <div id="canvasProjectLockup" class="canvas-lockup-host"></div>
             <div class="canvas-filters-toggle-row">
-              <button id="filtersToggleBtn" class="filters-toggle" type="button" aria-expanded="false" aria-controls="canvasFilters">
-                <span class="filters-caret" aria-hidden="true">▸</span><span>Filters</span><span id="filtersBadge" class="filter-badge" hidden></span>
+              <button id="filtersToggleBtn" class="lc-button lc-button-small filters-toggle" type="button" aria-expanded="false" aria-controls="canvasFilters">
+                <span class="filters-caret" aria-hidden="true">▸</span><span>Filters</span><span id="filtersBadge" class="lc-count filter-badge" hidden></span>
               </button>
-              <button id="filtersClearBtn" class="chip chip-clear" type="button" title="Clear active filters" hidden><span>Clear filters</span></button>
+              <button id="filtersClearBtn" class="lc-chip chip chip-clear" type="button" title="Clear active filters" hidden><span>Clear filters</span></button>
             </div>
             <div id="canvasFilters" class="canvas-filters" aria-label="Requirement filters" hidden>
               <div class="canvas-filter-row">
-                <span class="canvas-filter-lbl" id="filterGroupAlignment">Alignment</span>
+                <span class="lc-group-label canvas-filter-lbl" id="filterGroupAlignment">Alignment</span>
                 <nav id="filterBar" class="filter-bar" aria-labelledby="filterGroupAlignment"></nav>
               </div>
               <div class="canvas-filter-row">
-                <span class="canvas-filter-lbl" id="filterGroupRequirementReview">Req review</span>
+                <span class="lc-group-label canvas-filter-lbl" id="filterGroupRequirementReview">Req review</span>
                 <nav id="requirementReviewFilterBar" class="filter-bar" aria-labelledby="filterGroupRequirementReview"></nav>
               </div>
               <div class="canvas-filter-row">
-                <span class="canvas-filter-lbl" id="filterGroupAlignmentReview">Align review</span>
+                <span class="lc-group-label canvas-filter-lbl" id="filterGroupAlignmentReview">Align review</span>
                 <nav id="alignmentReviewFilterBar" class="filter-bar" aria-labelledby="filterGroupAlignmentReview"></nav>
-                <span class="divider canvas-filter-div" aria-hidden="true"></span>
-                <button id="aiDraftFilterBtn" class="chip chip-ai" type="button" aria-pressed="false" title="Show only AI-drafted requirements"><span class="chip-track" aria-hidden="true"><span class="chip-thumb"></span></span><span>AI-drafted</span><span class="chip-count" id="aiDraftFilterCount">0</span></button>
+                <span class="lc-divider divider canvas-filter-div" aria-hidden="true"></span>
+                <button id="aiDraftFilterBtn" class="lc-chip chip chip-ai" type="button" aria-pressed="false" aria-checked="false" title="Show only AI-drafted requirements"><span class="lc-chip-track chip-track" aria-hidden="true"><span class="lc-chip-thumb chip-thumb"></span></span><span>AI-drafted</span><span class="lc-chip-count chip-count" id="aiDraftFilterCount">0</span></button>
               </div>
             </div>
           </div>
           <div id="tierFilterBar" class="tier-filter-bar" role="group" aria-label="Visible hierarchy tiers"></div>
         </div>
         <svg id="camOverlay" class="cam-overlay" aria-label="Camera scroll direction guides"></svg>
-        <button id="fullGraphBtn" class="full-graph-btn" type="button" hidden>Clear focus</button>
-        <nav id="camHud" class="cam-hud" aria-label="Camera navigation">
-          <div id="camBreadcrumb" class="cam-breadcrumb" aria-label="Active hierarchy path"></div>
+        <button id="fullGraphBtn" class="lc-button lc-button-small full-graph-btn" type="button" hidden>Clear focus</button>
+        <nav id="camHud" class="lc-camera-hud cam-hud" aria-label="Camera navigation">
+          <div id="camBreadcrumb" class="lc-breadcrumb cam-breadcrumb" aria-label="Active hierarchy path"></div>
           <div class="cam-controls">
-            <div class="cam-stepper" role="group" aria-label="Hierarchy camera steps">
-              <button id="camUpBtn" class="cam-btn" type="button" title="Step left to parent tier (←)" aria-label="Step left to parent tier">←</button>
-              <span id="camSiblingPos" class="cam-pos" aria-live="polite">—</span>
-              <button id="camDownBtn" class="cam-btn" type="button" title="Step right into connected children (→)" aria-label="Step right into children">→</button>
+            <div class="lc-stepper cam-stepper" role="group" aria-label="Hierarchy camera steps">
+              <button id="camUpBtn" class="lc-step-btn cam-btn" type="button" title="Step left to parent tier (←)" aria-label="Step left to parent tier">←</button>
+              <span id="camSiblingPos" class="lc-mono cam-pos" aria-live="polite">—</span>
+              <button id="camDownBtn" class="lc-step-btn cam-btn" type="button" title="Step right into connected children (→)" aria-label="Step right into children">→</button>
             </div>
-            <button id="camNextIssueBtn" class="cam-issue-btn" type="button" title="Glide to the next broken, drifted, stale, or unreviewed requirement (n)"><span>Next issue</span><kbd class="lc-kbd">N</kbd></button>
-            <button id="camModeBtn" class="cam-btn cam-mode-btn" type="button" aria-pressed="true" title="Toggle Guided Depth-Step scroll vs. free scroll">Guided scroll</button>
+            <button id="camNextIssueBtn" class="lc-button lc-button-small cam-issue-btn" type="button" title="Glide to the next broken, drifted, stale, or unreviewed requirement (n)"><span>Next issue</span><kbd class="lc-kbd">N</kbd></button>
+            <button id="camModeBtn" class="lc-button lc-button-small cam-btn cam-mode-btn" type="button" aria-pressed="true" title="Toggle Guided Depth-Step scroll vs. free scroll">Guided scroll</button>
           </div>
         </nav>
       </div>${zoneClose("graph", zones)}
@@ -133,30 +145,30 @@ ${buildBrandLockupsTemplatesHtml()}
   </section>
 
   <!-- THE EDGE-ATTACHED PROJECTS DRAWER: rides out smoothly from the top-bar edge. -->
-  <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
-  <div id="projectsDrawerShell" class="projects-drawer-shell">
-    <div id="projectsDrawer" class="projects-drawer" role="dialog" aria-modal="false" aria-hidden="true" aria-labelledby="projectsDrawerTitle">
-      <div class="drawer-head">
+  <div id="drawerBackdrop" class="lc-drawer-backdrop drawer-backdrop" hidden></div>
+  <div id="projectsDrawerShell" class="lc-drawer-shell edge-top projects-drawer-shell" data-open="false">
+    <div id="projectsDrawer" class="lc-drawer-panel projects-drawer" role="dialog" aria-modal="false" aria-hidden="true" aria-labelledby="projectsDrawerTitle">
+      <div class="lc-panel-head drawer-head">
         <h2 id="projectsDrawerTitle" class="drawer-title">Projects</h2>
         <div class="drawer-actions">
-          <button id="projectDetailsBtn" class="drawer-close" type="button" aria-label="Details of the selected project">Details</button>
-          ${liveMode ? '<button id="refreshBtn" class="drawer-close" type="button">Re-scan</button>' : '<span class="muted" style="font-size:12px;">Static snapshot</span>'}
-          <button id="projectsInfoBtn" class="info-trigger" type="button" data-info-section="Projects Drawer" aria-haspopup="dialog" aria-expanded="false" aria-controls="infoDialog" aria-label="Explain Projects Drawer" title="Explain Projects Drawer">i</button>
-          <button id="drawerCloseBtn" class="drawer-close" type="button" aria-label="Close the projects drawer">✕</button>
+          <button id="projectDetailsBtn" class="lc-button lc-button-small drawer-close" type="button" aria-label="Details of the selected project">Details</button>
+          ${liveMode ? '<button id="refreshBtn" class="lc-button lc-button-small drawer-close" type="button">Re-scan</button>' : '<span class="lc-small-print muted">Static snapshot</span>'}
+          <button id="projectsInfoBtn" class="lc-info-trigger info-trigger" type="button" data-info-section="Projects Drawer" aria-haspopup="dialog" aria-expanded="false" aria-controls="infoDialog" aria-label="Explain Projects Drawer" title="Explain Projects Drawer">i</button>
+          <button id="drawerCloseBtn" class="lc-icon-button is-quiet drawer-close" type="button" aria-label="Close the projects drawer">✕</button>
         </div>
       </div>
-      ${ohpAvailable ? `${zoneOpen("instructions", zones)}<div id="rizzRulesBar" class="rizz-rules-bar" role="region" aria-label="Workspace instructions (rizzstructions)" hidden></div>${zoneClose("instructions", zones)}` : ""}
+      ${ohpAvailable ? `${zoneOpen("instructions", zones)}<div id="rizzRulesBar" class="lc-rules-bar rizz-rules-bar" role="region" aria-label="Workspace instructions (rizzstructions)" hidden></div>${zoneClose("instructions", zones)}` : ""}
       <div class="drawer-body">
-        ${zoneOpen("systems", zones)}<section id="systemsPane" class="systems-pane" tabindex="-1">
+        ${zoneOpen("systems", zones)}<section id="systemsPane" class="lc-drafting-grid systems-pane" tabindex="-1">
           <svg id="dagSvg" role="group" aria-label="Projects"></svg>
         </section>${zoneClose("systems", zones)}
         <aside class="drawer-side">
-          ${zoneOpen("project-strip", zones)}<div id="projectStrip" class="project-strip"></div>${zoneClose("project-strip", zones)}
+          ${zoneOpen("project-strip", zones)}<div id="projectStrip" class="lc-card project-strip"></div>${zoneClose("project-strip", zones)}
         </aside>
       </div>
     </div>
-    <button id="projectsDrawerBtn" class="projects-tab" type="button" aria-expanded="false" aria-controls="projectsDrawer" title="Slide out Projects drawer">
-      <svg class="drawer-chevron" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-chev-down"/></svg>
+    <button id="projectsDrawerBtn" class="lc-drawer-tab projects-tab" type="button" aria-expanded="false" aria-controls="projectsDrawer" title="Slide out Projects drawer">
+      <svg class="lc-drawer-chevron drawer-chevron" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-chev-down"/></svg>
       <span>Projects</span><span class="projects-tab-sep" aria-hidden="true">·</span><span id="projectsTabSys" class="projects-tab-sys">—</span>
     </button>
   </div>
@@ -167,37 +179,56 @@ ${buildBrandLockupsTemplatesHtml()}
 <!-- THE FLOATING DETAIL WINDOWS: the layer holds the windows of the open entities. -->
 ${zoneOpen("detail", zones)}<div id="floatingWindowsLayer" class="floating-layer" aria-label="Detail windows"></div>${zoneClose("detail", zones)}
 <template id="floatWinTemplate">
-  <section class="float-win" role="dialog" aria-modal="false" aria-label="" tabindex="-1">
-    <header class="float-win-head">
-      <span class="float-win-kind scope-badge kind-system"></span>
-      <span class="float-win-title"></span>
-      <a class="float-win-docs docs-link" target="_blank" rel="noopener noreferrer" hidden>Docs</a>
-      <button type="button" class="info-trigger float-win-info" data-info-section="Detail Window" aria-haspopup="dialog" aria-expanded="false" aria-controls="infoDialog" aria-label="Explain Detail Window" title="Explain Detail Window">i</button>
-      <button type="button" class="float-win-close" aria-label="Close window">✕</button>
+  <section class="lc-floating-window float-win" role="dialog" aria-modal="false" aria-label="" tabindex="-1">
+    <header class="lc-window-head float-win-head">
+      <span class="lc-kind-badge float-win-kind scope-badge kind-system" data-kind="system"></span>
+      <span class="lc-window-title float-win-title"></span>
+      <a class="lc-docs-link float-win-docs docs-link" target="_blank" rel="noopener noreferrer" hidden>Docs</a>
+      <button type="button" class="lc-info-trigger info-trigger float-win-info" data-info-section="Detail Window" aria-haspopup="dialog" aria-expanded="false" aria-controls="infoDialog" aria-label="Explain Detail Window" title="Explain Detail Window">i</button>
+      <button type="button" class="lc-icon-button is-quiet float-win-close" aria-label="Close window">✕</button>
     </header>
-    <nav class="details-tabs float-win-tabs" role="tablist" aria-label="Overview sections"></nav>
-    <div class="float-win-body" role="tabpanel"></div>
+    <nav class="lc-window-tabs details-tabs float-win-tabs" role="tablist" aria-label="Overview sections"></nav>
+    <div class="lc-window-body float-win-body" role="tabpanel"></div>
   </section>
 </template>
 
 <!-- V1.4.0 BREADCRUMB DRILL-DOWN INFO DIALOG: full breadcrumbs starting with project name,
      full-height Left live specimen + scrollable Right explanation & clickable parts. -->
-<div id="infoLayer" class="info-layer" hidden>
-  <div class="info-scrim" data-info-close></div>
-  <section id="infoDialog" class="info-dialog" role="dialog" aria-modal="true" aria-labelledby="infoDialogTitle" tabindex="-1">
-    <header class="info-dialog-head">
-      <div class="info-dialog-head-left">
-        <button id="infoBackBtn" class="info-back" type="button" hidden>Back</button>
-        <nav id="infoDialogTitle" class="info-breadcrumbs" aria-label="Info breadcrumb"><span class="info-crumb">Reqcoon</span><span class="info-crumb-sep" aria-hidden="true">/</span><span class="info-crumb is-current" aria-current="page">Main Canvas</span></nav>
+<div id="infoLayer" class="lc-modal-layer info-layer" hidden>
+  <div class="lc-modal-scrim info-scrim" data-info-close></div>
+  <section id="infoDialog" class="lc-info-dialog info-dialog" role="dialog" aria-modal="true" aria-labelledby="infoDialogTitle" tabindex="-1">
+    <header class="lc-info-dialog-head info-dialog-head">
+      <div class="lc-info-head-left info-dialog-head-left">
+        <button id="infoBackBtn" class="lc-button lc-info-back info-back" type="button" hidden>Back</button>
+        <nav id="infoDialogTitle" class="lc-info-breadcrumbs info-breadcrumbs" aria-label="Info breadcrumb"><span class="lc-info-crumb info-crumb">Reqcoon</span><span class="lc-info-crumb-sep info-crumb-sep" aria-hidden="true">/</span><span class="lc-info-crumb info-crumb is-current" aria-current="page">Main Canvas</span></nav>
       </div>
-      <button id="infoCloseBtn" class="info-dialog-close" type="button" aria-label="Close section guide">✕</button>
+      <button id="infoCloseBtn" class="lc-icon-button is-quiet info-dialog-close" type="button" aria-label="Close section guide">✕</button>
     </header>
-    <div id="infoDialogBody" class="info-dialog-body"></div>
+    <div id="infoDialogBody" class="lc-info-dialog-body info-dialog-body"></div>
   </section>
 ${buildInfoGalleryHtml()}
 </div>
 
-<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="cockpitsPaletteLayer" class="lc-modal-layer info-layer" hidden>
+  <div class="lc-modal-scrim info-scrim" data-cockpits-close></div>
+  <section id="cockpitsPaletteDialog" class="lc-info-dialog info-dialog cockpits-palette-dialog" role="dialog" aria-modal="true" aria-labelledby="cockpitsPaletteTitle" tabindex="-1">
+    <header class="lc-info-dialog-head info-dialog-head">
+      <h2 id="cockpitsPaletteTitle" class="lc-info-dialog-title info-dialog-title">Jump to cockpit</h2>
+      <button id="cockpitsPaletteClose" class="lc-icon-button is-quiet info-dialog-close" type="button" aria-label="Close cockpit switcher">✕</button>
+    </header>
+    <div class="lc-info-dialog-body info-dialog-body cockpits-palette-body">
+      <label class="sr-only" for="cockpitsPaletteSearch">Filter live cockpits</label>
+      <input id="cockpitsPaletteSearch" class="lc-input review-note" type="search" placeholder="Filter live cockpits…" autocomplete="off" />
+      <nav id="cockpitsPaletteList" class="lc-row-list file-list" aria-label="Filtered live cockpits"></nav>
+      <p id="cockpitsPaletteEmpty" class="lc-small-print muted" hidden></p>
+      <div class="cockpits-palette-foot">
+        <span class="lc-small-print muted"><kbd class="lc-kbd">↑↓</kbd> select · <kbd class="lc-kbd">↵</kbd> open in tab · <kbd class="lc-kbd">Esc</kbd> close</span>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="toast" class="lc-toast toast" role="status" aria-live="polite" hidden></div>
 
 `
 }

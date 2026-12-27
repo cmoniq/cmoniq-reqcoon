@@ -18,7 +18,7 @@ test("the fixed details pane is gone: every entity opens a floating window", () 
     // The layer of the windows and the template of a window are always there.
     assert.match(html, /id="floatingWindowsLayer"/)
     assert.match(html, /id="floatWinTemplate"/)
-    assert.match(html, /class="float-win" role="dialog" aria-modal="false"/)
+    assert.match(html, /class="[^"]*\bfloat-win\b" role="dialog" aria-modal="false"/)
 
     // The old fixed pane is gone for good.
     assert.ok(!html.includes('id="detailsDrawer"'), "the fixed details drawer must be gone")
@@ -60,7 +60,7 @@ test("the review controls belong to their window, so two windows never collide",
     // The controls are scoped to the window that holds them.
     assert.match(html, /data-review-action="fulfilled"/)
     assert.match(html, /data-review-action="violated"/)
-    assert.match(html, /class="review-note"/)
+    assert.match(html, /class="[^"]*\breview-note\b"/)
     assert.match(html, /button\.closest\("\.float-win"\)/)
 
     // The client script still compiles: a stray backtick would kill the page.

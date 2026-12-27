@@ -1,5 +1,6 @@
 import { readPositionals } from "./cli-args.js"
 import { ontologyRefusal, queryOntology, readWorkspaceOntology } from "./core/ontology.js"
+import { findWorkspaceShadowedOntologyTerms, formatShadowedOntologyTermsRefusal } from "./core/ontology-terms.js"
 import { eventOf } from "./logging/events.js"
 import { reportRefusal } from "./logging/output.js"
 
@@ -10,6 +11,10 @@ export async function runOntology(args: string[], root: string, write: (text: st
     if (check && query) throw new Error("--check validates the whole ontology and takes no query")
     const ontology = readWorkspaceOntology(root)
     if (ontology.state !== "valid") throw new Error("Ontology: " + ontologyRefusal(root, ontology))
+    if (check) {
+      const shadowed = findWorkspaceShadowedOntologyTerms(root, ontology)
+      if (shadowed.length > 0) throw new Error(formatShadowedOntologyTermsRefusal(shadowed))
+    }
     const { concepts, requirements, dependsOn } = queryOntology(ontology.index, query)
     const counts = { concepts: concepts.length, requirements: requirements.length, dependencies: dependsOn.length }
     if (args.includes("--json")) {
@@ -20,15 +25,18 @@ export async function runOntology(args: string[], root: string, write: (text: st
       await write([
         ...concepts.map(c => [
           c.label + " [" + c.id + "]  " + c.definition,
+          ...(c.scope ? ["  Scope " + (c.scope === "workspace" ? "workspace" : c.scope.join(", "))] : []),
+          ...(c.authority ? ["  Authority " + c.authority] : []),
           ...(c.aliases ? ["  Also called " + c.aliases.join(", ")] : []),
           ...(c.avoid ? ["  Avoid " + c.avoid.join(", ")] : []),
           ...(c.broader ? ["  Broader term " + c.broader] : []),
           ...(c.visions ? ["  Visions " + c.visions.join(", ")] : []),
           ...(c.prqs ? ["  PRQs " + c.prqs.join(", ")] : []),
+          ...(c.ucs ? ["  UCs " + c.ucs.join(", ")] : []),
           ...(c.srqs.length ? ["  " + c.srqs.join(", ")] : []),
         ].join("\n")),
         ...requirements.map(r => r.id + " [" + r.project + "]"),
-        ...dependsOn.map(l => l.consumer + " depends on " + l.provider),
+        ...dependsOn.map(l => l.consumer + " depends on " + l.provider + (l.contract ? " — " + l.contract : "")),
       ].join("\n"))
     }
     return 0

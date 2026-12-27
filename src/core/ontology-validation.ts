@@ -10,7 +10,8 @@
  * who fixes it should not have to run the reader three times to find the third.
  */
 
-import type { OntologyConcept, RequirementRef } from "./ontology.js"
+import type { OntologyConcept, OntologyScope, RequirementRef } from "./ontology.js"
+import { resolveAuthority, resolveConceptUcs, resolveEdgeContract } from "./ontology-contract-validation.js"
 
 /** The requirements the ontology may link to — the ones the workspace itself holds. */
 export interface OntologyReferences {
@@ -20,12 +21,19 @@ export interface OntologyReferences {
   readonly visions: ReadonlyMap<string, RequirementRef | null>
   /** The product requirements of the workspace, by their id. */
   readonly prqs: ReadonlyMap<string, RequirementRef | null>
+  /** The use cases of the workspace, by their id — `null` when the id is ambiguous. */
+  readonly ucs?: ReadonlyMap<string, RequirementRef | null>
+  /** Use cases served by each unambiguous system requirement (`Serves` column). */
+  readonly srqServes?: ReadonlyMap<string, readonly string[]>
+  /** Registered workspace project IDs eligible for project-scoped concepts. */
+  readonly projects?: ReadonlySet<string>
 }
 
 /** One dependency edge of the ontology: the consumer relies on the provider. */
 export interface OntologyEdge {
   readonly consumer: string
   readonly provider: string
+  readonly contract?: string
 }
 
 /**
@@ -53,8 +61,22 @@ export type OntologyValidation =
   | { readonly valid: false; readonly diagnostics: readonly string[] }
 
 const ROOT_FIELDS = ["version", "concepts", "dependsOn"]
-const CONCEPT_FIELDS = ["id", "label", "definition", "aliases", "avoid", "broader", "srqs", "visions", "prqs"]
-const EDGE_FIELDS = ["consumer", "provider"]
+const CONCEPT_FIELDS = [
+  "id",
+  "label",
+  "definition",
+  "scope",
+  "authority",
+  "aliases",
+  "avoid",
+  "broader",
+  "ucs",
+  "srqs",
+  "visions",
+  "prqs",
+]
+const EDGE_FIELDS = ["consumer", "provider", "contract"]
+const WORKSPACE_SCOPE = "workspace"
 
 const CONCEPT_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
@@ -110,6 +132,7 @@ export function validateOntology(raw: unknown, references: OntologyReferences): 
   const referenced = new Set<string>()
   const edges: OntologyEdge[] = []
   const edgeKeys = new Set<string>()
+  const knownProjects = collectKnownProjects(references)
 
   for (const [index, rawConcept] of root.concepts.entries()) {
     const path = "concepts[" + index + "]"
@@ -146,6 +169,7 @@ export function validateOntology(raw: unknown, references: OntologyReferences): 
     if (concept.avoid !== undefined && (!isTextList(concept.avoid) || new Set(avoid).size !== avoid.length)) {
       note(path + ".avoid", "invalid avoid list for " + id)
     }
+    const scope = resolveScope(path + ".scope", concept.scope, avoid.length > 0, id, knownProjects, note)
     if (broader !== undefined && !isText(broader)) note(path + ".broader", "invalid broader term for " + id)
     for (const [field, links] of [["srqs", srqs], ["visions", visions], ["prqs", prqs]] as const) {
       if (concept[field] === undefined) continue
@@ -164,7 +188,8 @@ export function validateOntology(raw: unknown, references: OntologyReferences): 
     }
     for (const name of [id, label, ...aliases]) {
       const key = normalizeOntologyName(name)
-      const reserved = key.startsWith("srq-") || key.startsWith("vis-") || key.startsWith("prq-")
+      const reserved =
+        key.startsWith("srq-") || key.startsWith("vis-") || key.startsWith("prq-") || key.startsWith("uc-")
       if (reserved || (names.has(key) && names.get(key) !== id)) {
         note(path, "ambiguous term " + key)
         continue
@@ -172,15 +197,22 @@ export function validateOntology(raw: unknown, references: OntologyReferences): 
       names.set(key, id)
     }
 
+    const resolvedSrqs = resolveLinks(path + ".srqs", srqs, references.srqs, "SRQ", referenced, note)
+    const authority = resolveAuthority(path + ".authority", concept.authority, id, scope, resolvedSrqs, references, note)
+    const ucs = resolveConceptUcs(path + ".ucs", concept.ucs, id, resolvedSrqs, references, referenced, note)
+
     concepts.set(id, {
       id,
       label,
       definition,
+      ...(scope !== undefined && { scope }),
+      ...(authority !== undefined && { authority }),
       ...(aliases.length && { aliases }),
       ...(avoid.length && { avoid }),
       ...(isText(broader) && { broader }),
+      ...(ucs !== undefined && { ucs }),
       // A concept without links is valid: the links are absent, not broken.
-      srqs: resolveLinks(path + ".srqs", srqs, references.srqs, "SRQ", referenced, note),
+      srqs: resolvedSrqs,
       ...(visions.length && { visions: resolveLinks(path + ".visions", visions, references.visions, "VIS", referenced, note) }),
       ...(prqs.length && { prqs: resolveLinks(path + ".prqs", prqs, references.prqs, "PRQ", referenced, note) }),
     })
@@ -217,6 +249,7 @@ export function validateOntology(raw: unknown, references: OntologyReferences): 
     }
     const consumer = resolveRequirement(path + ".consumer", edge.consumer, references.srqs, referenced, note)
     const provider = resolveRequirement(path + ".provider", edge.provider, references.srqs, referenced, note)
+    const contract = resolveEdgeContract(path + ".contract", edge.contract, note)
     if (!consumer || !provider) continue
     const key = consumer + " -> " + provider
     if (consumer === provider || edgeKeys.has(key)) {
@@ -224,7 +257,7 @@ export function validateOntology(raw: unknown, references: OntologyReferences): 
       continue
     }
     edgeKeys.add(key)
-    edges.push({ consumer, provider })
+    edges.push({ consumer, provider, ...(contract !== undefined && { contract }) })
   }
 
   if (diagnostics.length > 0) return { valid: false, diagnostics }
@@ -304,4 +337,61 @@ function resolveRequirement(
   }
   referenced.add(value)
   return value
+}
+
+/** Collect registered project IDs from explicit workspace manifests or referenced requirements. */
+function collectKnownProjects(references: OntologyReferences): ReadonlySet<string> {
+  if (references.projects) return references.projects
+  const projects = new Set<string>()
+  for (const map of [references.srqs, references.visions, references.prqs, ...(references.ucs ? [references.ucs] : [])]) {
+    for (const ref of map.values()) {
+      if (ref) projects.add(ref.project)
+    }
+  }
+  return projects
+}
+
+/**
+ * Validate a concept's optional `scope` field (`"workspace"` or registered project IDs).
+ *
+ * Concepts declaring `avoid` must set `scope` explicitly so project-local terminology rules
+ * never leak into workspace-wide checks by accident.
+ */
+function resolveScope(
+  path: string,
+  rawScope: unknown,
+  hasAvoid: boolean,
+  id: string,
+  knownProjects: ReadonlySet<string>,
+  note: Diagnostic,
+): OntologyScope | undefined {
+  if (rawScope === undefined) {
+    if (hasAvoid) {
+      note(path, 'explicit scope ("workspace" or registered project IDs) is required when avoid is set for ' + id)
+    }
+    return undefined
+  }
+  if (rawScope === WORKSPACE_SCOPE) return WORKSPACE_SCOPE
+  if (Array.isArray(rawScope)) {
+    if (rawScope.length === 0 || !isTextList(rawScope)) {
+      note(path, 'expected "workspace" or a non-empty list of project IDs for ' + id)
+      return undefined
+    }
+    const trimmed = rawScope.map(project => project.trim())
+    if (new Set(trimmed).size !== trimmed.length) {
+      note(path, "expected unique project IDs in scope for " + id)
+      return undefined
+    }
+    const resolved: string[] = []
+    for (const [index, project] of trimmed.entries()) {
+      if (!knownProjects.has(project)) {
+        note(path + "[" + index + "]", "unknown project " + project)
+        continue
+      }
+      resolved.push(project)
+    }
+    return resolved.length ? resolved : undefined
+  }
+  note(path, 'expected "workspace" or a non-empty list of registered project IDs for ' + id)
+  return undefined
 }

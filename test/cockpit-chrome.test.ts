@@ -31,7 +31,7 @@ test("the top bar replaces the forest of chips with real controls", () => {
   // The extensions are real switches, and the theme is one compact Light / Dark switch.
   assert.match(html, /role="switch"/)
   assert.match(html, /id="extSwitchBar"/)
-  assert.match(html, /id="themeToggleBtn" class="theme-toggle" type="button" role="switch"/)
+  assert.match(html, /id="themeToggleBtn" class="[^"]*\btheme-toggle\b" type="button" role="switch"/)
 
   // The OS decides the theme until the user does.
   assert.match(html, /prefers-color-scheme: light/)
@@ -73,7 +73,7 @@ test("the graph footer is gone: the legend lives in the info panel and the wheel
 
   // The legend survives inside the Main Canvas info panel - the AI draft stays visible.
   const layer = html.slice(html.indexOf('id="infoLayer"'))
-  assert.match(layer, /class="legend"/)
+  assert.match(layer, /class="[^"]*\blegend\b"/)
   assert.match(layer, /#ico-ai-drafted[\s\S]{0,60}AI-drafted/)
 })
 

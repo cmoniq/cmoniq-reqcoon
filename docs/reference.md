@@ -11,21 +11,26 @@
 Complete CLI commands, alignment status model, JSON manifest structure, ontology rules, read-only MCP bridge, and records store reference for `@cmoniq/cmoniq-reqcoon`.
 
 <!-- generated: public-kit.reference-jump -->
-> **Jump to:** [Two Status Sets](#two-status-sets) · [CLI Commands](#cli-commands) · [Workspace Configuration & Manifests](#workspace-configuration--manifests) · [Read-Only MCP Bridge (reqcoon mcp --readonly)](#read-only-mcp-bridge-reqcoon-mcp---readonly) · [Records Store, Offline Mode & Companion Integrations](#records-store-offline-mode--companion-integrations)
+> **Jump to:** [Six Status Dimensions](#six-status-dimensions) · [CLI Commands](#cli-commands) · [Workspace Configuration & Manifests](#workspace-configuration--manifests) · [Read-Only MCP Bridge (reqcoon mcp --readonly)](#read-only-mcp-bridge-reqcoon-mcp---readonly) · [Records Store, Offline Mode & Companion Integrations](#records-store-offline-mode--companion-integrations)
 <!-- /generated -->
 
 ---
 
-## Two Status Sets
+## Six Status Dimensions
 
-`reqcoon` separates two independent truths so automated checks and human decisions never overwrite one another:
+`reqcoon` separates six independent status dimensions so deterministic checks, agentic audits, and human decisions never overwrite one another:
 
-| Status set | Values | Written by | Source of truth |
+| Dimension | Values | Written by | Source of truth |
 | :--- | :--- | :--- | :--- |
-| **Automated Alignment Status** | `aligned`, `stale`, `drifted`, `unimplemented`, `orphan` | Deterministic hash/link/test checks and optional semantic audits | Computed live on every report |
-| **Human Review Status** | `unreviewed`, `fulfilled`, `violated`, `unavailable` | Human reviewer in the Topology Cockpit (never an agent or audit) | Records store (embedded SQLite or records service) |
+| **Documented State** | `proposed`, `planned`, `open`, `partial`, `blocked`, `implemented`, `verified`, `violated`, `declined` | Author in `.specify/` | Markdown requirement row |
+| **Test Result** | `passed`, `failed`, `unknown` (unit and deployment tests shown separately) | Linked test reports | Records store / `.reqcoon/test-results/` |
+| **Agentic Requirement Review** | `sound` or `flawed` with findings and confidence (`0%`–`100%`), `not-audited`, or `outdated` | Last `reqoncile` `audit-report` or `session-audit` stand-in | Records store (never overwritten by human review) |
+| **Agentic Alignment Review** | `aligned` or `drifted` with confidence (`0%`–`100%`), `not-audited`, or `outdated` | Last `reqoncile` `audit-report` or `session-audit` stand-in | Records store (never overwritten by human review) |
+| **Human Requirement Review** | `unreviewed`, `accepted`, or `disputed` (with reason); may also be `outdated` or `unavailable` | Human reviewer in the Topology Cockpit or `reqflect` | Records store (never changes `.specify/`) |
+| **Human Alignment Review** | `unreviewed`, `fulfilled`, or `violated`; may also be `outdated` or `unavailable` | Human reviewer in the Topology Cockpit or `reqflect` | Records store (never changes `.specify/`) |
 
-- **Provenance (`isAiDraft`)** is orthogonal: an AI-drafted requirement still carries its true automated alignment status.
+- **Missing linked files & deterministic rollups:** missing linked files and failed tests are reported on their own alongside summary rollup states (`aligned`, `stale`, `drifted`, `unimplemented`, `orphan`); on graph cards, the Topology Cockpit summarizes requirement reviews and alignment reviews into compact **Spec** and **Product** pills while the detail view shows all six dimensions separately.
+- **Provenance (`isAiDraft`)** is orthogonal: an AI-drafted requirement still carries its true documented, test, agentic, and human states.
 - **Review staleness:** every human review stores the hashes inspected at sign-off (`srqHash` for requirement reviews; `srqHash`, `implHash`, `testHash`, `docHash` for alignment reviews). Human requirement reviews become outdated when the requirement text changes; human alignment reviews become outdated when the requirement text changes or when a subsequent audit finds an affecting change in the linked files (unaudited file edits or non-affecting aligned audits leave the human alignment review current).
 - **Unavailable vs. empty:** when a remote records service cannot be reached, human reviews and audits report `unavailable` — never silently `unreviewed` or empty.
 
@@ -50,6 +55,11 @@ The package installs three binaries (`reqcoon` / `alignment`, `reqcoon-records`,
 | `reqcoon bridge` | `<summary\|gaps\|drift> [--root <dir>] [--project <id>] [--filter <f>] [--limit <n>] [--allow <csv>]` | Query the strictly read-only bridge from the CLI |
 | `reqcoon mcp` | `--readonly [--client <id>] [--root <dir>] [--allow <csv>]` | Serve the strictly read-only JSON-RPC 2.0 MCP server over stdio |
 | `reqcoon propose` | `--target <ID> (--text <text> \| --text-file <path>) --reason <text> [--root <dir>] [--system <id>] [--proposer <name>]` | Submit a requirement wording proposal to the records store or offline outbox |
+| `reqcoon session-audit` | `--node <ID\|path> --result <aligned\|drifted> --confidence <0-100> --evidence <text> [--project <id>] [--difference <text>] [--auditor <name>] [--model <id>] [--session <id>] [--request <id>] [--system-version <id>] [--client <agents\|cli\|developer>] [--input <file.json\|->] [--dry-run] [--json] [--root <dir>]` | Record an interactive post-implementation `session-audit` stand-in with deterministic disk hashing and line-citation verification |
+| `reqcoon landing-records` | `[--root <dir>] --base <sha> --commit <sha> [--url <url>] [--json]` | Snapshot a landed commit and plan/record audits of changed requirement nodes |
+| `reqcoon record-audit` | `[--root <dir>] --system <id> [--audits-file <path>] [--tasks-file <path>] [--records-file <path>] [--json]` | Store audit records into the local `.reqcoon/records.db` store (when `REQCOON_RECORDS_URL` is unset) or the offline outbox |
+| `reqcoon cache-status` | `[--root <dir>] [--json]` | Report the state of the offline records cache |
+| `reqcoon sync` | `[--root <dir>] [--dry-run] [--json]` | Synchronize the offline cache with the records service |
 | `reqcoon import-reviews` | `[--from <dir> ...] [--apply]` | Compare and optionally import legacy human reviews into the records store |
 | `reqcoon config migrate` | `[--root <dir>] [--dir <path>] [--apply] [--json]` | Plan or execute migration from legacy TOML configs to JSON |
 | `reqcoon init` | `[--yes] [--ide <ide>] [--dry-run] [--json]` | Preview or apply machine setup: register `tools.reqcoon` (including MCP agent permissions) in `cmoniq-tools.json` and install compiled IDE skills via `@cmoniq/cmoniq-rizzler` |

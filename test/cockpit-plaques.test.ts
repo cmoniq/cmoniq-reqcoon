@@ -20,8 +20,8 @@ test("rizzstructions highlights governed plaques cleanly and graph cards are PRQ
     // Option A bidirectional highlighting between Rules Bar and project plaques.
     assert.match(script, /function renderRizzRulesBar\(\)/)
     assert.match(script, /function applyRizzGraphHighlight\(\)/)
-    assert.match(html, /\.sys-circle-g\.sys-rizz-match \.sys-plaque/)
-    assert.match(html, /\.sys-circle-g\.sys-rizz-dim \{ opacity:/)
+    assert.match(script, /el\.classList\.toggle\("sys-rizz-match", hit\)/)
+    assert.match(html, /\.lc-graph-node\.is-dim \{ opacity:/)
 
     // Graph cards are the tiers of the chain — VIS, PRQ, EPI, UC, SRQ — and nothing else:
     // zero IMPL/TEST/DOC graph cards and zero card scroll stickers.

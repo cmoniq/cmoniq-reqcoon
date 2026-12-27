@@ -318,6 +318,7 @@ function allRecords(records: WorkspaceRecords): readonly RecordsRecord[] {
     ...records.alignmentReviews,
     ...records.requirementReviews,
     ...records.auditReports,
+    ...(records.sessionAudits ?? []),
     ...records.testReports,
     ...records.releaseNotes,
     ...records.proposals,

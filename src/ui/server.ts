@@ -8,6 +8,7 @@ import { createRequestServer } from "../logging/http-request.js"
 import { ROUTE_SRQ_MAP, srqsForRoute } from "../reqflect-map.js"
 import { handleAlignmentReview } from "./alignment-review-endpoint.js"
 import { loadCockpitDeveloperAccess } from "./cockpit-access.js"
+import { createReqcoonCockpitDiscovery } from "./cockpit-links.js"
 import { readJson, sendJson, sendWriteError } from "./http-json.js"
 import { CockpitLogin, cockpitSessionIdFromCookie, renderCockpitLoginPage } from "./login.js"
 import { handleCockpitLogin, handleCockpitLogout } from "./login-endpoint.js"
@@ -47,6 +48,10 @@ export interface StartCockpitServerOptions {
    * package is not built.
    */
   readonly reqflectModule?: string
+  /** Optional environment for reading `cmoniq-tools.json` during live cockpit discovery. */
+  readonly env?: NodeJS.ProcessEnv
+  /** Optional custom fetch used when probing sibling cockpits on `GET /api/cockpits`. */
+  readonly probeFetch?: typeof fetch
 }
 
 export interface RunningCockpitServer {
@@ -60,6 +65,8 @@ export interface RunningCockpitServer {
 export async function startCockpitServer(options: StartCockpitServerOptions): Promise<RunningCockpitServer> {
   const host = options.host ?? "127.0.0.1"
   const port = options.port ?? 0
+  const env = options.env ?? process.env
+  const cockpitDiscovery = createReqcoonCockpitDiscovery(env, options.probeFetch)
   const csrfToken = randomBytes(24).toString("hex")
   const accessDirectory = options.accessDirectory ?? recordsAccessDirectory()
   // The way to the service of the records. Without it the Cockpit has no records to
@@ -135,6 +142,14 @@ export async function startCockpitServer(options: StartCockpitServerOptions): Pr
     // container must not fail because the report of a big workspace is slow to build.
     if (method === "GET" && urlPath === "/healthz") {
       sendJson(res, 200, { ok: true, service: "reqcoon" }, reqflect.headers(urlPath))
+      return
+    }
+
+    if (method === "GET" && urlPath === "/api/cockpits") {
+      const query = new URL(req.url ?? "/api/cockpits", "http://127.0.0.1").searchParams
+      const forceRefresh = query.get("refresh") === "1"
+      const live = await cockpitDiscovery.discover(forceRefresh)
+      sendJson(res, 200, { available: live.available, checkedAt: live.checkedAt })
       return
     }
 

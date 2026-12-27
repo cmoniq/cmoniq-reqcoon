@@ -27,6 +27,9 @@ Usage:
   reqcoon mcp     --readonly [--client <id>] [--root <dir>] [--allow <csv>]
   reqcoon propose --target <ID> (--text <text> | --text-file <path>) --reason <text>
                  [--root <dir>] [--system <id>] [--proposer <name>]
+  reqcoon session-audit --node <ID|path> --result <aligned|drifted> --confidence <0-100> --evidence <text>
+                 [--project <id>] [--difference <text>] [--auditor <name>] [--model <id>]
+                 [--session <id>] [--request <id>] [--input <file.json|->] [--dry-run] [--json]
   reqcoon import-reviews --from <dir> [--from <dir> ...] [--apply]
   reqcoon config migrate [--dir <path>] [--apply] [--json]
   reqcoon init    [--yes] [--ide <ide>] [--dry-run] [--json]
@@ -80,6 +83,11 @@ reads.
 "reqcoon propose" writes a proposal of a change of a requirement: it names the target,
 the exact new text, the reason of the change and the facts it was made on — the hash of
 the text of today. The developer decides in the Cockpit; the proposal never changes.
+
+"reqcoon session-audit" records an interactive post-implementation audit as a parallel
+session-audit record in the records service or local workspace store. Connected requirement
+and file hashes are computed deterministically from disk, and reqcoon displays the newest
+session-audit as a Layer 2 stand-in reusing reqoncile's concepts with explicit provenance.
 
 "reqcoon reqflect" is the pilot of reqflect: the command runs as it does without reqflect
 and names the requirements that govern it on the error output. "reqcoon reqflect feedback"

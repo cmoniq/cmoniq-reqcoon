@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto"
 import { verifyRecordsPassword } from "../records/access-config.js"
 import type { RecordsPassword } from "../records/access.js"
 import { buildBrandFaviconDataUri, buildBrandLockupSvg } from "./page/brand-marks.js"
+import { SHARED_STYLES_CSS, TOKENS_CSS } from "./page/styles/tokens.js"
 
 /**
  * The login of the developer in the Cockpit.
@@ -198,15 +199,21 @@ export function renderCockpitLoginPage(options: {
   readonly loggedIn?: boolean
 }): string {
   const csrf = JSON.stringify(options.csrfToken)
-  const message = options.message ? `<p id="message">${options.message}</p>` : '<p id="message"></p>'
+  const message = options.message
+    ? `<p id="message" class="lc-field-problem">${options.message}</p>`
+    : '<p id="message" class="lc-field-problem"></p>'
   const body = options.loggedIn
     ? "<p>You are logged in as the developer.</p>"
-    : `<form id="login">
-      <label for="user">Name</label>
-      <input id="user" name="user" value="${COCKPIT_USER}" autocomplete="username" />
-      <label for="password">Password</label>
-      <input id="password" name="password" type="password" autocomplete="current-password" />
-      <button type="submit">Log in</button>
+    : `<form id="login" class="lc-sign-in">
+      <div class="lc-field">
+        <label class="lc-field-label" for="user">Name</label>
+        <input id="user" class="lc-input" name="user" value="${COCKPIT_USER}" autocomplete="username" />
+      </div>
+      <div class="lc-field">
+        <label class="lc-field-label" for="password">Password</label>
+        <input id="password" class="lc-input" name="password" type="password" autocomplete="current-password" />
+      </div>
+      <button class="lc-button lc-button-primary" type="submit">Log in</button>
     </form>
     ${message}`
   const faviconUri = buildBrandFaviconDataUri("reqcoon", "boxed")
@@ -222,70 +229,24 @@ export function renderCockpitLoginPage(options: {
 <link rel="icon" type="image/svg+xml" href="${faviconUri}" />
 <title>Reqcoon — Log in</title>
 <style>
-:root {
-  --surface-base: #1C1A18;
-  --surface-raised: #2B2823;
-  --surface-sunken: #151311;
-  --ink-contour: #0B0A09;
-  --text-primary: #F4EEE1;
-  --text-muted: #B0A899;
-  --accent-primary: #6AA9DC;
-  --accent-on: #10161C;
-  --status-drifted: #F07A6E;
-}
-* { box-sizing: border-box; }
+${TOKENS_CSS}
+${SHARED_STYLES_CSS}
 body {
   margin: 0;
   min-height: 100vh;
   display: grid;
   place-items: center;
   padding: 24px;
-  background: var(--surface-base);
-  color: var(--text-primary);
-  font-family: "Lexend", system-ui, -apple-system, sans-serif;
 }
-.login-card {
-  width: min(24rem, 100%);
-  padding: 24px;
-  background: var(--surface-raised);
-  border: 2px solid var(--ink-contour);
-  border-radius: 12px;
-  box-shadow: 4px 5px 0 var(--ink-contour);
-}
+.login-card { width: min(24rem, 100%); }
 .login-brand { margin: 0 0 18px; display: flex; align-items: center; }
 .login-brand svg { display: block; height: 48px; width: auto; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-label { display: block; margin-top: 14px; font-size: 13px; font-weight: 700; color: var(--text-muted); }
-input {
-  width: 100%;
-  margin-top: 6px;
-  padding: 8px 10px;
-  background: var(--surface-sunken);
-  color: var(--text-primary);
-  border: 2px solid var(--ink-contour);
-  border-radius: 8px;
-  font: inherit;
-}
-input:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-button {
-  margin-top: 18px;
-  padding: 8px 16px;
-  background: var(--accent-primary);
-  color: var(--accent-on);
-  border: 2px solid var(--ink-contour);
-  border-radius: 8px;
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 2px 0 var(--ink-contour);
-}
-button:hover { transform: translateY(-1px); box-shadow: 0 3px 0 var(--ink-contour); }
-button:active { transform: translateY(2px); box-shadow: none; }
-#message { margin: 14px 0 0; min-height: 1.2em; color: var(--status-drifted); font-size: 13.5px; }
+#message { margin: 14px 0 0; min-height: 1.2em; }
 </style>
 </head>
 <body>
-<main class="login-card">
+<main class="lc-card lc-sign-in login-card">
 ${heading}
 ${body}
 </main>

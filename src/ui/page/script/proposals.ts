@@ -40,7 +40,7 @@ function renderProposalSection(sys, targetId, currentText) {
   const list = proposalsOfTarget(sys.id, targetId);
   if (!list.length) return "";
   return \`
-    <section class="review-section" data-review-kind="proposal">
+    <section class="lc-cell review-section" data-review-kind="proposal">
       <h4>Proposals (\${list.length})</h4>
       \${list.map(p => renderProposalCard(sys, p, currentText)).join("")}
     </section>
@@ -56,25 +56,25 @@ function renderProposalCard(sys, p, currentText) {
   const canAccept = !decision && !p.stale && LIVE;
   const canReject = !decision && LIVE;
   return \`
-    <div class="proposal-card">
+    <div class="lc-decision-card proposal-card">
       <div class="status-strip">
-        <span class="telemetry-tag \${esc(proposalStateClass(p))}"><span class="telemetry-led" aria-hidden="true"></span>\${esc(proposalStateLabel(p))}</span>
-        <span class="quiet-id">\${esc(p.id)}</span>
+        <span class="lc-telemetry-tag telemetry-tag \${esc(proposalStateClass(p))}"><span class="lc-telemetry-led telemetry-led" aria-hidden="true"></span>\${esc(proposalStateLabel(p))}</span>
+        <span class="lc-mono lc-small-print quiet-id">\${esc(p.id)}</span>
       </div>
-      <div class="muted" style="margin:6px 0 8px;">Proposed by \${esc(p.proposer)} on \${esc(p.proposedAt)} — \${esc(p.reason)}</div>
-      <div class="proposal-grid">
-        <div class="proposal-cell"><span class="review-origin">Current</span><div class="proposal-text">\${esc(currentText)}</div></div>
-        <div class="proposal-cell"><span class="review-origin">Proposed</span><div class="proposal-text">\${esc(p.newText)}</div></div>
+      <div class="lc-small-print muted" style="margin:6px 0 8px;">Proposed by \${esc(p.proposer)} on \${esc(p.proposedAt)} — \${esc(p.reason)}</div>
+      <div class="lc-comparison proposal-grid">
+        <div class="lc-cell proposal-cell"><span class="lc-group-label review-origin">Current</span><div class="lc-comparison-text proposal-text">\${esc(currentText)}</div></div>
+        <div class="lc-cell is-proposed proposal-cell"><span class="lc-group-label review-origin">Proposed</span><div class="lc-comparison-text proposal-text">\${esc(p.newText)}</div></div>
       </div>
-      \${p.stale ? '<div class="explain-box warn" style="margin:8px 0 0;"><strong>Stale:</strong> the text of the requirement changed since this proposal was made, so it cannot be accepted — it can still be rejected.</div>' : ""}
-      \${parked ? \`<div class="explain-box warn" style="margin:8px 0 0;"><strong>Parked as a conflict:</strong> \${esc(decision.parkedReason || "the decision does not fit any more")}</div>\` : ""}
-      \${waiting ? '<div class="muted" style="margin:8px 0 0;">The decision waits in the local outbox until the service of the records is back.</div>' : ""}
-      \${decision && decision.reason ? \`<div class="muted" style="margin:8px 0 0;">Reason: \${esc(decision.reason)}</div>\` : ""}
+      \${p.stale ? '<div class="lc-explain-box explain-box warn" style="margin:8px 0 0;"><strong>Stale:</strong> the text of the requirement changed since this proposal was made, so it cannot be accepted — it can still be rejected.</div>' : ""}
+      \${parked ? \`<div class="lc-explain-box explain-box warn" style="margin:8px 0 0;"><strong>Parked as a conflict:</strong> \${esc(decision.parkedReason || "the decision does not fit any more")}</div>\` : ""}
+      \${waiting ? '<div class="lc-small-print muted" style="margin:8px 0 0;">The decision waits in the local outbox until the service of the records is back.</div>' : ""}
+      \${decision && decision.reason ? \`<div class="lc-small-print muted" style="margin:8px 0 0;">Reason: \${esc(decision.reason)}</div>\` : ""}
       \${canAccept || canReject ? \`
       <div class="review-actions">
-        \${canAccept ? \`<button type="button" class="primary" data-proposal-action="accepted" data-proposal="\${esc(p.id)}" title="Accept the proposed text.">☑ Accept</button>\` : ""}
-        \${canReject ? \`<button type="button" data-proposal-action="rejected" data-proposal="\${esc(p.id)}" title="Reject the proposal; a rejection needs a reason.">☒ Reject</button>\` : ""}
-        \${canReject ? '<input type="text" class="proposal-reason" maxlength="200" placeholder="Reason for the rejection (one line)" aria-label="Reason for the rejection" />' : ""}
+        \${canAccept ? \`<button type="button" class="lc-button lc-button-primary primary" data-proposal-action="accepted" data-proposal="\${esc(p.id)}" title="Accept the proposed text.">☑ Accept</button>\` : ""}
+        \${canReject ? \`<button type="button" class="lc-button lc-button-danger" data-proposal-action="rejected" data-proposal="\${esc(p.id)}" title="Reject the proposal; a rejection needs a reason.">☒ Reject</button>\` : ""}
+        \${canReject ? '<input type="text" class="lc-input proposal-reason" maxlength="200" placeholder="Reason for the rejection (one line)" aria-label="Reason for the rejection" />' : ""}
       </div>
       \` : ""}
     </div>

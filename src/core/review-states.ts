@@ -1,9 +1,9 @@
-import type { RecordsAuditReportRecord } from "../records/model.js"
+import type { RecordsSemanticAuditRecord } from "../records/model.js"
 import type {
   RecordsAgenticRequirementReview,
   RecordsHumanRequirementReviewRecord,
 } from "../records/review-model.js"
-import type { WorkspaceRecords } from "../records/workspace-records.js"
+import { allSemanticAudits, type WorkspaceRecords } from "../records/workspace-records.js"
 import { combineFileHashes, hashArtefactText } from "./hash.js"
 import { humanAlignmentReviewState, type RequirementAudit } from "./records-state.js"
 import type { FileHashEntry, HumanReviewRecord, HumanReviewStatus } from "./types.js"
@@ -156,7 +156,7 @@ function agenticRequirementReviewState(
 ): { status: AgenticRequirementReviewStatus; review?: RecordsAgenticRequirementReview } {
   let newest: RecordsAgenticRequirementReview | undefined
   let newestAt = ""
-  for (const report of records.auditReports) {
+  for (const report of allSemanticAudits(records)) {
     if (!report.requirementReview) continue
     if (!coversTarget(report, targetId)) continue
     if (newestAt && report.auditedAt <= newestAt) continue
@@ -179,7 +179,7 @@ export interface HumanAlignmentReviewStalenessInput {
     readonly testHash: string
     readonly docHash: string
   }
-  readonly audits: readonly RecordsAuditReportRecord[]
+  readonly audits: readonly RecordsSemanticAuditRecord[]
   readonly srqId: string
 }
 
@@ -231,7 +231,7 @@ export function alignmentReviewState(
     ? isHumanAlignmentReviewOutdated({
         review: human.review,
         current,
-        audits: records?.auditReports ?? [],
+        audits: records ? allSemanticAudits(records) : [],
         srqId,
       })
     : false
@@ -294,7 +294,7 @@ function newestRequirementReview(
  * no file nodes) is treated as inspecting the post-review state when files have changed.
  */
 function auditInspectedChangedFiles(
-  report: RecordsAuditReportRecord,
+  report: RecordsSemanticAuditRecord,
   review: Pick<HumanReviewRecord, "implHash" | "testHash" | "docHash">,
 ): boolean {
   const impl: FileHashEntry[] = []
@@ -316,7 +316,7 @@ function auditInspectedChangedFiles(
 
 /** Whether an audit verdict represents an affecting change for a human alignment review. */
 function auditFoundAffectingChange(
-  report: RecordsAuditReportRecord,
+  report: RecordsSemanticAuditRecord,
   humanStatus: HumanReviewStatus,
 ): boolean {
   if (report.result === "drifted" || report.differences.length > 0) return true

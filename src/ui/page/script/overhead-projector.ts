@@ -15,7 +15,10 @@ function setDrawerOpen(open) {
   const shell = document.getElementById("projectsDrawerShell");
   drawerOpen = Boolean(open);
   drawer.classList.toggle("open", drawerOpen);
-  if (shell) shell.classList.toggle("open", drawerOpen);
+  if (shell) {
+    shell.classList.toggle("open", drawerOpen);
+    shell.dataset.open = drawerOpen ? "true" : "false";
+  }
   drawer.setAttribute("aria-hidden", drawerOpen ? "false" : "true");
   const backdrop = document.getElementById("drawerBackdrop");
   if (backdrop) {
@@ -77,10 +80,10 @@ function renderRizzRulesBar() {
 
   const g = instructions.general;
   const generalBtn = g
-    ? \`<button type="button" class="rizz-general-btn \${rizzPinnedDomain === "general" ? "active" : ""}" data-rizz-domain="general" title="\${esc(g.description || "Always-on workspace rules")}">
-        <span class="rizz-badge-dot" aria-hidden="true"></span>
+    ? \`<button type="button" class="lc-rizz-btn rizz-general-btn \${rizzPinnedDomain === "general" ? "active" : ""}" data-rizz-domain="general" title="\${esc(g.description || "Always-on workspace rules")}">
+        <span class="lc-diamond-pip rizz-badge-dot" aria-hidden="true"></span>
         <span class="rizz-general-lbl">General</span>
-        <span class="rizz-general-meta">\${g.enabledReminderCount}/\${g.reminderCount} rem · \${g.alwaysSkills.length} skills</span>
+        <span class="lc-small-print rizz-general-meta">\${g.enabledReminderCount}/\${g.reminderCount} rem · \${g.alwaysSkills.length} skills</span>
       </button>\`
     : "";
 
@@ -92,15 +95,15 @@ function renderRizzRulesBar() {
   const domainChips = domains.map(d => {
     const count = rizzProjectIds(d.id).length;
     const pinned = rizzPinnedDomain === d.id;
-    return \`<button type="button" class="rizz-domain-chip \${count ? "has-projects" : ""} \${pinned ? "active" : ""}" role="switch" aria-checked="\${pinned ? "true" : "false"}" data-rizz-domain="\${esc(d.id)}" title="\${esc(d.id + (d.description ? " — " + d.description : ""))}">
-      <span class="chip-track" aria-hidden="true"><span class="chip-thumb"></span></span>
+    return \`<button type="button" class="lc-domain-chip rizz-domain-chip \${count ? "has-projects" : ""} \${pinned ? "active" : ""}" role="switch" aria-checked="\${pinned ? "true" : "false"}" aria-pressed="\${pinned ? "true" : "false"}" data-rizz-domain="\${esc(d.id)}" title="\${esc(d.id + (d.description ? " — " + d.description : ""))}">
+      <span class="lc-chip-track chip-track" aria-hidden="true"><span class="lc-chip-thumb chip-thumb"></span></span>
       <span class="rizz-chip-name">\${esc(d.id)}</span>
-      \${count ? \`<span class="rizz-chip-count">\${count}</span>\` : ""}
+      \${count ? \`<span class="lc-count rizz-chip-count">\${count}</span>\` : ""}
     </button>\`;
   }).join("");
 
   const studioLink = instructions.uiUrl
-    ? \`<a class="docs-link rizz-studio-link" href="\${esc(instructions.uiUrl)}" target="_blank" rel="noopener noreferrer">Studio</a>\`
+    ? \`<a class="lc-docs-link docs-link rizz-studio-link" href="\${esc(instructions.uiUrl)}" target="_blank" rel="noopener noreferrer">Studio</a>\`
     : "";
 
   bar.innerHTML = \`
@@ -148,7 +151,7 @@ function applyRizzGraphHighlight() {
     bar.querySelectorAll("[data-rizz-domain]").forEach(el => el.classList.remove("rizz-chip-match"));
   }
   if (svg) {
-    svg.querySelectorAll(".sys-circle-g").forEach(el => el.classList.remove("sys-rizz-match", "sys-rizz-dim"));
+    svg.querySelectorAll(".sys-circle-g").forEach(el => el.classList.remove("sys-rizz-match", "sys-rizz-dim", "is-dim"));
   }
   if (!active) return;
 
@@ -166,6 +169,7 @@ function applyRizzGraphHighlight() {
         const hit = governed.has(el.dataset.sys);
         el.classList.toggle("sys-rizz-match", hit);
         el.classList.toggle("sys-rizz-dim", !hit);
+        el.classList.toggle("is-dim", !hit);
       });
     }
   } else if (kind === "project" && bar) {

@@ -34,6 +34,7 @@ export interface AlignmentFinding {
     | "missing-instruction"
     | "missing-project"
     | "untracked-incomplete-srq"
+    | "shadowed-ontology-term"
   readonly nodeId?: string
   readonly path?: string
   readonly message: string

@@ -21,7 +21,7 @@
             ]
           },
           {
-            "promptMatches": "\\b(VIS|SRQ|PRQ|EPI|UC)-|requirements?\\b|use case|vision statement"
+            "promptMatches": "\\b(VIS|SRQ|PRQ|EPI|UC)-|\\b(?:write|draft|author|update|review|audit)\\s+(?:a\\s+|the\\s+)?(?:system\\s+|product\\s+)?requirements?\\b|\\b(?:use\\s+case|vision\\s+statement)\\b|\\.specify/"
           }
         ],
         "forms": {
@@ -144,6 +144,92 @@
           ]
         }
       ]
+    },
+    {
+      "id": "record-session-audit",
+      "license": "Apache-2.0",
+      "title": "Record Interactive Post-Implementation Audit",
+      "description": {
+        "base": "Record an interactive post-implementation audit as a parallel session-audit stand-in via reqcoon session-audit with deterministic disk hashing, optional structured sub-reviews, and citation verification."
+      },
+      "rizzplay": {
+        "always": false,
+        "priority": "normal",
+        "triggers": [
+          {
+            "promptMatches": "\\bsession-audit\\b|\\b(?:record|report)\\s+(?:an?\\s+|the\\s+|these\\s+)?audits?\\b|\\baudit\\b.*\\bafter\\s+implement"
+          }
+        ],
+        "forms": {
+          "brief": "Record post-implementation audits with reqcoon session-audit --project <id> --node <ID|path> --result <aligned|drifted> --confidence <0-100> --evidence <text> [--input <file.json|->] [--dry-run] --json; never pass forged nodes or unverified line quotes.",
+          "nudge": "Use reqcoon session-audit [--dry-run] --json to report verified interactive post-implementation audits."
+        }
+      },
+      "sections": [
+        {
+          "id": "record-session-audit",
+          "heading": "Record a session-audit stand-in",
+          "slices": [
+            {
+              "file": "slices/record-session-audit.md"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "conditionalInstructions": [
+    {
+      "id": "reqcoon-before-mutating-commands",
+      "label": "Confirm approval and dry-run before mutating reqcoon requirements or records",
+      "purpose": "Guards stateful reqcoon mutations (propose, config migrate --apply, reqcoon-records snapshot/version set) before writing requirement drafts, config migrations, or versioned records.",
+      "on": [
+        "tool.before"
+      ],
+      "priority": "high",
+      "trigger": {
+        "when": {
+          "commandMatches": "\\breqcoon\\s+(?:propose\\b|config\\s+migrate\\b[^\\n]*--apply)|\\breqcoon-records\\s+(?:snapshot|version\\s+set)\\b"
+        },
+        "followUpAction": "Dry-run config migrate before --apply, confirm requirement wording approval before proposing edits to .specify/, and verify target project/version before mutating reqcoon-records."
+      },
+      "until": "step-end",
+      "forms": {
+        "fullFile": "files/before-mutating-commands.md",
+        "brief": "Before reqcoon propose, config migrate --apply, or reqcoon-records snapshot/version set: preview without --apply first, follow the draft-and-approve loop for .specify/, and verify target project/version.",
+        "nudge": "Preview reqcoon migrations first and verify approval/version before mutating .specify/ or reqcoon-records."
+      },
+      "standaloneFallback": {
+        "skill": "req-house-style",
+        "section": "approve-loop",
+        "callout": "warning"
+      }
+    },
+    {
+      "id": "reqcoon-before-session-audit",
+      "label": "Verify chain on disk and dry-run before storing a session-audit",
+      "purpose": "Guards reqcoon session-audit writes so interactive agents read every connected artefact on disk, preview with --dry-run, and never forge hashes or line citations.",
+      "on": [
+        "tool.before"
+      ],
+      "priority": "high",
+      "trigger": {
+        "when": {
+          "commandMatches": "\\breqcoon\\s+session-audit\\b"
+        },
+        "followUpAction": "Preview with --dry-run --json first, confirm you directly read the connected requirement chain and linked files on disk before recording aligned, and omit nodes/id/kind/schemaVersion from --input."
+      },
+      "until": "step-end",
+      "forms": {
+        "fullFile": "files/before-session-audit.md",
+        "brief": "Before reqcoon session-audit: preview with --dry-run --json first, inspect the full connected chain on disk before recording aligned, and let reqcoon compute hashes and verify line citations.",
+        "nudge": "Dry-run reqcoon session-audit first and verify all connected files and citations on disk."
+      },
+      "standaloneFallback": {
+        "skill": "record-session-audit",
+        "section": "record-session-audit",
+        "callout": "important"
+      }
     }
   ]
 }

@@ -3,7 +3,7 @@
   "tool": "reqcoon",
   "version": "0.1.0",
   "sourceRizzdeck": "rizzdeck/rizzdeck.json",
-  "inputHash": "7f81bfbd2c3b2b98abed5a18f9c360c859aa3ba154c94c828260897e035fb908",
+  "inputHash": "45ea1e29e15d300c1d5ef6298accaa80169a558fb03efab9c11495205f004994",
   "readOnly": true,
   "skills": [
     {
@@ -21,7 +21,7 @@
           ]
         },
         {
-          "promptMatches": "\\b(VIS|SRQ|PRQ|EPI|UC)-|requirements?\\b|use case|vision statement"
+          "promptMatches": "\\b(VIS|SRQ|PRQ|EPI|UC)-|\\b(?:write|draft|author|update|review|audit)\\s+(?:a\\s+|the\\s+)?(?:system\\s+|product\\s+)?requirements?\\b|\\b(?:use\\s+case|vision\\s+statement)\\b|\\.specify/"
         }
       ],
       "emphasis": [],
@@ -49,8 +49,80 @@
         "brief": "Install and verify @cmoniq/cmoniq-reqcoon with --json lifecycle commands: check Node >= 22, preview init, run reqcoon init --yes --json, verify with reqcoon doctor --json, update via reqcoon update --json, and remove cleanly with reqcoon uninstall [--purge] --json.",
         "nudge": "Use reqcoon init --yes --json, doctor --json, update --json, and uninstall [--purge] --json."
       }
+    },
+    {
+      "id": "record-session-audit",
+      "title": "Record Interactive Post-Implementation Audit",
+      "description": "Record an interactive post-implementation audit as a parallel session-audit stand-in via reqcoon session-audit with deterministic disk hashing, optional structured sub-reviews, and citation verification.",
+      "license": "Apache-2.0",
+      "always": false,
+      "priority": "normal",
+      "triggers": [
+        {
+          "promptMatches": "\\bsession-audit\\b|\\b(?:record|report)\\s+(?:an?\\s+|the\\s+|these\\s+)?audits?\\b|\\baudit\\b.*\\bafter\\s+implement"
+        }
+      ],
+      "emphasis": [],
+      "forms": {
+        "full": "# Record Interactive Post-Implementation Audit\n\n## Record a session-audit stand-in\n\nUse `reqcoon session-audit` to record an interactive post-implementation audit as a parallel `session-audit` stand-in record in `reqcoon` without writing `audit-report` (which stays exclusive to `reqoncile`).\n\n## When to record a `session-audit`\n\nRecord a `session-audit` only after directly inspecting the connected requirement chain (the `SRQ` row, ancestor `UC`/`PRQ`/`VIS`, and every linked `IMPL`, `TEST`, `DOC`, and `REF` file) and verifying the claims against disk. Never record `aligned` without reading the linked artefacts.\n\n## Quick command (flags)\n\nPreview first with `--dry-run --json`, then persist:\n\n```bash\nreqcoon session-audit \\\n  --project <project-id> \\\n  --node <SRQ-ID|path> \\\n  --result <aligned|drifted> \\\n  --confidence <0-100> \\\n  --evidence \"<concise observed evidence>\" \\\n  [--difference \"<evidence of drift>\"] \\\n  --auditor \"<agent-or-reviewer>\" \\\n  [--model \"<model-id>\"] \\\n  [--session \"<session-id>\"] \\\n  [--request \"<request-id>\"] \\\n  [--dry-run] \\\n  --json\n```\n\n## Full structured payload (`--input <file.json|->`)\n\nFor `drifted` verdicts with multi-node `differences`, `requirementReview` (`sound` / `flawed`), `codeQuality` reviews, or declarative `auditPhases`, pass a JSON object via `--input <file.json>` (or `--input -` on stdin). Do **not** include `nodes`, `id`, `kind`, or `schemaVersion` in `--input` — `reqcoon` computes all requirement and file hashes deterministically from disk, auto-binds `systemVersionId` when a clean post-land snapshot matches, omits `systemVersionId` cleanly pre-land, and verifies every line citation in `codeQuality` and `auditPhases` against the files on disk before storing.\n",
+        "brief": "Record post-implementation audits with reqcoon session-audit --project <id> --node <ID|path> --result <aligned|drifted> --confidence <0-100> --evidence <text> [--input <file.json|->] [--dry-run] --json; never pass forged nodes or unverified line quotes.",
+        "nudge": "Use reqcoon session-audit [--dry-run] --json to report verified interactive post-implementation audits."
+      }
     }
   ],
   "reminders": [],
-  "conditionalInstructions": []
+  "conditionalInstructions": [
+    {
+      "id": "reqcoon-before-mutating-commands",
+      "title": "Confirm approval and dry-run before mutating reqcoon requirements or records",
+      "purpose": "Guards stateful reqcoon mutations (propose, config migrate --apply, reqcoon-records snapshot/version set) before writing requirement drafts, config migrations, or versioned records.",
+      "on": [
+        "tool.before"
+      ],
+      "priority": "high",
+      "trigger": {
+        "when": {
+          "commandMatches": "\\breqcoon\\s+(?:propose\\b|config\\s+migrate\\b[^\\n]*--apply)|\\breqcoon-records\\s+(?:snapshot|version\\s+set)\\b"
+        },
+        "followUpAction": "Dry-run config migrate before --apply, confirm requirement wording approval before proposing edits to .specify/, and verify target project/version before mutating reqcoon-records."
+      },
+      "until": "step-end",
+      "forms": {
+        "full": "`reqcoon propose`, `reqcoon config migrate --apply`, and `reqcoon-records snapshot` / `version set` mutate requirement proposals, registry configs, or versioned CouchDB/SQLite records:\n\n- Run `reqcoon config migrate` without `--apply` first to inspect the exact diff.\n- For requirement edits under `.specify/`, show the full draft and obtain explicit approval before applying changes.\n- Verify the target project, branch, and version string before recording a `reqcoon-records` snapshot or version change.",
+        "brief": "Before reqcoon propose, config migrate --apply, or reqcoon-records snapshot/version set: preview without --apply first, follow the draft-and-approve loop for .specify/, and verify target project/version.",
+        "nudge": "Preview reqcoon migrations first and verify approval/version before mutating .specify/ or reqcoon-records."
+      },
+      "standaloneFallback": {
+        "skill": "req-house-style",
+        "section": "approve-loop",
+        "callout": "warning"
+      }
+    },
+    {
+      "id": "reqcoon-before-session-audit",
+      "title": "Verify chain on disk and dry-run before storing a session-audit",
+      "purpose": "Guards reqcoon session-audit writes so interactive agents read every connected artefact on disk, preview with --dry-run, and never forge hashes or line citations.",
+      "on": [
+        "tool.before"
+      ],
+      "priority": "high",
+      "trigger": {
+        "when": {
+          "commandMatches": "\\breqcoon\\s+session-audit\\b"
+        },
+        "followUpAction": "Preview with --dry-run --json first, confirm you directly read the connected requirement chain and linked files on disk before recording aligned, and omit nodes/id/kind/schemaVersion from --input."
+      },
+      "until": "step-end",
+      "forms": {
+        "full": "`reqcoon session-audit` stores an immutable `session-audit` stand-in record in `reqcoon`'s records store (`.reqcoon/records.db`, remote service, or offline outbox):\n\n- Preview first with `--dry-run --json` to confirm the resolved start node, computed disk hashes, and optional `systemVersionId`.\n- Record `aligned` only after directly reading the connected requirement chain (`SRQ`, ancestor `UC`/`PRQ`/`VIS`) and every linked implementation, test, doc, and reference file on disk.\n- Do not pass `nodes`, `id`, `kind`, or `schemaVersion` in `--input` — `reqcoon` hashes the connected chain deterministically from disk and refuses fabricated line citations in `codeQuality` or `auditPhases`.",
+        "brief": "Before reqcoon session-audit: preview with --dry-run --json first, inspect the full connected chain on disk before recording aligned, and let reqcoon compute hashes and verify line citations.",
+        "nudge": "Dry-run reqcoon session-audit first and verify all connected files and citations on disk."
+      },
+      "standaloneFallback": {
+        "skill": "record-session-audit",
+        "section": "record-session-audit",
+        "callout": "important"
+      }
+    }
+  ]
 }

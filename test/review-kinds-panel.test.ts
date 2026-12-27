@@ -169,8 +169,8 @@ test("the three families of marks never share a glyph", () => {
     // human vs agent glyph families strictly separated.
     assert.match(script, /Requirement Review/)
     assert.match(script, /Alignment Review/)
-    assert.match(script, /<span class="pl-who">Human<\/span>/)
-    assert.match(script, /<span class="pl-who">Agent<\/span>/)
+    assert.match(script, /<span class="[^"]*\bpl-who\b">Human<\/span>/)
+    assert.match(script, /<span class="[^"]*\bpl-who\b">Agent<\/span>/)
     assert.match(script, /☑ \$\{r\.humanRequirementAccepted/)
     assert.match(script, /☒ \$\{r\.humanRequirementDisputed/)
     assert.match(script, /☑ \$\{r\.humanAlignmentFulfilled/)

@@ -106,7 +106,7 @@ notes**: it writes what the developer wrote.
 
 The view of a version shows **everything it has and everything it does not have**:
 
-- the audit reports of the version (they never change),
+- the audit reports and any `session-audit` stand-ins of the version (they never change; the newest audit across both kinds stands in for Layer 2 status while preserving provenance),
 - the test reports of the version (they never change),
 - the release notes of the version (every correction is its own entry),
 - and what is missing: no name, no release notes, no test report, no audit report for a
