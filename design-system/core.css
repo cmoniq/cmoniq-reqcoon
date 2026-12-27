@@ -591,14 +591,14 @@ summary:focus-visible,
   font-size: var(--text-2xs);
   font-weight: 800;
   letter-spacing: 0.04em;
-  color: var(--text-muted);
+  color: var(--text-reading-label);
 }
 .lc-card-prose {
   font-size: var(--text-prose);
   font-weight: 450;
   line-height: 1.68;
   letter-spacing: 0.005em;
-  color: var(--text-primary);
+  color: var(--text-reading);
   overflow-wrap: break-word;
 }
 .lc-card-stub {
@@ -751,9 +751,9 @@ summary:focus-visible,
   padding: 10px 14px;
   font-size: var(--text-sm);
   line-height: 1.55;
-  border: 2px solid var(--border-strong);
-  background: var(--surface-panel);
-  color: var(--text-primary);
+  border: 2px solid var(--border-reading-strong);
+  background: var(--surface-reading);
+  color: var(--text-reading);
   box-shadow: var(--shadow-panel);
 }
 .lc-explain-box .lc-icon {
@@ -803,12 +803,12 @@ summary:focus-visible,
 .lc-input:focus { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: 1px; }
 
 .lc-disclosure {
-  border-top: 1.5px solid var(--border-strong);
+  border-top: 1.5px solid var(--border-reading-strong);
   padding-top: 10px;
 }
 .lc-disclosure summary {
   cursor: pointer;
-  color: var(--text-muted);
+  color: var(--text-reading-label);
   font-size: var(--text-sm);
   font-weight: 700;
   list-style: none;
@@ -824,20 +824,22 @@ summary:focus-visible,
   transition: transform var(--duration-fast) ease;
 }
 .lc-disclosure[open] summary::before { transform: rotate(90deg); }
-.lc-disclosure-body { margin-top: var(--space-2); font-size: var(--text-md); color: var(--text-secondary); }
+.lc-disclosure-body { margin-top: var(--space-2); font-size: var(--text-md); color: var(--text-reading); }
 
-.lc-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.lc-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); background: var(--surface-reading); color: var(--text-reading); }
 .lc-table th, .lc-table td {
   text-align: left;
   padding: 7px 9px;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-reading);
   vertical-align: top;
 }
-.lc-table td { overflow-wrap: anywhere; }
+.lc-table td { overflow-wrap: anywhere; color: var(--text-reading); }
 .lc-table th {
   font-family: var(--font-mono);
-  color: var(--text-muted);
-  font-weight: 700;
+  color: var(--text-reading-label);
+  background: var(--surface-panel);
+  border-bottom: 2px solid var(--border-reading-strong);
+  font-weight: 750;
   font-size: var(--text-xs);
   text-transform: uppercase;
   letter-spacing: 0.04em;

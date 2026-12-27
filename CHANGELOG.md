@@ -2,6 +2,12 @@
 
 All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
+## 0.9.1 - 2026-12-27
+
+### Fixed
+
+- Copy the `design-system/` stylesheets into the standalone container runtime image so `reqcoon` and `reqcoon-records` start cleanly in Docker without missing-stylesheet errors.
+
 ## 0.9.0 - 2026-12-27
 
 ### Added

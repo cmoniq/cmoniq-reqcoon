@@ -304,7 +304,7 @@
 .lc-sheet > h2 { font-size: var(--text-3xl); line-height: 1.2; }
 /* The title takes the focus when the screen opens, so that it is read out. It is no control. */
 .lc-sheet > h2:focus-visible { outline: none; }
-.lc-lead { font-size: var(--text-lg); color: var(--text-secondary); }
+.lc-lead { font-size: var(--text-lg); color: var(--text-reading); }
 
 /* lc-empty-state: nothing is here yet, and what to do about it */
 .lc-empty-state { display: grid; gap: var(--space-3); max-inline-size: 520px; margin: var(--space-6) auto; }
@@ -599,9 +599,9 @@
    -------------------------------------------------------------------------- */
 
 /* lc-fact-list: a dl of names and values */
-.lc-fact-list { display: grid; grid-template-columns: fit-content(150px) minmax(0, 1fr); gap: var(--space-2) var(--space-4); margin: 0; }
-.lc-fact-list > dt { padding-block-start: 3px; font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
-.lc-fact-list > dd { margin: 0; overflow-wrap: anywhere; }
+.lc-fact-list { display: grid; grid-template-columns: fit-content(150px) minmax(0, 1fr); gap: var(--space-2) var(--space-4); margin: 0; color: var(--text-reading); }
+.lc-fact-list > dt { padding-block-start: 3px; font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-reading-label); }
+.lc-fact-list > dd { margin: 0; color: var(--text-reading); overflow-wrap: anywhere; }
 
 /* lc-row: one entry of a list. As a link or a button it can be pressed. */
 .lc-row-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
@@ -625,7 +625,7 @@
 /* The name takes the room it needs, and what stands behind it moves to the next line. It never covers the name. */
 .lc-row-main { flex: 1 1 14ch; min-inline-size: 0; }
 .lc-row-name { display: block; font-weight: 700; overflow-wrap: anywhere; }
-.lc-row-detail { display: block; color: var(--text-muted); font-family: var(--font-mono); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.lc-row-detail { display: block; color: var(--text-reading-label); font-family: var(--font-mono); font-size: var(--text-xs); overflow-wrap: anywhere; }
 .lc-row-value { flex: 0 0 auto; font-family: var(--font-mono); font-size: var(--text-lg); font-weight: 700; line-height: 1.2; }
 :is(a, button).lc-row { box-shadow: var(--shadow-button); cursor: pointer; transition: background var(--duration-fast) ease, transform var(--duration-fast) ease, box-shadow var(--duration-fast) ease; }
 :is(a, button).lc-row:hover:not(:disabled) { background: var(--surface-hover); transform: translateY(-1px); box-shadow: var(--shadow-button-hover); }
@@ -642,33 +642,33 @@
   min-inline-size: 0;
   max-inline-size: 100%;
   padding: 2px 7px;
-  border: 1.5px solid var(--border-strong);
+  border: 1.5px solid var(--border-reading-strong);
   border-radius: var(--radius-sm);
-  background: var(--surface-sunken);
-  color: var(--text-secondary);
+  background: var(--surface-reading);
+  color: var(--text-reading);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.lc-meta-chip > strong { flex: 0 0 auto; white-space: nowrap; color: var(--text-muted); font-size: var(--text-2xs); font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+.lc-meta-chip > strong { flex: 0 0 auto; white-space: nowrap; color: var(--text-reading-label); font-size: var(--text-2xs); font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
 .lc-meta-chip[data-tone] { border-color: var(--tone-border); color: var(--tone); }
 
 /* lc-table-wrap: keyboard-focusable horizontal scroll frame with pure-CSS edge scroll cues (zero JS) */
 .lc-table-wrap {
   overflow-x: auto;
   max-inline-size: 100%;
-  border: 1.5px solid var(--border-strong);
+  border: 1.5px solid var(--border-reading-strong);
   border-radius: var(--radius-sm);
   background:
-    linear-gradient(to right, var(--surface-raised) 30%, transparent),
-    linear-gradient(to right, transparent, var(--surface-raised) 70%) 100% 0,
+    linear-gradient(to right, var(--surface-reading) 30%, transparent),
+    linear-gradient(to right, transparent, var(--surface-reading) 70%) 100% 0,
     radial-gradient(farthest-side at 0 50%, var(--ink-shadow), transparent),
     radial-gradient(farthest-side at 100% 50%, var(--ink-shadow), transparent) 100% 0;
   background-repeat: no-repeat;
   background-size: 28px 100%, 28px 100%, 10px 100%, 10px 100%;
   background-attachment: local, local, scroll, scroll;
-  background-color: var(--surface-raised);
+  background-color: var(--surface-reading);
 }
 .lc-table-wrap > :is(.lc-table, .lc-heatmap) { margin: 0; }
 .lc-table-wrap > .lc-table:not(.is-stackable) :is(th, td) { white-space: nowrap; overflow-wrap: normal; }
@@ -750,50 +750,52 @@
 
 /* lc-lineage: what a record comes from, from the top down */
 .lc-lineage { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
-.lc-lineage > li { display: flex; align-items: baseline; gap: var(--space-2); color: var(--text-secondary); font-size: var(--text-sm); }
+.lc-lineage > li { display: flex; align-items: baseline; gap: var(--space-2); color: var(--text-reading); font-size: var(--text-sm); }
 
 /* lc-legend: what the marks and the colours stand for */
 .lc-legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; padding: 0; list-style: none; }
-.lc-legend > li { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: var(--text-sm); }
+.lc-legend > li { display: inline-flex; align-items: center; gap: 6px; color: var(--text-reading); font-size: var(--text-sm); }
 
 /* lc-text-well: text as a machine wrote it, such as code, a log or a prompt */
 .lc-text-well {
   margin: 0;
   padding: var(--space-3);
   overflow: auto;
-  border: 1px solid var(--border-subtle);
+  border: 1.5px solid var(--border-reading-strong);
   border-radius: var(--radius-sm);
-  background: var(--surface-sunken);
+  background: var(--surface-reading);
+  color: var(--text-reading);
   font-family: var(--font-mono);
   font-size: var(--text-sm);
-  line-height: 1.5;
+  line-height: 1.55;
 }
-.lc-text-well code { padding: 0; border: 0; background: none; font-size: inherit; }
+.lc-text-well code { padding: 0; border: 0; background: none; font-size: inherit; color: inherit; }
 .lc-text-well.is-wrapped { white-space: pre-wrap; overflow-wrap: anywhere; }
 .lc-text-well.is-excerpt { max-block-size: 132px; overflow: hidden; white-space: pre; }
 
 /* lc-example: one line to type or to say */
-.lc-example { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--surface-sunken); font-family: var(--font-mono); font-size: var(--text-sm); }
+.lc-example { margin: 0; padding: var(--space-2) var(--space-3); border: 1.5px solid var(--border-reading-strong); border-radius: var(--radius-sm); background: var(--surface-reading); color: var(--text-reading); font-family: var(--font-mono); font-size: var(--text-sm); font-weight: 550; }
 
 /* lc-quote: what somebody else wrote, or the wording that counts */
 .lc-quote {
   margin: 0;
   padding: var(--space-3) var(--space-4);
-  border: 1.5px solid var(--border-strong);
+  border: 1.5px solid var(--border-reading-strong);
   border-inline-start: 4px solid var(--kind-bg, var(--accent-border));
   border-radius: var(--radius-sm);
-  background: var(--surface-sunken);
+  background: var(--surface-reading);
+  color: var(--text-reading);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 /* Text styles: the three voices next to the running text */
-.lc-small-print { font-size: var(--text-sm); color: var(--text-muted); }
-.lc-mono { font-family: var(--font-mono); font-size: var(--text-sm); overflow-wrap: anywhere; }
-.lc-group-label { margin: 0; font-family: var(--font-mono); font-size: var(--text-2xs); font-weight: 800; letter-spacing: 0.07em; line-height: 1.5; text-transform: uppercase; color: var(--text-muted); }
+.lc-small-print { font-size: var(--text-sm); color: var(--text-reading-label); }
+.lc-mono { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--text-reading); overflow-wrap: anywhere; }
+.lc-group-label { margin: 0; font-family: var(--font-mono); font-size: var(--text-2xs); font-weight: 800; letter-spacing: 0.07em; line-height: 1.5; text-transform: uppercase; color: var(--text-reading-label); }
 
 /* lc-prose: headings and lists of an explanation inside a dialog or a card */
-.lc-prose { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.lc-prose { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); color: var(--text-reading); }
 .lc-prose > * { margin: 0; }
 .lc-prose h3 { font-size: var(--text-md); }
 .lc-prose ul { display: grid; gap: var(--space-1); padding-inline-start: var(--space-5); }
@@ -1130,7 +1132,7 @@
 /* lc-bar-chart: a table whose middle column is a bar from zero */
 .lc-bar-chart { inline-size: 100%; border-collapse: collapse; font-size: var(--text-sm); }
 .lc-bar-chart > caption { padding-block-end: var(--space-2); font-family: var(--font-display); font-weight: 700; text-align: start; }
-.lc-bar-chart th { inline-size: 1%; padding: 5px var(--space-3) 5px 0; color: var(--text-secondary); font-weight: 500; text-align: end; white-space: nowrap; }
+.lc-bar-chart th { inline-size: 1%; padding: 5px var(--space-3) 5px 0; color: var(--text-reading); font-weight: 550; text-align: end; white-space: nowrap; }
 .lc-bar-chart td { padding-block: 5px; }
 .lc-bar-chart td:last-child { inline-size: 1%; padding-inline-start: var(--space-2); font-family: var(--font-mono); font-weight: 700; text-align: end; white-space: nowrap; }
 .lc-bar-cell { border-inline-start: 1px solid var(--border-control); }
@@ -1140,15 +1142,15 @@
 
 /* lc-heatmap: a table of results. A sign and a word say what the colour says. */
 .lc-heatmap { border-collapse: separate; border-spacing: 2px; font-size: var(--text-sm); }
-.lc-heatmap th { padding: 4px 8px; color: var(--text-secondary); font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 700; text-align: start; }
-.lc-heatmap td { min-inline-size: 104px; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--surface-sunken); font-weight: 700; text-align: center; }
-.lc-heatmap td[data-tone] { background: linear-gradient(var(--tone-bg), var(--tone-bg)), var(--surface-raised); box-shadow: inset 0 -3px 0 var(--tone-border); }
-.lc-heatmap td > small { display: block; color: var(--text-secondary); font-family: var(--font-mono); font-size: var(--text-2xs); font-weight: 600; }
+.lc-heatmap th { padding: 4px 8px; color: var(--text-reading-label); font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 750; text-align: start; }
+.lc-heatmap td { min-inline-size: 104px; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--surface-reading); color: var(--text-reading); font-weight: 700; text-align: center; }
+.lc-heatmap td[data-tone] { background: linear-gradient(var(--tone-bg), var(--tone-bg)), var(--surface-reading); box-shadow: inset 0 -3px 0 var(--tone-border); }
+.lc-heatmap td > small { display: block; color: var(--text-reading-label); font-family: var(--font-mono); font-size: var(--text-2xs); font-weight: 650; }
 
 /* lc-timeline: one lane per subject. The band says how long it held, a mark says when it came. */
 .lc-timeline { --lane-name: 150px; position: relative; display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .lc-timeline > li { display: grid; grid-template-columns: var(--lane-name) minmax(0, 1fr); align-items: center; gap: var(--space-3); }
-.lc-timeline-name { overflow: hidden; color: var(--text-secondary); font-size: var(--text-xs); text-align: end; text-overflow: ellipsis; white-space: nowrap; }
+.lc-timeline-name { overflow: hidden; color: var(--text-reading); font-size: var(--text-xs); font-weight: 550; text-align: end; text-overflow: ellipsis; white-space: nowrap; }
 .lc-timeline-track { position: relative; block-size: 24px; }
 .lc-timeline-band { position: absolute; inset-block: 5px; inset-inline: var(--from) calc(100% - var(--to)); border-radius: 2px; background: color-mix(in srgb, var(--series, var(--accent-primary)) 24%, transparent); }
 /* The mark is as wide as a finger needs, and only its middle is painted. */
@@ -1157,8 +1159,8 @@
 .lc-timeline-mark[data-size="medium"]::before { inset: 7px 9px; }
 .lc-timeline-mark[data-size="small"]::before { inset: 9px 10px; }
 .lc-timeline-mark:hover::before { filter: brightness(1.15); outline: 1.5px solid var(--text-primary); }
-.lc-timeline-axis { color: var(--text-muted); font-family: var(--font-mono); font-size: var(--text-2xs); }
-.lc-timeline-ticks { position: relative; block-size: 18px; border-block-start: 1px solid var(--border-strong); }
+.lc-timeline-axis { color: var(--text-reading-label); font-family: var(--font-mono); font-size: var(--text-2xs); font-weight: 650; }
+.lc-timeline-ticks { position: relative; block-size: 18px; border-block-start: 1.5px solid var(--border-reading-strong); }
 .lc-timeline-ticks > span { position: absolute; inset-block-start: 3px; inset-inline-start: var(--at); transform: translateX(-50%); }
 
 /* Lines over all lanes: dashed where something was cut, solid for the step that is looked at. */
@@ -1360,15 +1362,15 @@
 }
 
 /* Formatted text: the parts of a longer message */
-.lc-formatted { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.65em; }
+.lc-formatted { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.65em; color: var(--text-reading); }
 .lc-formatted :is(ul, ol) { margin: 0; padding-inline-start: 1.5em; }
 .lc-formatted ul { list-style: disc; }
 .lc-formatted li { overflow-wrap: anywhere; }
 .lc-formatted li + li, .lc-formatted li > :is(ul, ol, p, pre) { margin-block-start: 0.3em; }
-.lc-formatted li::marker { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.lc-formatted li::marker { color: var(--text-reading-label); font-variant-numeric: tabular-nums; }
 .lc-formatted strong { font-weight: 700; }
-.lc-formatted blockquote { display: grid; gap: 0.5em; margin: 0; padding-inline-start: var(--space-3); border-inline-start: 3px solid var(--border-strong); color: var(--text-secondary); }
-.lc-formatted hr { inline-size: 100%; margin: var(--space-1) 0; border: 0; border-block-start: 1px solid var(--border-strong); }
+.lc-formatted blockquote { display: grid; gap: 0.5em; margin: 0; padding-inline-start: var(--space-3); border-inline-start: 3px solid var(--border-reading-strong); color: var(--text-reading); }
+.lc-formatted hr { inline-size: 100%; margin: var(--space-1) 0; border: 0; border-block-start: 1.5px solid var(--border-reading-strong); }
 .lc-formatted-heading { font-family: var(--font-display); font-size: 1.1em; font-weight: 700; line-height: 1.3; }
 .lc-formatted > * + .lc-formatted-heading { margin-block-start: 0.5em; }
 .lc-formatted-table { overflow-x: auto; }
