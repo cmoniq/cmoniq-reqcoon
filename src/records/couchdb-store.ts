@@ -14,7 +14,7 @@ import type { RecordsHealth, RecordsListFilter, RecordsPage, RecordsStore, Recor
 const BATCH_SIZE = 100
 
 /** How long a call to the database may take before it is given up on. */
-const DEFAULT_TIMEOUT_MS = 5000
+const DEFAULT_TIMEOUT_MS = 30_000
 
 /**
  * The database of the records of Reqcoon.
@@ -188,6 +188,21 @@ export class CouchdbRecordsStore implements RecordsStore {
     }
   }
 
+  /** Read the JSON body of a database response, turning aborts/timeouts into unavailability. */
+  private async readJson<T>(response: Response): Promise<T> {
+    try {
+      return (await response.json()) as T
+    } catch (error) {
+      const nameOf = (v: unknown): unknown =>
+        typeof v === "object" && v !== null ? (v as { name?: unknown }).name : undefined
+      const name = nameOf(error) ?? nameOf((error as { cause?: unknown } | null)?.cause)
+      if (name === "TimeoutError" || name === "AbortError") {
+        throw new RecordsUnavailableError(`the database at ${this.endpoint} timed out while answering`)
+      }
+      throw error
+    }
+  }
+
   /** Read one record by its id. */
   async get(id: string): Promise<RecordsStoredRecord | undefined> {
     const response = await this.send(
@@ -196,7 +211,7 @@ export class CouchdbRecordsStore implements RecordsStore {
     )
     if (response.status === 404) return undefined
     if (!response.ok) throw this.failure(response, `the record ${id} could not be read`)
-    const document = (await response.json()) as Record<string, unknown>
+    const document = await this.readJson<Record<string, unknown>>(response)
     return {
       value: stripMetaFields(document) as unknown as RecordsRecord,
       rev: typeof document._rev === "string" ? document._rev : undefined,
@@ -216,20 +231,34 @@ export class CouchdbRecordsStore implements RecordsStore {
       throw new RecordsConflictError(`the record ${value.id} was changed by another writer`)
     }
     if (!response.ok) throw this.failure(response, `the record ${value.id} could not be written`)
-    const answer = (await response.json()) as { rev?: unknown }
+    const answer = await this.readJson<{ rev?: unknown }>(response)
     return {
       value,
       rev: typeof answer.rev === "string" ? answer.rev : undefined,
     }
   }
 
-  /** Read the documents after the cursor, in the order of their ids. */
-  private async fetchBatch(cursor: string | undefined): Promise<RecordsStoredRecord[]> {
+  /** Read the documents after the cursor, bounded to one kind prefix when asked. */
+  private async fetchBatch(
+    cursor: string | undefined,
+    kind?: RecordsRecord["kind"],
+  ): Promise<RecordsStoredRecord[]> {
     const query = new URLSearchParams({
       include_docs: "true",
       limit: String(BATCH_SIZE),
     })
-    if (cursor !== undefined) {
+    if (kind !== undefined) {
+      const prefix = `${kind}:`
+      const upper = `${prefix}\ufff0`
+      if (cursor !== undefined && cursor > upper) return []
+      query.set("endkey", JSON.stringify(upper))
+      if (cursor !== undefined && cursor >= prefix) {
+        query.set("startkey", JSON.stringify(cursor))
+        query.set("skip", "1")
+      } else {
+        query.set("startkey", JSON.stringify(prefix))
+      }
+    } else if (cursor !== undefined) {
       query.set("startkey", JSON.stringify(cursor))
       query.set("skip", "1")
     }
@@ -238,7 +267,7 @@ export class CouchdbRecordsStore implements RecordsStore {
       `/${encodeURIComponent(this.database)}/_all_docs?${query.toString()}`,
     )
     if (!response.ok) throw this.failure(response, "the records could not be listed")
-    const answer = (await response.json()) as { rows?: { id?: unknown; doc?: unknown }[] }
+    const answer = await this.readJson<{ rows?: { id?: unknown; doc?: unknown }[] }>(response)
     const rows = answer.rows ?? []
     const documents: RecordsStoredRecord[] = []
     for (const row of rows) {
@@ -264,7 +293,7 @@ export class CouchdbRecordsStore implements RecordsStore {
     let scanCursor = filter.cursor
     let hasMore = false
     for (;;) {
-      const batch = await this.fetchBatch(scanCursor)
+      const batch = await this.fetchBatch(scanCursor, filter.kind)
       if (batch.length === 0) break
       let filled = false
       for (const document of batch) {

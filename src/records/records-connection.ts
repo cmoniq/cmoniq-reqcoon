@@ -31,7 +31,7 @@ import type { CachedReqcoonStore } from "../store/sync.js"
 export const RECORDS_SERVICE_URL_ENV = "REQCOON_RECORDS_URL"
 
 /** How long a call to the service may take. */
-export const RECORDS_TIMEOUT_MS = 5000
+export const RECORDS_TIMEOUT_MS = 30_000
 
 /** The way to the service of one client. */
 export interface RecordsConnection {

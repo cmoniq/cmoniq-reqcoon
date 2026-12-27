@@ -1,7 +1,7 @@
 {
   "name": "@cmoniq/cmoniq-reqcoon",
   "mcpName": "io.github.cmoniq/reqcoon",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Local-first requirement traceability and drift detection",
   "keywords": [
     "cmoniq",
@@ -53,7 +53,7 @@
     "rizzplay"
   ],
   "scripts": {
-    "build": "tsc && chmod +x dist/src/cli.js dist/src/records/access-cli.js dist/src/records/records-cli.js",
+    "build": "if [ -f ../lib/build_atomic.mjs ]; then node ../lib/build_atomic.mjs; else tsc && chmod +x dist/src/cli.js dist/src/records/access-cli.js dist/src/records/records-cli.js; fi",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && if [ -f ../lib/run_tests.mjs ]; then node ../lib/run_tests.mjs --import ./dist/test/cache-setup.js dist/test/*.test.js; else node --test --test-concurrency=4 --import ./dist/test/cache-setup.js dist/test/*.test.js; fi",
     "clean": "rm -rf dist",

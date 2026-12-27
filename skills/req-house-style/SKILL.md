@@ -31,29 +31,18 @@ would a developer who knows the principle still build something else? If yes, ke
 
 Combine rows that share one underlying rule:
 
-- **All error cases of one component**: "IF a call to the provider fails, THEN quotapus shall answer the tool
-  with one of the errors, with the time of the reset when the provider names it."
-- **All refusals of unknown input**, in the same way.
-- **Event pairs become one state row**: "starts with the session" and "restarts after a crash" become "WHILE the
-  user session of the developer runs, quotapus shall run." The test enters and leaves the state.
-- **Values shown together**: the share left, the reset time, the read time and "unknown, with the reason" are
-  one answer.
-- **One rule across several areas**: one staleness rule for all human reviews, one offline-outbox rule for all
-  records. Otherwise a change of the rule reaches only one of its rows. When only a part of the rule is built,
-  keep the one row and mark it `partial` (`Partly built: ... Missing: ...`).
+- **Error cases & invalid input of one component:** one row per error family (e.g. *"IF a call to the provider fails, THEN quotapus shall answer the tool with one of the errors, with the time of the reset when the provider names it"*).
+- **Event pairs → one state row:** *"starts with the session"* + *"restarts after a crash"* become *"WHILE the user session of the developer runs, quotapus shall run."*
+- **Values shown together:** share left, reset time, read time, and *"unknown, with the reason"* are one answer.
+- **One rule across areas:** one staleness rule for all human reviews, one offline-outbox rule for all records. If only part is built, keep one row marked `partial` (`Partly built: ... Missing: ...`).
 
-Name the class or its members, and do it the same way in every row of the set:
+Name classes consistently across a set:
 
-- **The whole class, and new members may come** (commit kinds, IDEs, languages, error codes): name the class,
-  "every supported language", not its members of today. A term in the Terms table may explain the members.
-- **Only a subset of the class**: name the items, "with the kind FEAT, CHANGE, CLEAN or FIX", not "a behaviour
-  change"; the specific folders and file names, not "the documentation pages".
-- **The whole class, and its members will not change**, with high confidence: name every member, "every skill
-  file and the rizzplay", not "every file of the tool". Simon may decide otherwise for a class.
+- **Open class (new members may come):** name the class (*"every supported language"*) and explain members in the Terms table.
+- **Subset of a class:** name the exact items (*"FEAT, CHANGE, CLEAN or FIX"*, exact folders/files).
+- **Closed class (high confidence members won't change):** name every member (*"every skill file and the rizzplay"*). Simon may decide otherwise.
 
-A combined row still has one subject, one main verb and one response: the list or the areas are the object of
-that verb, and the test covers each of them. Where strict splitting would repeat one rule in several rows,
-this house rule wins. Never combine obligations that do not share one underlying rule.
+A combined row still keeps one subject, one main verb, and one response; never combine obligations that lack a shared rule.
 
 ## 2a. One requirement stands alone
 
@@ -66,19 +55,10 @@ below the table) stay.
 
 ## 3. VIS, PRQs and epics at the level of the outcome
 
-- **A vision statement** (`VIS-<PREFIX>-NNN` in `.specify/vision/`) states why the project exists and the lasting
-  direction its product requirements serve. Keep it short and timeless. Product requirements link upward to
-  their `VIS`; epics, use cases and SRQs trace through those PRQs.
-- **A PRQ says what governs the product, not what one screen shows**: "model usage shall be governed by the
-  available room in the developer's subscriptions", not "the developer can see the room left". The scope says
-  what this version builds of it.
-- **A PRQ draws the boundary of its subject**: "models for direct calls outside of agents shall be configured in
-  one place", not "the developer chooses the models".
-- **Exclusivity is said with "only"**: "The subscription keys stay only with quotapus".
-- **An epic title names the end state for all of it**: "All tools reach the language models through quotapus". The
-  epic is done when no exception is left. Its first slice is a use case under it, not its title.
-- **A use case title carries the decision it supports**: "Choose the model for a purpose and by their
-  availability", not only "Choose the model for a purpose".
+- **Vision (`VIS-<PREFIX>-NNN` in `.specify/vision/`):** short, timeless statement of why the project exists. PRQs link upward to `VIS`; epics, UCs, and SRQs trace through PRQs.
+- **PRQ — governing rule, not one screen:** *"model usage shall be governed by the available room in the developer's subscriptions"*, not *"the developer can see the room left"*. State what this version builds in scope, draw subject boundaries (*"configured in one place"*), and express exclusivity with *"only"* (*"The subscription keys stay only with quotapus"*).
+- **Epic title — complete end state:** *"All tools reach the language models through quotapus"* (done when zero exceptions remain; first slice is a UC beneath it).
+- **Use case title — decision supported:** *"Choose the model for a purpose and by their availability"*, not just *"Choose the model for a purpose"*.
 
 ## 4. A row names a capability, not its caller
 

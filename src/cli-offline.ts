@@ -167,7 +167,7 @@ export async function runOfflineCliCommand(
           `${report.outcomes.filter((o) => o.state === "written").length} written, ` +
           `${report.pending} pending, ${report.parked} parked`,
       )
-      console.log(
+      printResult(
         `  records (${records.endpoint ?? "no service of the records configured"}): ` +
           `${records.written} written, ${records.pending} pending, ${records.parked} parked` +
           (records.reason ? ` — ${records.reason}` : ""),

@@ -6,9 +6,12 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { handleMcpMessage } from "../src/bridge/mcp-server.js"
+import { runCli } from "../src/cli.js"
 import type { LevelNode } from "../src/cli-levels.js"
 import { REQCOON_DELEGATED_LEVELS, REQCOON_LEVELS } from "../src/cli-level-tree.js"
+import { runRecordsAccessCli } from "../src/records/access-cli.js"
 import { ACCESS_LEVELS } from "../src/records/access-level-tree.js"
+import { runRecordsCli } from "../src/records/records-cli.js"
 import { RECORDS_LEVELS } from "../src/records/records-level-tree.js"
 
 /**
@@ -25,6 +28,8 @@ interface Tool {
   readonly name: string
   /** The path of the built binary, from the directory of the test. */
   readonly binary: string
+  /** In-process entrypoint for fast stream-captured CLI dispatch. */
+  readonly invoke: (args: readonly string[]) => Promise<number>
   /** The levels of the command line, with the words that lead to them. */
   readonly levels: readonly (readonly string[])[]
 }
@@ -60,33 +65,52 @@ const TOOLS: readonly Tool[] = [
   {
     name: "reqcoon",
     binary: "../src/cli.js",
+    invoke: (args) => runCli([...args]),
     levels: levelsOf(REQCOON_LEVELS, REQCOON_DELEGATED_LEVELS),
   },
   {
     name: "reqcoon-records",
     binary: "../src/records/records-cli.js",
+    invoke: (args) => runRecordsCli(args),
     levels: levelsOf(RECORDS_LEVELS, []),
   },
   {
     name: "reqcoon-records-access",
     binary: "../src/records/access-cli.js",
+    invoke: (args) => runRecordsAccessCli(args),
     levels: levelsOf(ACCESS_LEVELS, []),
   },
 ]
 
-/** Run the command line of a tool with the given words. */
-function run(tool: Tool, args: readonly string[]): { status: number | null; stdout: string; stderr: string } {
-  const binary = fileURLToPath(new URL(tool.binary, import.meta.url))
-  const result = spawnSync(process.execPath, [binary, ...args], { encoding: "utf8" })
-  return { status: result.status, stdout: result.stdout, stderr: result.stderr }
+/** Run the command line of a tool in-process while capturing stdout and stderr. */
+async function run(tool: Tool, args: readonly string[]): Promise<{ status: number; stdout: string; stderr: string }> {
+  const out: string[] = []
+  const err: string[] = []
+  const origOut = process.stdout.write
+  const origErr = process.stderr.write
+  process.stdout.write = ((chunk: string | Uint8Array) => {
+    out.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"))
+    return true
+  }) as typeof process.stdout.write
+  process.stderr.write = ((chunk: string | Uint8Array) => {
+    err.push(typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"))
+    return true
+  }) as typeof process.stderr.write
+  try {
+    const status = await tool.invoke(args)
+    return { status, stdout: out.join(""), stderr: err.join("") }
+  } finally {
+    process.stdout.write = origOut
+    process.stderr.write = origErr
+  }
 }
 
-test("TST-HRN-093: every level of every command line prints its own usage and does nothing else", () => {
+test("TST-HRN-093: every level of every command line prints its own usage and does nothing else", async () => {
   for (const tool of TOOLS) {
     for (const level of tool.levels) {
       for (const option of ["--help", "-h"]) {
         const words = [...level, option]
-        const answer = run(tool, words)
+        const answer = await run(tool, words)
 
         assert.equal(answer.status, 0, `\`${[tool.name, ...words].join(" ")}\` fails`)
         assert.equal(answer.stderr, "", `\`${[tool.name, ...words].join(" ")}\` writes a note`)
@@ -99,9 +123,9 @@ test("TST-HRN-093: every level of every command line prints its own usage and do
   }
 })
 
-test("TST-HRN-094: a word the level does not know is refused by its name", () => {
+test("TST-HRN-094: a word the level does not know is refused by its name", async () => {
   const reqcoon = TOOLS[0]
-  const unknownCommand = run(reqcoon, ["bogus"])
+  const unknownCommand = await run(reqcoon, ["bogus"])
 
   assert.equal(unknownCommand.status, 2)
   assert.equal(unknownCommand.stdout, "")
@@ -112,7 +136,7 @@ test("TST-HRN-094: a word the level does not know is refused by its name", () =>
     assert.ok(unknownCommand.stderr.includes(command), `the refusal does not name ${command}`)
   }
 
-  const unknownSubcommand = run(reqcoon, ["bridge", "bogus"])
+  const unknownSubcommand = await run(reqcoon, ["bridge", "bogus"])
 
   assert.equal(unknownSubcommand.status, 2)
   assert.equal(unknownSubcommand.stdout, "")
@@ -120,7 +144,7 @@ test("TST-HRN-094: a word the level does not know is refused by its name", () =>
   assert.ok(unknownSubcommand.stderr.includes("at the level: reqcoon bridge"))
   assert.ok(unknownSubcommand.stderr.includes("commands of this level: summary, gaps, drift"))
 
-  const unknownFlag = run(reqcoon, ["report", "--bogus"])
+  const unknownFlag = await run(reqcoon, ["report", "--bogus"])
 
   assert.equal(unknownFlag.status, 2)
   assert.equal(unknownFlag.stdout, "")
@@ -129,20 +153,20 @@ test("TST-HRN-094: a word the level does not know is refused by its name", () =>
   assert.ok(unknownFlag.stderr.includes("flags of this level:"))
   assert.ok(unknownFlag.stderr.includes("--root"))
 
-  const badInitFlag = run(reqcoon, ["init", "--bogus"])
+  const badInitFlag = await run(reqcoon, ["init", "--bogus"])
   assert.equal(badInitFlag.status, 2)
   assert.ok(badInitFlag.stderr.includes("unknown flag: --bogus"))
   assert.ok(badInitFlag.stderr.includes("--yes"))
 
-  const badUninstallFlag = run(reqcoon, ["uninstall", "--bogus"])
+  const badUninstallFlag = await run(reqcoon, ["uninstall", "--bogus"])
   assert.equal(badUninstallFlag.status, 2)
   assert.ok(badUninstallFlag.stderr.includes("unknown flag: --bogus"))
   assert.ok(badUninstallFlag.stderr.includes("--dry-run"))
 })
 
-test("the console of a refusal shows one verdict per line", () => {
+test("the console of a refusal shows one verdict per line", async () => {
   const reqcoon = TOOLS[0]
-  const refused = run(reqcoon, ["bogus"])
+  const refused = await run(reqcoon, ["bogus"])
 
   assert.equal(refused.status, 2)
   const lines = refused.stderr.split("\n").filter((line) => line.trim().length > 0)
@@ -154,9 +178,9 @@ test("the console of a refusal shows one verdict per line", () => {
   }
 })
 
-test("TST-HRN-094: the records refuse the words they do not know by their name", () => {
+test("TST-HRN-094: the records refuse the words they do not know by their name", async () => {
   const records = TOOLS[1]
-  const unknownCommand = run(records, ["bogus"])
+  const unknownCommand = await run(records, ["bogus"])
 
   assert.equal(unknownCommand.status, 2)
   assert.equal(unknownCommand.stdout, "")
@@ -167,14 +191,14 @@ test("TST-HRN-094: the records refuse the words they do not know by their name",
     assert.ok(unknownCommand.stderr.includes(command), `the refusal does not name ${command}`)
   }
 
-  const unknownSubcommand = run(records, ["switch", "bogus"])
+  const unknownSubcommand = await run(records, ["switch", "bogus"])
 
   assert.equal(unknownSubcommand.status, 2)
   assert.ok(unknownSubcommand.stderr.includes("unknown command: bogus"))
   assert.ok(unknownSubcommand.stderr.includes("at the level: reqcoon-records switch"))
   assert.ok(unknownSubcommand.stderr.includes("commands of this level: rehearse, compare, run"))
 
-  const unknownFlag = run(records, ["snapshot", "--bogus"])
+  const unknownFlag = await run(records, ["snapshot", "--bogus"])
 
   assert.equal(unknownFlag.status, 2)
   assert.equal(unknownFlag.stdout, "")
@@ -184,9 +208,9 @@ test("TST-HRN-094: the records refuse the words they do not know by their name",
   assert.ok(unknownFlag.stderr.includes("--system"))
 })
 
-test("TST-HRN-094: the accesses refuse the words they do not know by their name", () => {
+test("TST-HRN-094: the accesses refuse the words they do not know by their name", async () => {
   const access = TOOLS[2]
-  const unknownCommand = run(access, ["bogus"])
+  const unknownCommand = await run(access, ["bogus"])
 
   assert.equal(unknownCommand.status, 2)
   assert.equal(unknownCommand.stdout, "")
@@ -194,7 +218,7 @@ test("TST-HRN-094: the accesses refuse the words they do not know by their name"
   assert.ok(unknownCommand.stderr.includes("at the level: reqcoon-records-access"))
   assert.ok(unknownCommand.stderr.includes("commands of this level: add, list, help"))
 
-  const unknownFlag = run(access, ["add", "--bogus"])
+  const unknownFlag = await run(access, ["add", "--bogus"])
 
   assert.equal(unknownFlag.status, 2)
   assert.equal(unknownFlag.stdout, "")
@@ -204,15 +228,15 @@ test("TST-HRN-094: the accesses refuse the words they do not know by their name"
   assert.ok(unknownFlag.stderr.includes("--client"))
 })
 
-test("reqcoon CLI, records CLI, and MCP server report the version from package.json", () => {
+test("reqcoon CLI, records CLI, and MCP server report the version from package.json", async () => {
   const pkgPath = fileURLToPath(new URL("../../package.json", import.meta.url))
   const expected = (JSON.parse(readFileSync(pkgPath, "utf8")) as { version: string }).version
 
-  const cliVersion = run(TOOLS[0], ["version"])
+  const cliVersion = await run(TOOLS[0], ["version"])
   assert.equal(cliVersion.status, 0)
   assert.equal(cliVersion.stdout.trim(), expected)
 
-  const recordsHelp = run(TOOLS[1], ["--help"])
+  const recordsHelp = await run(TOOLS[1], ["--help"])
   assert.equal(recordsHelp.status, 0)
   assert.ok(recordsHelp.stdout.includes(`reqcoon-records ${expected}`))
 

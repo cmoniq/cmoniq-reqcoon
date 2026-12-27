@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync, realpathSync } from "node:fs"
 import { dirname, relative, resolve } from "node:path"
+import { pathToFileURL } from "node:url"
 import { discoverWorkspaceManifests, loadSystemManifest } from "../core/manifest.js"
 import { VERSION } from "../cli-help.js"
 import {
@@ -319,30 +320,46 @@ async function main(argv: readonly string[]): Promise<number> {
   return 2
 }
 
-const argv = process.argv.slice(2)
-runLoggedCommand("reqcoon-records", argv, () => main(argv))
-  .then((code) => {
-    closeLogger(code)
-    process.exitCode = code
-  })
-  .catch((error: unknown) => {
-    const message = error instanceof Error ? error.message : String(error)
-    // A refusal of a command is not a failure of the tool: the message of the refusal
-    // names the way out, and the run ends with the code of a refusal.
-    if (error instanceof CommandError) {
-      reportRefusal(message, eventOf("reqcoon-records", "cli", "refused"))
-      closeLogger(2)
-      process.exitCode = 2
-      return
-    }
-    if (isRefusalOfRecords(error) || error instanceof RecordsServeError) {
-      reportRefusal(recordsCommandRefusal(message), eventOf("reqcoon-records", "cli", "refused"))
-      closeLogger(2)
-      process.exitCode = 2
-      return
-    }
-    const cause = error instanceof Error ? error : new Error(message)
-    reportRefusal(recordsCliFailure(message), eventOf("reqcoon-records", "cli", "failed"), cause)
-    closeLogger(1)
-    process.exitCode = 1
-  })
+export async function runRecordsCli(args: readonly string[]): Promise<number> {
+  return await runLoggedCommand("reqcoon-records", args, () => main(args))
+}
+
+function isDirectEntrypoint(): boolean {
+  const entry = process.argv[1]
+  if (!entry) return false
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(entry)).href
+  } catch {
+    return false
+  }
+}
+
+if (isDirectEntrypoint()) {
+  const argv = process.argv.slice(2)
+  runRecordsCli(argv)
+    .then((code) => {
+      closeLogger(code)
+      process.exitCode = code
+    })
+    .catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error)
+      // A refusal of a command is not a failure of the tool: the message of the refusal
+      // names the way out, and the run ends with the code of a refusal.
+      if (error instanceof CommandError) {
+        reportRefusal(message, eventOf("reqcoon-records", "cli", "refused"))
+        closeLogger(2)
+        process.exitCode = 2
+        return
+      }
+      if (isRefusalOfRecords(error) || error instanceof RecordsServeError) {
+        reportRefusal(recordsCommandRefusal(message), eventOf("reqcoon-records", "cli", "refused"))
+        closeLogger(2)
+        process.exitCode = 2
+        return
+      }
+      const cause = error instanceof Error ? error : new Error(message)
+      reportRefusal(recordsCliFailure(message), eventOf("reqcoon-records", "cli", "failed"), cause)
+      closeLogger(1)
+      process.exitCode = 1
+    })
+}

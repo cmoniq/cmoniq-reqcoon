@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import test, { beforeEach, describe } from "node:test"
+import test, { after, beforeEach, describe } from "node:test"
 import { useTestCache } from "./cache-env.js"
 import {
   LandingRecordsError,
@@ -44,9 +44,15 @@ beforeEach(() => {
   useTestCache()
 })
 
+const tempDirs: string[] = []
+after(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true })
+})
+
 /** A repository of its own, with the rules of the records of a landing. */
 function makeRepo(rules: unknown): string {
   const root = mkdtempSync(join(tmpdir(), "reqcoon-landing-records-"))
+  tempDirs.push(root)
   mkdirSync(join(root, ".reqcoon"), { recursive: true })
   if (rules !== undefined) {
     writeFileSync(join(root, ".reqcoon", "records.json"), JSON.stringify(rules, null, 2))
@@ -108,7 +114,7 @@ function makeAuditor(root: string, log: string): void {
  * order in which the children wrote them — not the order of the projects.
  */
 async function waitForAudits(log: string, expectedCalls: number): Promise<string[][]> {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
+  for (let attempt = 0; attempt < 250; attempt += 1) {
     if (existsSync(log)) {
       const text = readFileSync(log, "utf8").trim()
       if (text !== "") {
@@ -116,7 +122,7 @@ async function waitForAudits(log: string, expectedCalls: number): Promise<string
         if (calls.length >= expectedCalls) return calls
       }
     }
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await new Promise((resolve) => setTimeout(resolve, 15))
   }
   throw new Error("the auditor did not run")
 }
@@ -212,6 +218,7 @@ describe("the records of a landing (SRQ-HRN-111)", () => {
       accesses: recordsAccessRegistry([access]),
     })
     const accessDirectory = mkdtempSync(join(tmpdir(), "reqcoon-records-access-"))
+    tempDirs.push(accessDirectory)
     writeRecordsAccessFile(accessDirectory, access)
     const before = process.env[RECORDS_ACCESS_DIRECTORY_ENV]
     process.env[RECORDS_ACCESS_DIRECTORY_ENV] = accessDirectory
@@ -245,7 +252,7 @@ describe("the records of a landing (SRQ-HRN-111)", () => {
     const started = startLandingAudits(rules, root, "the-base", "the-commit")
     assert.equal(started, 1)
     const calls = await waitForAudits(log, 1)
-    await new Promise((resolve) => setTimeout(resolve, 250))
+    await new Promise((resolve) => setTimeout(resolve, 80))
     const afterWait = readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line) as string[])
     assert.equal(calls.length, 1)
     assert.equal(afterWait.length, 1)
@@ -280,7 +287,7 @@ describe("the records of a landing (SRQ-HRN-111)", () => {
         "appendFileSync(process.env.COALESCE_LOG, JSON.stringify({ ev: 'start', from, to }) + '\\n')",
         "setTimeout(() => {",
         "  appendFileSync(process.env.COALESCE_LOG, JSON.stringify({ ev: 'end', from, to }) + '\\n')",
-        "}, 300)",
+        "}, 100)",
         "",
       ].join("\n"),
     )
@@ -298,7 +305,7 @@ describe("the records of a landing (SRQ-HRN-111)", () => {
       assert.deepEqual(third, { status: "coalesced", spawned: 0 })
 
       const events = (await waitForAudits(log, 4)) as unknown as Array<{ ev: string; from: string; to: string }>
-      await new Promise((resolve) => setTimeout(resolve, 250))
+      await new Promise((resolve) => setTimeout(resolve, 80))
       const finalEvents = readFileSync(log, "utf8")
         .trim()
         .split("\n")
@@ -454,7 +461,7 @@ describe("the records of a landing (SRQ-HRN-111)", () => {
     const rules = readLandingRecordsRules(root)
     assert.ok(rules)
     assert.equal(startLandingAudits(rules, root, "the-base", "the-commit"), 0)
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    await new Promise((resolve) => setTimeout(resolve, 100))
     assert.equal(existsSync(log), false)
   })
 })

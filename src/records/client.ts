@@ -45,7 +45,7 @@ import type { CachedReqcoonStore } from "../store/sync.js"
  */
 
 /** How long a call to the service may take before it is given up on. */
-const DEFAULT_TIMEOUT_MS = 5000
+const DEFAULT_TIMEOUT_MS = 30_000
 
 /** The settings of the client. */
 export interface RecordsClientOptions {
@@ -72,6 +72,15 @@ export interface RecordsDelivery {
   readonly outcome: RecordsPutOutcome
   /** The record as it is stored — or as it waits in the outbox. */
   readonly record: RecordsRecord
+}
+
+/** Whether an error is an abort or timeout raised while reading an HTTP response body. */
+function isAbortOrTimeoutError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false
+  const name = (error as { name?: unknown }).name
+  if (name === "TimeoutError" || name === "AbortError") return true
+  const code = (error as { code?: unknown }).code
+  return code === "ABORT_ERR" || code === "UND_ERR_ABORTED" || code === "UND_ERR_BODY_TIMEOUT"
 }
 
 /** Whether a fetch error is a closed/reset pooled keep-alive socket safe to retry once. */
@@ -160,8 +169,10 @@ export class RecordsClient {
 
   /** The call of the operation, without the line of the boundary. */
   private async ask<T>(operation: RecordsOperation, body: unknown): Promise<T> {
-    const send = (): Promise<Response> =>
-      this.fetchImpl(`${this.endpoint}${recordsOperationPath(operation)}`, {
+    let signal = AbortSignal.timeout(this.timeoutMs)
+    const send = (): Promise<Response> => {
+      signal = AbortSignal.timeout(this.timeoutMs)
+      return this.fetchImpl(`${this.endpoint}${recordsOperationPath(operation)}`, {
         method: "POST",
         headers: {
           authorization: `Bearer ${this.access}`,
@@ -171,8 +182,9 @@ export class RecordsClient {
           ...traceHeaders(),
         },
         body: JSON.stringify(body ?? {}),
-        signal: AbortSignal.timeout(this.timeoutMs),
+        signal,
       })
+    }
     let response: Response
     try {
       response = await send()
@@ -188,9 +200,19 @@ export class RecordsClient {
       }
     }
 
-    const answer = (await response.json().catch(() => undefined)) as
+    let answer:
       | { ok?: boolean; value?: unknown; error?: { kind?: string; message?: string; issues?: unknown } }
       | undefined
+    try {
+      answer = (await response.json()) as
+        | { ok?: boolean; value?: unknown; error?: { kind?: string; message?: string; issues?: unknown } }
+        | undefined
+    } catch (error) {
+      if (signal.aborted || isAbortOrTimeoutError(error)) {
+        throw new RecordsUnavailableError("the service of the records timed out while answering")
+      }
+      answer = undefined
+    }
 
     if (!answer || answer.ok !== true) {
       const kind = answer?.error?.kind

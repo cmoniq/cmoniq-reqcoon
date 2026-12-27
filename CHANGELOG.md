@@ -2,6 +2,18 @@
 
 All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
+## 0.8.1 - 2026-12-27
+
+### Fixed
+
+- Raise the default records service and CouchDB request timeout from 5 s to 30 s so large multi-megabyte `system-version` pages succeed over remote links and under concurrent startup load.
+- Classify aborted or timed-out HTTP response body reads in `RecordsClient` and `CouchdbRecordsStore` as `RecordsUnavailableError` instead of swallowing them into generic internal errors, preserving offline cache and outbox fallback behavior.
+- Bound CouchDB `_all_docs` scans by `<kind>:` `startkey`/`endkey` prefix when `filter.kind` is set, avoiding full-database scans over unrelated `system-version` documents on filtered queries.
+
+### Changed
+
+- Route offline CLI output through standard stream writes and build package outputs atomically.
+
 ## 0.8.0 - 2026-12-26
 
 ### Added
