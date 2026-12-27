@@ -17,7 +17,7 @@ import { isFilledString, isNumberInRange, isRecordObject } from "./shape-helpers
  */
 
 const CODE_QUALITY_VERDICTS = new Set(["conforming", "non-conforming"])
-const AUDIT_PHASE_VERDICTS = new Set(["pass", "fail", "not-applicable"])
+const AUDIT_PHASE_VERDICTS = new Set(["adequate", "gaps-found", "not-applicable"])
 
 /** Whether `value` is a positive 1-based line number integer. */
 function isPositiveLineNumber(value: unknown): value is number {
@@ -201,10 +201,10 @@ export function checkAuditPhaseReviewsShape(
     if (!auditPhase) issues.push({ field: "auditPhases[].auditPhase", expected: "a non-empty string" })
     const verdict =
       typeof entry.verdict === "string" && AUDIT_PHASE_VERDICTS.has(entry.verdict)
-        ? (entry.verdict as "pass" | "fail" | "not-applicable")
+        ? (entry.verdict as "adequate" | "gaps-found" | "not-applicable")
         : undefined
     if (!verdict) {
-      issues.push({ field: "auditPhases[].verdict", expected: "pass, fail, or not-applicable" })
+      issues.push({ field: "auditPhases[].verdict", expected: "adequate, gaps-found, or not-applicable" })
     }
     const confidence = isNumberInRange(entry.confidence, 0, 100) ? entry.confidence : undefined
     if (confidence === undefined) {

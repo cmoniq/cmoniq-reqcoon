@@ -139,7 +139,7 @@ export interface RecordsAuditPhaseReview {
   /** Declarative audit-phase identifier. */
   readonly auditPhase: string
   /** Outcome of the phase check and optional agentic review. */
-  readonly verdict: "pass" | "fail" | "not-applicable"
+  readonly verdict: "adequate" | "gaps-found" | "not-applicable"
   /** Confidence score from 0 to 100. */
   readonly confidence: number
   /** One-sentence summary of the phase verdict. */

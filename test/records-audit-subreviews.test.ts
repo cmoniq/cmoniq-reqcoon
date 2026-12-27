@@ -87,7 +87,7 @@ describe("audit-report codeQuality and auditPhases persistence", () => {
             node: "SRQ-ALP-001",
             auditType: "full-audit",
             auditPhase: "config-hygiene",
-            verdict: "pass",
+            verdict: "adequate",
             confidence: 100,
             evidence: "the deterministic check of the phase found nothing",
             deterministicFindings: [],
@@ -96,7 +96,7 @@ describe("audit-report codeQuality and auditPhases persistence", () => {
           {
             auditType: "full-audit",
             auditPhase: "docs-alignment",
-            verdict: "fail",
+            verdict: "gaps-found",
             confidence: 91,
             evidence: "README names a removed flag.",
             deterministicFindings: ["README.md references unknown flag --legacy"],
@@ -133,7 +133,7 @@ describe("audit-report codeQuality and auditPhases persistence", () => {
       assert.equal(fetched.codeQuality?.[0]?.findings[0]?.line, 12)
       assert.equal(fetched.auditPhases?.length, 2)
       assert.equal(fetched.auditPhases?.[0]?.auditPhase, "config-hygiene")
-      assert.equal(fetched.auditPhases?.[0]?.verdict, "pass")
+      assert.equal(fetched.auditPhases?.[0]?.verdict, "adequate")
       assert.equal(fetched.auditPhases?.[1]?.auditPhase, "docs-alignment")
       assert.equal(fetched.auditPhases?.[1]?.findings[0]?.quotes?.[0]?.line, 42)
       assert.equal(fetched.auditPhases?.[1]?.model, "MiniMax-M3.1-Flash")
@@ -190,5 +190,24 @@ describe("audit-report codeQuality and auditPhases persistence", () => {
     assert.ok(fields.has("auditPhases[].findings[].quotes[].path"))
     assert.ok(fields.has("auditPhases[].findings[].quotes[].line"))
     assert.ok(fields.has("auditPhases[].model"))
+
+    const legacyVerdict = validateRecordsRecord({
+      ...baseAuditInput(),
+      auditPhases: [
+        {
+          auditType: "full-audit",
+          auditPhase: "docs-alignment",
+          verdict: "fail",
+          confidence: 90,
+          evidence: "legacy verdict",
+          deterministicFindings: ["broken link"],
+          findings: [],
+        },
+      ],
+    })
+    assert.equal(legacyVerdict.ok, false, "legacy 'fail' verdict must be rejected by records shape validator")
+    if (!legacyVerdict.ok) {
+      assert.ok(legacyVerdict.issues.some((i) => i.field === "auditPhases[].verdict"))
+    }
   })
 })

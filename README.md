@@ -140,6 +140,10 @@ Add `reqcoon mcp --readonly` (`io.github.cmoniq/reqcoon`) to your MCP client con
 }
 ```
 
+[![reqcoon MCP server on Glama](https://glama.ai/mcp/servers/cmoniq/cmoniq-reqcoon/badges/score.svg)](https://glama.ai/mcp/servers/cmoniq/cmoniq-reqcoon)
+
+Browse the `reqcoon` listing on [Glama](https://glama.ai/mcp/servers/cmoniq/cmoniq-reqcoon) to inspect its quality score and metadata, or test MCP servers with the [Glama MCP Inspector](https://glama.ai/mcp/inspector).
+
 > [!TIP]
 > Ready to wire a project manifest, configure `.reqcoon/ontology.json`, or connect the read-only MCP bridge? See the **[5-Minute Quickstart](docs/quickstart.md)** for a copy-paste agent prompt and core recipes.
 
