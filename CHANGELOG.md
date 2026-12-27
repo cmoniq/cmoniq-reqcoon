@@ -2,6 +2,27 @@
 
 All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
+## 0.9.0 - 2026-12-27
+
+### Added
+
+- Add the parallel `reqcoon session-audit` workflow and stand-in views, with local `.reqcoon/records.db` persistence for `record-audit`, `--dry-run` preview, structured `--input` citation verification, and automatic post-land snapshot binding.
+- Add ontology contract validation (`authority`, `ucs`, edge contracts, and explicit scoped `avoid` rules) along with local `Terms` parity checks.
+- Add a live Cockpits switcher, `Ctrl+K` quick-jump palette, and running-UI reuse in the Topology Cockpit.
+- Add a structural `DESIGN.md` contract for the `reqcoon` UI and `reqcoon-before-session-audit` conditional instruction guidance.
+
+### Changed
+
+- Align `auditPhases[].verdict` validation across `audit-report` and `session-audit` records to `adequate`, `gaps-found`, or `not-applicable`.
+
+### Fixed
+
+- Match the consolidated narrow-screen 44 px domain-chip rule in the Topology Cockpit drawer test and align `session-audit` CLI test fixtures with the `adequate` phase verdict vocabulary.
+
+### Documentation
+
+- Document all six requirement status dimensions in `docs/reference.md`, and document `session-audit` records, stand-in version views, access rights, and local `records.db` storage in `docs/records-service.md` and `docs/reference.md`.
+
 ## 0.8.1 - 2026-12-27
 
 ### Fixed

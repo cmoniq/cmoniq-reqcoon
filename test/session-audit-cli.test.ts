@@ -204,7 +204,7 @@ describe("reqcoon session-audit CLI (SRQ-REQ-095)", () => {
               {
                 auditType: "craft-audit",
                 auditPhase: "observability",
-                verdict: "pass",
+                verdict: "adequate",
                 confidence: 92,
                 evidence: "Pure helper needs no logging.",
                 deterministicFindings: [],
