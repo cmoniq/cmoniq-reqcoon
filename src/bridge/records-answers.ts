@@ -361,8 +361,13 @@ export function claimsFile(
   kind: string | undefined,
 ): boolean {
   if (path === undefined && kind === undefined) return true
+  const needle = path?.replace(/\\/g, "/").replace(/^\.\//, "")
   return requirement.files.some((file) => {
-    if (path !== undefined && !file.path.includes(path)) return false
+    if (needle !== undefined) {
+      const candidate = file.path.replace(/\\/g, "/").replace(/^\.\//, "")
+      const matches = candidate.includes(needle) || needle.endsWith(`/${candidate}`)
+      if (!matches) return false
+    }
     if (kind !== undefined && file.kind !== kind) return false
     return true
   })

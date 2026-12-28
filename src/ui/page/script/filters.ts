@@ -211,16 +211,22 @@ function canvasHeaderClearance(isFiltersOpen) {
   return Math.max(baseMin, measured + 56);
 }
 
-/** Renders the active project's finalized wordmark lockup above the canvas filters. */
+/** Renders the active project's finalized wordmark lockup and active version badge above the canvas filters. */
 function renderCanvasProjectLockup() {
   const host = document.getElementById("canvasProjectLockup");
   if (!host) return;
   const sys = curSystem();
   if (!sys) { host.innerHTML = ""; return; }
   const slug = resolveBrandSlug(sys.id);
-  if (host.dataset.lockupSlug === slug && host.dataset.lockupSys === sys.id) return;
+  const verLabel = sys.systemVersion
+    ? sys.systemVersion.configurationName
+    : sys.release
+      ? (sys.release.name ? sys.release.name + " · " : "") + sys.release.tag + " (" + sys.release.revision.slice(0, 7) + ")"
+      : (report && report.versionConfigurationName) || "unversioned";
+  if (host.dataset.lockupSlug === slug && host.dataset.lockupSys === sys.id && host.dataset.lockupVer === verLabel) return;
   host.dataset.lockupSlug = slug;
   host.dataset.lockupSys = sys.id;
+  host.dataset.lockupVer = verLabel;
   const tpl = document.getElementById("lc-lockup-tpl-" + slug);
   if (tpl && tpl.content) {
     host.innerHTML = "";
@@ -230,14 +236,19 @@ function renderCanvasProjectLockup() {
       lockup.style.setProperty("--lc-size", "44px");
       lockup.style.setProperty("--lc-gap", "13px");
     }
-    return;
+  } else {
+    const symId = "bm-" + slug;
+    const markHtml = document.getElementById(symId)
+      ? \`<svg class="lc-lockup__mark" viewBox="0 0 32 32" aria-hidden="true"><use href="#\${esc(symId)}"/></svg>\`
+      : "";
+    const label = systemDisplayName(sys);
+    host.innerHTML = \`<span class="lc-lockup" style="--lc-size:44px;--lc-gap:13px;" aria-label="\${esc(label)}">\${markHtml}<span class="lc-lockup__word">\${esc(label)}</span></span>\`;
   }
-  const symId = "bm-" + slug;
-  const markHtml = document.getElementById(symId)
-    ? \`<svg class="lc-lockup__mark" viewBox="0 0 32 32" aria-hidden="true"><use href="#\${esc(symId)}"/></svg>\`
-    : "";
-  const label = systemDisplayName(sys);
-  host.innerHTML = \`<span class="lc-lockup" style="--lc-size:44px;--lc-gap:13px;" aria-label="\${esc(label)}">\${markHtml}<span class="lc-lockup__word">\${esc(label)}</span></span>\`;
+  const badge = document.createElement("span");
+  badge.className = "lc-meta-chip proj-meta-chip canvas-version-badge";
+  badge.dataset.activeVersion = "true";
+  badge.innerHTML = \`<strong>Version</strong><span>\${esc(verLabel)}</span>\`;
+  host.appendChild(badge);
 }
 
 /** Renders centered architectural column headers (PRQ / EPI / UC / SRQ) directly above each column. */

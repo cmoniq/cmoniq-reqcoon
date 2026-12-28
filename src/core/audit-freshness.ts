@@ -2,17 +2,23 @@ import type {
   RecordsSemanticAuditRecord,
   RecordsSnapshotNode,
   RecordsSystemVersionRecord,
+  RecordsTestReportRecord,
+  RecordsTestResult,
 } from "../records/model.js"
 import { allSemanticAudits, type WorkspaceRecords } from "../records/workspace-records.js"
+import type { SrqTestStatus } from "./functional-test-types.js"
+import type { AgenticAuditSummary, ReqoncileSrqAudit } from "./reqoncile-types.js"
 import { normalizeWording, wordingOfSnapshotText } from "./requirement-text.js"
 
 /**
- * Shared requirement-node freshness rule for semantic audits (SRQ-REQ-006).
+ * Shared requirement-node and test-result freshness rules for semantic audits (SRQ-REQ-006, SRQ-REQ-008).
  *
  * Both the Cockpit (`src/core/records-state.ts`) and the read-only MCP bridge
- * (`src/bridge/records-audit-matching.ts`) judge whether an audit's requirement node still
- * matches the current requirement through this single module.
+ * (`src/bridge/records-audit-matching.ts`) judge whether an audit still matches the
+ * current requirement, chain, and test results through this single module.
  */
+
+const WHOLE_SYSTEM_TEST_RESULT_NAME = "the tests of the system"
 
 /** Inputs for judging whether the requirement node of an audit report matches today. */
 export interface RequirementFreshnessInput {
@@ -26,6 +32,21 @@ export interface RequirementFreshnessInput {
   readonly currentTermsHash?: string
   /** The snapshot requirement node from the audit's `systemVersionId`, when present. */
   readonly auditedSnapshotNode?: RecordsSnapshotNode
+}
+
+/** Inputs for judging whether test results covering an SRQ changed since an audit (SRQ-REQ-006). */
+export interface AuditTestFreshnessInput {
+  readonly report: Pick<RecordsSemanticAuditRecord, "auditedAt" | "result" | "nodes"> & {
+    readonly systemVersionId?: string
+  }
+  readonly srqId: string
+  readonly testReports?: readonly RecordsTestReportRecord[]
+  readonly systemVersionIds?: ReadonlySet<string>
+  readonly hasLinkedTests?: boolean
+  readonly localTestResult?: {
+    readonly status: SrqTestStatus
+    readonly generatedAt?: string
+  }
 }
 
 /** Lookup source for stored system versions, either as an array or pre-indexed map. */
@@ -143,4 +164,116 @@ export function projectAudits(
       audit.nodes.some((node) => node.kind === "requirement" && requirementIds.has(node.id))
     )
   })
+}
+
+function srqResultInReport(
+  report: RecordsTestReportRecord,
+  srqId: string,
+  hasLinkedTests: boolean,
+): RecordsTestResult["status"] | undefined {
+  const direct = report.results.find((entry) => entry.name === srqId)
+  if (direct) return direct.status
+  if (!hasLinkedTests) return undefined
+  const whole = report.results.find((entry) => entry.name === WHOLE_SYSTEM_TEST_RESULT_NAME)
+  return whole?.status
+}
+
+/**
+ * Whether recorded test results covering `srqId` have changed since `report.auditedAt` (SRQ-REQ-006).
+ *
+ * Marks the audit outdated when:
+ * 1. the audit recorded an explicit `test-result` node whose status no longer matches today;
+ * 2. a post-audit `test-report` (for either `unit` or `deployment`) disagrees with the last
+ *    pre-audit `test-report` of the same kind;
+ * 3. a post-audit `test-report` or local test run introduces a failing/error result against an
+ *    `aligned` audit, or a post-audit passing `test-report` follows a `drifted` audit.
+ */
+export function testResultChangedSinceAudit(input: AuditTestFreshnessInput): boolean {
+  const { report, srqId, testReports = [], systemVersionIds, hasLinkedTests = true, localTestResult } = input
+
+  const relevantReports = testReports.filter((candidate) => {
+    if (systemVersionIds && systemVersionIds.size > 0 && !systemVersionIds.has(candidate.systemVersionId)) {
+      return false
+    }
+    return srqResultInReport(candidate, srqId, hasLinkedTests) !== undefined
+  })
+
+  // 1. Explicit test-result node recorded inside audit.nodes.
+  const explicitNode = report.nodes.find(
+    (node) =>
+      node.kind === "test-result" &&
+      (node.id === srqId || node.id === `test-result:${srqId}`),
+  )
+  if (explicitNode) {
+    let latestStatus: string | undefined
+    let latestRanAt = ""
+    for (const candidate of relevantReports) {
+      const status = srqResultInReport(candidate, srqId, hasLinkedTests)
+      if (!status) continue
+      if (!latestRanAt || candidate.ranAt >= latestRanAt) {
+        latestRanAt = candidate.ranAt
+        latestStatus = status
+      }
+    }
+    if (!latestStatus && localTestResult && localTestResult.status !== "unknown") {
+      latestStatus = localTestResult.status
+    }
+    if (latestStatus !== undefined && explicitNode.hash !== latestStatus) {
+      return true
+    }
+  }
+
+  // 2. Version-bound / records test-report transitions after `report.auditedAt`.
+  for (const kind of ["unit", "deployment"] as const) {
+    let before: { readonly status: RecordsTestResult["status"]; readonly ranAt: string } | undefined
+    let after: { readonly status: RecordsTestResult["status"]; readonly ranAt: string } | undefined
+    for (const candidate of relevantReports) {
+      if (candidate.kindOfTest !== kind) continue
+      const status = srqResultInReport(candidate, srqId, hasLinkedTests)
+      if (!status) continue
+      if (candidate.ranAt <= report.auditedAt) {
+        if (!before || candidate.ranAt >= before.ranAt) before = { status, ranAt: candidate.ranAt }
+      } else {
+        if (!after || candidate.ranAt >= after.ranAt) after = { status, ranAt: candidate.ranAt }
+      }
+    }
+    if (!after) continue
+    if (before) {
+      if (after.status !== before.status) return true
+    } else {
+      if (after.status !== "passed" && report.result === "aligned") return true
+      if (after.status === "passed" && report.result === "drifted") return true
+    }
+  }
+
+  // 3. Local test result file failing after an aligned audit.
+  if (
+    localTestResult?.generatedAt &&
+    localTestResult.generatedAt > report.auditedAt &&
+    localTestResult.status === "failed" &&
+    report.result === "aligned"
+  ) {
+    return true
+  }
+
+  return false
+}
+
+/**
+ * Derive the user-facing agentic audit summary (SRQ-REQ-008) from an optional audit record.
+ */
+export function agenticAuditSummaryFrom(
+  audit: ReqoncileSrqAudit | undefined,
+): AgenticAuditSummary {
+  if (!audit) return { status: "not-audited", outdated: false }
+  return {
+    status: audit.matchesCurrentHashes ? audit.verdict : "outdated",
+    ...(audit.kind ? { kind: audit.kind } : {}),
+    verdict: audit.verdict,
+    confidence: audit.confidence,
+    auditedAt: audit.auditedAt,
+    agent: audit.agent,
+    reasoning: audit.reasoning,
+    outdated: !audit.matchesCurrentHashes,
+  }
 }

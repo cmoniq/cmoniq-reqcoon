@@ -13,6 +13,12 @@ export function formatShowText(result: ShowRequirementsResult): string {
   if (result.ontologyWarning) lines.push(result.ontologyWarning)
   for (const item of result.items) {
     lines.push(`=== [${item.project}] ${item.kind} ${item.id} ===`)
+    if (item.systemVersion) {
+      lines.push(`Version: ${item.systemVersion.configurationName} (${item.systemVersion.id})`)
+    } else if (item.release) {
+      const relPrefix = item.release.name ? `${item.release.name} · ` : ""
+      lines.push(`Version: ${relPrefix}${item.release.tag} (${item.release.revision.slice(0, 7)})`)
+    }
     if (item.textHash) lines.push(`Text hash: ${item.textHash}`)
     if (item.title) lines.push(`Title: ${item.title}`)
     if (item.area) lines.push(`Area: ${item.area}`)
@@ -24,6 +30,23 @@ export function formatShowText(result: ShowRequirementsResult): string {
       )
     } else if (item.draftState) {
       lines.push(`Draft state: ${item.draftState}`)
+    }
+    if (item.agenticState) {
+      const a = item.agenticState
+      if (a.status === "not-audited") {
+        lines.push("Agentic state: not-audited")
+      } else if (a.status === "outdated") {
+        lines.push(
+          `Agentic state: outdated (last=${a.verdict ?? "?"}, confidence=${a.confidence ?? "?"}%)`,
+        )
+      } else {
+        lines.push(`Agentic state: ${a.status} (confidence=${a.confidence ?? "?"}%)`)
+      }
+    }
+    if (item.isAiDraft) {
+      lines.push(
+        `AI draft: awaiting human requirement review${item.aiReason ? ` — ${item.aiReason}` : ""}`,
+      )
     }
     for (const line of showReviewLines({
       ...(item.requirementReview ? { requirement: item.requirementReview } : {}),

@@ -6,8 +6,9 @@
  * module of its own, so that the query of a workspace stays a query.
  */
 
+import { relative, resolve } from "node:path"
 import { ontologyConcept, ontologyWarning } from "./ontology.js"
-import { collectSystemUcs } from "./chain.js"
+import { collectSystemEpics, collectSystemUcs } from "./chain.js"
 import { evaluateWorkspace } from "./report.js"
 import type { SearchMatch, SearchRequirementsOptions, SearchRequirementsResult } from "./query-types.js"
 import type { SystemAlignmentReport, WorkspaceAlignmentReport } from "./types.js"
@@ -16,9 +17,19 @@ function normalizePathNeedle(raw: string): string {
   return raw.replace(/\\/g, "/").replace(/^\.\//, "").trim().toLowerCase()
 }
 
-function pathMatches(candidate: string, needle: string): boolean {
+function pathMatches(candidate: string, needle: string, workspaceRelativeCandidate?: string): boolean {
   const norm = normalizePathNeedle(candidate)
-  return norm === needle || norm.endsWith(`/${needle}`) || norm.includes(needle)
+  if (norm === needle || norm.endsWith(`/${needle}`) || norm.includes(needle)) return true
+  if (workspaceRelativeCandidate) {
+    const wsNorm = normalizePathNeedle(workspaceRelativeCandidate)
+    if (wsNorm === needle || wsNorm.endsWith(`/${needle}`) || wsNorm.includes(needle)) return true
+  }
+  return false
+}
+
+function workspaceRelativePath(workspaceRoot: string, systemRootDir: string, candidate: string): string | undefined {
+  const rel = relative(workspaceRoot, resolve(systemRootDir, candidate)).replace(/\\/g, "/")
+  return rel.startsWith("..") ? undefined : rel
 }
 
 function tokenizeQuery(query: string): string[] {
@@ -65,28 +76,41 @@ export function searchRequirements(
 
   for (const sys of systems) {
     const ucs = collectSystemUcs(sys)
+    const epics = collectSystemEpics(sys)
+    const matchesSysPath = (candidate: string, needle: string): boolean =>
+      pathMatches(candidate, needle, workspaceRelativePath(workspaceRoot, sys.rootDir, candidate))
 
-    // Reverse path index for this system
+    // Reverse path index for this system (code, unit/deployment tests, docs, element docs, references, specs)
     const srqIdsByPath = new Set<string>()
     const ucIdsByPath = new Set<string>()
+    const prqIdsByPath = new Set<string>()
     if (pathNeedle) {
       for (const srq of sys.srqs) {
         const allPaths = [...srq.impl, ...srq.tests, ...srq.docs, ...srq.references].map((f) => f.path)
-        if (allPaths.some((p) => pathMatches(p, pathNeedle)) || pathMatches(srq.file, pathNeedle)) {
+        if (allPaths.some((p) => matchesSysPath(p, pathNeedle)) || matchesSysPath(srq.file, pathNeedle)) {
           srqIdsByPath.add(srq.id)
           for (const ucId of srq.serves) ucIdsByPath.add(ucId)
         }
       }
       for (const el of sys.elements ?? []) {
-        if (pathMatches(el.sourceFile, pathNeedle) || pathMatches(el.id, pathNeedle)) {
+        if (matchesSysPath(el.sourceFile, pathNeedle) || pathMatches(el.id, pathNeedle)) {
           for (const ucId of el.claimedBy) ucIdsByPath.add(ucId)
+        }
+      }
+      for (const epic of epics) {
+        if (
+          matchesSysPath(epic.file, pathNeedle) ||
+          epic.references.some((f) => matchesSysPath(f.path, pathNeedle))
+        ) {
+          for (const prqId of epic.prqs) prqIdsByPath.add(prqId)
+          for (const uc of epic.ucs) ucIdsByPath.add(uc.id)
         }
       }
       for (const uc of ucs) {
         if (
-          pathMatches(uc.file, pathNeedle) ||
-          uc.realised.some((r) => pathMatches(r, pathNeedle)) ||
-          uc.references.some((f) => pathMatches(f.path, pathNeedle))
+          matchesSysPath(uc.file, pathNeedle) ||
+          uc.realised.some((r) => matchesSysPath(r, pathNeedle)) ||
+          uc.references.some((f) => matchesSysPath(f.path, pathNeedle))
         ) {
           ucIdsByPath.add(uc.id)
         }
@@ -97,8 +121,8 @@ export function searchRequirements(
       for (const vision of sys.visions) {
         if (
           pathNeedle &&
-          !pathMatches(vision.file, pathNeedle) &&
-          !vision.references.some((f) => pathMatches(f.path, pathNeedle))
+          !matchesSysPath(vision.file, pathNeedle) &&
+          !vision.references.some((f) => matchesSysPath(f.path, pathNeedle))
         ) {
           continue
         }
@@ -133,8 +157,9 @@ export function searchRequirements(
             ...prq.epics.flatMap((e) => e.ucs.map((u) => u.id)),
           ]
           const hit =
-            pathMatches(prq.file, pathNeedle) ||
-            prq.references.some((f) => pathMatches(f.path, pathNeedle)) ||
+            matchesSysPath(prq.file, pathNeedle) ||
+            prq.references.some((f) => matchesSysPath(f.path, pathNeedle)) ||
+            prqIdsByPath.has(prq.id) ||
             prqUcIds.some((id) => ucIdsByPath.has(id))
           if (!hit) continue
         }

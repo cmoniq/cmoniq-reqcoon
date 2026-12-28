@@ -18,8 +18,8 @@ export const RECORDS_HELP = `reqcoon-records ${RECORDS_VERSION} — the records 
 Usage:
   reqcoon-records snapshot --system <id> --workspace <dir> [--repository name=path] [--commit <ref>] [--dry-run]
   reqcoon-records test --system <id> --workspace <dir> [--commit <ref>] [--status <passed|failed|error>] [--command <cmd>] [--kind <unit|deployment>] [--detail <text>] [--url <url>] [--dry-run]
-  reqcoon-records release-notes --system-version <id> --file <path> [--name <text>] [--author <name>]
-  reqcoon-records show <version-id> [--json]
+  reqcoon-records release-notes --system-version <id> --file <path> [--name <text>] [--author <name>] [--supersedes <id>] [--workspace <dir>] [--url <url>] [--json]
+  reqcoon-records show (<version-id> | --system <id> --name <semver>) [--workspace <dir>] [--url <url>] [--json]
   reqcoon-records version set --system <id> --name <semver> [--release-tag <tag>] [--system-version <id>] [--commit <ref>] [--workspace <dir>] [--json]
   reqcoon-records version resolve --system <id> --name <semver> [--workspace <dir>] [--json]
   reqcoon-records version list [--system <id>] [--named-only] [--workspace <dir>] [--json]
@@ -74,6 +74,7 @@ export const RECORDS_VALUE_FLAGS: readonly string[] = [
   "--command",
   "--kind",
   "--detail",
+  "--supersedes",
 ]
 
 /** The commands of the records — the words the tool answers to. */
@@ -111,15 +112,15 @@ export const RECORDS_LEVELS: LevelNode = {
     {
       name: "release-notes",
       summary: "write the release notes of a version",
-      usage: "--system-version <id> --file <path> [--name <text>] [--author <name>]",
-      flags: ["--system-version", "--file", "--name", "--author"],
+      usage: "--system-version <id> --file <path> [--name <text>] [--author <name>] [--supersedes <id>] [--workspace <dir>] [--url <url>] [--access-dir <dir>] [--json]",
+      flags: ["--system-version", "--file", "--name", "--author", "--supersedes", "--workspace", "--url", "--access-dir", "--json"],
       children: [],
     },
     {
       name: "show",
       summary: "show what a version has",
-      usage: "<version-id> [--json]",
-      flags: ["--json"],
+      usage: "(<version-id> | --system <id> --name <semver>) [--system-version <id>] [--workspace <dir>] [--url <url>] [--access-dir <dir>] [--json]",
+      flags: ["--system-version", "--system", "--name", "--workspace", "--url", "--access-dir", "--json"],
       children: [],
     },
     {

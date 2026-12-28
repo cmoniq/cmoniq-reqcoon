@@ -7,6 +7,9 @@ import type {
   RecordsSystemVersionRecord,
   RecordsTestReportRecord,
 } from "./model.js"
+import type { RecordsPage } from "./store.js"
+import { MAX_LIST_LIMIT } from "./protocol.js"
+import type { TestRunStatus } from "../core/functional-test-types.js"
 
 /**
  * The view of a system version.
@@ -16,20 +19,98 @@ import type {
  * a requirement without an audit report and a requirement without a test are named.
  */
 
+/** Latest recorded test report for each test kind on one system version (SRQ-REQ-057). */
+export interface LatestVersionTestReports {
+  readonly unit?: RecordsTestReportRecord
+  readonly deployment?: RecordsTestReportRecord
+}
+
 /** What the view of a system version holds. */
 export interface RecordsVersionView {
   /** The version itself. */
   readonly systemVersion: RecordsSystemVersionRecord
+  /** Human-readable name of this configuration of repository versions (SRQ-REQ-038). */
+  readonly configurationName: string
   /** The audit reports of the version — they never change. */
   readonly auditReports: readonly RecordsAuditReportRecord[]
   /** The parallel session-audit stand-ins attached to the version (SRQ-REQ-095). */
   readonly sessionAudits: readonly RecordsSessionAuditRecord[]
   /** The test reports of the version — they never change. */
   readonly testReports: readonly RecordsTestReportRecord[]
+  /** The latest unit and latest deployment test report bound to this version (SRQ-REQ-057). */
+  readonly latestTests: LatestVersionTestReports
   /** The release notes of the version — every correction is its own entry. */
   readonly releaseNotes: readonly RecordsReleaseNotesRecord[]
   /** What is missing — never shown as good. */
   readonly missing: readonly string[]
+}
+
+/**
+ * Format a concise, deterministic configuration label for a system version (SRQ-REQ-038).
+ *
+ * Names the system, its canonical release name when stamped, and every repository commit
+ * that belongs to this configuration.
+ */
+export function formatVersionConfigurationName(
+  version: Pick<RecordsSystemVersionRecord, "system" | "name" | "commits">,
+): string {
+  const commitParts = version.commits.map(
+    (entry) => `${entry.repository}@${entry.commit.slice(0, 7)}`,
+  )
+  const commitsLabel = commitParts.length > 0 ? ` (${commitParts.join(", ")})` : ""
+  if (version.name) return `${version.system}@${version.name}${commitsLabel}`
+  return `${version.system}${commitsLabel}`
+}
+
+/** Derive the overall status of one test report from its recorded results. */
+export function summarizeTestReportStatus(report: RecordsTestReportRecord): TestRunStatus {
+  if (report.results.length === 0) return "error"
+  if (report.results.some((result) => result.status === "error")) return "error"
+  if (report.results.some((result) => result.status === "failed")) return "failed"
+  return "passed"
+}
+
+/** Pick the latest test report per kind (`unit` and `deployment`) by newest `ranAt`. */
+export function latestTestsByKind(
+  testReports: readonly RecordsTestReportRecord[],
+): LatestVersionTestReports {
+  let unit: RecordsTestReportRecord | undefined
+  let deployment: RecordsTestReportRecord | undefined
+  for (const report of testReports) {
+    if (report.kindOfTest === "unit") {
+      if (!unit || report.ranAt >= unit.ranAt) unit = report
+    } else if (report.kindOfTest === "deployment") {
+      if (!deployment || report.ranAt >= deployment.ranAt) deployment = report
+    }
+  }
+  return {
+    ...(unit ? { unit } : {}),
+    ...(deployment ? { deployment } : {}),
+  }
+}
+
+/** Paginate every record bound to one `systemVersionId` from any records reader (SRQ-REQ-065). */
+export async function listAllRecordsForVersion(
+  listPage: (request: {
+    readonly systemVersionId: string
+    readonly limit: number
+    readonly cursor?: string
+  }) => Promise<RecordsPage>,
+  versionId: string,
+): Promise<readonly RecordsRecord[]> {
+  const all: RecordsRecord[] = []
+  let cursor: string | undefined
+  for (;;) {
+    const page = await listPage({
+      systemVersionId: versionId,
+      limit: MAX_LIST_LIMIT,
+      ...(cursor ? { cursor } : {}),
+    })
+    all.push(...page.records)
+    if (!page.hasMore || !page.nextCursor) break
+    cursor = page.nextCursor
+  }
+  return all
 }
 
 /** The nodes of a snapshot that are requirements. */
@@ -57,18 +138,18 @@ export function buildVersionView(options: {
   const versionId = options.systemVersion.id
   const own = options.records.filter((record) => belongsToVersion(record, versionId))
 
-  const auditReports = own.filter((record): record is RecordsAuditReportRecord =>
-    record.kind === "audit-report",
-  )
-  const sessionAudits = own.filter((record): record is RecordsSessionAuditRecord =>
-    record.kind === "session-audit",
-  )
-  const testReports = own.filter((record): record is RecordsTestReportRecord =>
-    record.kind === "test-report",
-  )
-  const releaseNotes = own.filter((record): record is RecordsReleaseNotesRecord =>
-    record.kind === "release-notes",
-  )
+  const auditReports = own
+    .filter((record): record is RecordsAuditReportRecord => record.kind === "audit-report")
+    .sort((left, right) => left.auditedAt.localeCompare(right.auditedAt))
+  const sessionAudits = own
+    .filter((record): record is RecordsSessionAuditRecord => record.kind === "session-audit")
+    .sort((left, right) => left.auditedAt.localeCompare(right.auditedAt))
+  const testReports = own
+    .filter((record): record is RecordsTestReportRecord => record.kind === "test-report")
+    .sort((left, right) => left.ranAt.localeCompare(right.ranAt))
+  const releaseNotes = own
+    .filter((record): record is RecordsReleaseNotesRecord => record.kind === "release-notes")
+    .sort((left, right) => left.writtenAt.localeCompare(right.writtenAt))
 
   const missing: string[] = []
   if (!options.systemVersion.name) missing.push("the version has no name")
@@ -93,12 +174,24 @@ export function buildVersionView(options: {
 
   return {
     systemVersion: options.systemVersion,
+    configurationName: formatVersionConfigurationName(options.systemVersion),
     auditReports,
     sessionAudits,
     testReports,
+    latestTests: latestTestsByKind(testReports),
     releaseNotes,
     missing,
   }
+}
+
+function formatLatestTestLine(
+  label: "unit" | "deployment",
+  report: RecordsTestReportRecord | undefined,
+): string {
+  if (!report) return `  latest ${label} test: (none)`
+  const status = summarizeTestReportStatus(report)
+  const failed = report.results.filter((result) => result.status !== "passed").length
+  return `  latest ${label} test: ${status} (${report.results.length} results, ${failed} not passed) at ${report.ranAt}`
 }
 
 /** The view as text, for the command line. */
@@ -108,6 +201,7 @@ export function renderVersionView(view: RecordsVersionView): string {
   lines.push(`system version ${version.id}`)
   lines.push(`  system: ${version.system}`)
   lines.push(`  name: ${version.name ?? "(none)"}`)
+  lines.push(`  configuration: ${view.configurationName}`)
   if (version.packageName || version.packageVersion) {
     lines.push(`  package: ${version.packageName ?? "(unknown)"}@${version.packageVersion ?? "(unknown)"}`)
   }
@@ -136,6 +230,8 @@ export function renderVersionView(view: RecordsVersionView): string {
 
   lines.push("")
   lines.push(`test reports (${view.testReports.length}):`)
+  lines.push(formatLatestTestLine("unit", view.latestTests.unit))
+  lines.push(formatLatestTestLine("deployment", view.latestTests.deployment))
   for (const report of view.testReports) {
     const failed = report.results.filter((result) => result.status !== "passed").length
     lines.push(`  ${report.kindOfTest} — ${report.results.length} results, ${failed} not passed, at ${report.ranAt}`)
@@ -145,6 +241,8 @@ export function renderVersionView(view: RecordsVersionView): string {
   lines.push(`release notes (${view.releaseNotes.length}):`)
   for (const notes of view.releaseNotes) {
     lines.push(`  ${notes.writtenAt} by ${notes.author}${notes.supersedes ? ` (corrects ${notes.supersedes})` : ""}`)
+    const summaryLine = notes.text.trim().split(/\r?\n/)[0]?.trim()
+    if (summaryLine) lines.push(`    ${summaryLine}`)
   }
 
   lines.push("")

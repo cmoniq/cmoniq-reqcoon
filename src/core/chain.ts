@@ -125,6 +125,40 @@ export function buildChainForUc(
   }
 }
 
+export function buildChainForEpic(
+  report: WorkspaceAlignmentReport,
+  sys: SystemAlignmentReport,
+  epic: EvaluatedEpicNode,
+): RequirementChainInfo {
+  const prqIds = new Set(epic.prqs)
+  const matchedPrqs = sys.prqs.filter(
+    (p) => prqIds.has(p.id) || p.epics.some((e) => e.id === epic.id),
+  )
+  const srqMap = new Map<string, EvaluatedSrqNode>()
+  for (const uc of epic.ucs) {
+    for (const s of uc.srqs) srqMap.set(s.id, s)
+  }
+  const srqs = [...srqMap.values()]
+  const srqIds = new Set(srqMap.keys())
+  const edges = report.edges.filter(
+    (e) => (e.from === sys.id || e.to === sys.id) && (!e.srq || srqIds.has(e.srq)),
+  )
+
+  return {
+    visions: visionRefs(sys, matchedPrqs),
+    prqs: matchedPrqs.map((p) => ({ id: p.id, title: p.title, file: p.file, state: p.rollup.state })),
+    epics: [{ id: epic.id, title: epic.title, file: epic.file, state: epic.rollup.state }],
+    ucs: epic.ucs.map((u) => ({ id: u.id, title: u.title, file: u.file, state: u.rollup.state })),
+    srqs: srqs.map((s) => ({
+      id: s.id,
+      requirement: s.requirement,
+      alignmentState: s.alignmentState,
+      testStatus: s.testStatus,
+    })),
+    edges,
+  }
+}
+
 export function buildChainForPrq(
   report: WorkspaceAlignmentReport,
   sys: SystemAlignmentReport,

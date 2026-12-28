@@ -720,3 +720,18 @@ login that disappears silently is no login.
 The stack of the service — its own database, its own network, no port of the database on
 the host — is in the repository of the board
 (`configs/reqcoon-records-stack/compose.yaml`).
+
+## 11. Live deployment & cutover verification
+
+Verified on 2026-12-27 against a live deployed `reqcoon-records` + CouchDB 3.5.3 service:
+
+- **Shared records service cutover (`SRQ-REQ-061`):** `reqcoon-records` and CouchDB 3.5.3 run
+  healthy as the sole records writer across `system-version`, `audit-report`, `test-report`,
+  `release-notes`, `human-requirement-review`, `human-alignment-review`, and `prompt-version`.
+  Read-only `reqcoon` Cockpit containers query `reqcoon-records` over HTTP, and
+  `reqcoon-records switch compare` confirmed `0` unmigrated legacy reviews and `0` conflicts
+  against legacy file-backed review state.
+- **Live human requirement reviews (`SRQ-REQ-067`):** verified end-to-end storage, read-back,
+  and idempotent redelivery of `accepted` and `disputed` (with recorded `reason`)
+  `human-requirement-review` records, plus live `invalid_request` refusal of `disputed`
+  without a `reason` (synthetic smoke-test records purged cleanly afterward).

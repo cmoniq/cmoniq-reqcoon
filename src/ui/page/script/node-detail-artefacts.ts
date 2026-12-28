@@ -70,22 +70,42 @@ function renderVisionNodeDetail(sys, id) {
   \`;
 }
 
+function renderAgenticStateBadge(agentic) {
+  if (!agentic) return "";
+  const st = agentic.status || "not-audited";
+  if (st === "not-audited") {
+    return \`<span class="lc-telemetry-tag telemetry-tag st-unimplemented" data-agentic-state="not-audited"><span class="lc-telemetry-led telemetry-led" aria-hidden="true"></span><span>Agentic: not-audited</span></span>\`;
+  }
+  const conf = typeof agentic.confidence === "number" ? \` \${agentic.confidence}%\` : "";
+  if (st === "outdated") {
+    const last = agentic.verdict ? \` (\${agentic.verdict}\${conf})\` : "";
+    return \`<span class="lc-telemetry-tag telemetry-tag st-stale" data-agentic-state="outdated"><span class="lc-telemetry-led telemetry-led" aria-hidden="true"></span><span>Agentic: outdated\${esc(last)}</span></span>\`;
+  }
+  const cls = st === "aligned" ? "st-aligned" : "st-drifted";
+  return \`<span class="lc-telemetry-tag telemetry-tag \${cls}" data-agentic-state="\${esc(st)}"><span class="lc-telemetry-led telemetry-led" aria-hidden="true"></span><span>Agentic: \${esc(st)}\${esc(conf)}</span></span>\`;
+}
+
 function renderArtefactNodeDetail(sys, kind, id) {
   const art = findArtefact(sys, kind, id);
   if (!art) return '<div class="lc-small-print muted">Node not found.</div>';
   const r = art.rollup;
-  // A product requirement, an epic and a use case are reviewed as requirements: the
-  // alignment review belongs to the system requirements alone.
+  const isAiAuthored = art.draftState === "ai-generated" || Boolean(art.aiReason);
+  const acceptedByHuman = art.requirementReview && art.requirementReview.human === "accepted" && !art.requirementReview.stale;
+  const isAiDraft = isAiAuthored && !acceptedByHuman;
+  // A product requirement, an epic and a use case are reviewed as requirements, and carry
+  // their own whole-chain agentic audit summary when audited (SRQ-REQ-008).
   return \`
     <div class="lc-card card">
       <div class="status-strip">
         <span class="lc-telemetry-tag telemetry-tag st-\${esc(r.state)}"><span class="lc-telemetry-led telemetry-led" aria-hidden="true"></span>\${lcSvgIcon(alignmentIconId(r.state))}<span>\${esc(alignmentLabel(r.state))}</span></span>
+        \${renderAgenticStateBadge(art.agenticState)}
+        \${isAiDraft ? '<span class="lc-provenance-mark provenance-mark"><svg class="lc-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-ai-drafted"/></svg><span>AI-drafted</span></span>' : ""}
         <span class="lc-mono lc-small-print quiet-id">\${esc(art.id)}</span>
         \${typeof rattorneyTasksLink === "function" ? rattorneyTasksLink(sys, art.id) : ""}
       </div>
       <h3>\${esc(art.title)}</h3>
       \${art.purpose ? \`<p class="lc-small-print muted" style="margin:6px 0 12px;">\${esc(art.purpose)}</p>\` : ""}
-      \${(art.draftState === "ai-generated" || art.aiReason) ? explainBoxHtml("aigen", "ico-ai-drafted", \`<strong>AI-drafted (awaiting your review):</strong> \${esc(art.aiReason || "Drafted automatically and not yet accepted by you.")}\`) : ""}
+      \${isAiDraft ? explainBoxHtml("aigen", "ico-ai-drafted", \`<strong>AI-drafted (awaiting your review):</strong> \${esc(art.aiReason || "Drafted automatically and not yet accepted by you.")}\`) : ""}
       <div class="detail-kpi-grid">
         <div class="lc-kpi proj-kpi kpi-good" data-tone="good"><span class="lc-kpi-val kpi-val">\${r.aligned}</span><span class="lc-kpi-lbl kpi-lbl">Up to date</span></div>
         <div class="lc-kpi proj-kpi kpi-stale" data-tone="warn"><span class="lc-kpi-val kpi-val">\${r.stale}</span><span class="lc-kpi-lbl kpi-lbl">Needs review</span></div>
@@ -100,6 +120,8 @@ function renderArtefactNodeDetail(sys, kind, id) {
         <div class="lc-disclosure-body tech-body lc-mono mono muted">\${esc(art.file)}</div>
       </details>
     </div>
+
+    \${renderReqoncileAuditCard(art, sys)}
 
     \${renderRattorneyWipCard(art)}
   \`;

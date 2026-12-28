@@ -116,6 +116,30 @@ test("the bridge writes one line for every call it serves", async () => {
   assert.match(archive, /method=initialize/)
 })
 
+test("the bridge logs known protocol probes at INFO and unknown methods or tools at ERROR", async () => {
+  const archive = await archiveOfRun(
+    ["mcp", "--readonly"],
+    [
+      '{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{}}',
+      '{"jsonrpc":"2.0","id":2,"method":"tools/cal","params":{}}',
+      '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"unknown_tool"}}',
+    ].join("\n"),
+  )
+  const unsupported = lineOf(archive, "event=reqcoon.call.unsupported")
+  assert.match(unsupported, /\| INFO\s+\|/)
+  assert.match(unsupported, /method=server\/discover/)
+  assert.doesNotMatch(unsupported, /\| ERROR\s+\|/)
+
+  const refusedLines = archive.split("\n").filter((line) => line.includes("event=reqcoon.call.refused"))
+  assert.equal(refusedLines.length, 2, `expected 2 refused lines (unknown method + unknown tool):\n${archive}`)
+  assert.ok(refusedLines.some((line) => line.includes("| ERROR") && line.includes("method=tools/cal")))
+  assert.ok(
+    refusedLines.some(
+      (line) => line.includes("| ERROR") && line.includes("method=tools/call") && line.includes("tool=unknown_tool"),
+    ),
+  )
+})
+
 test("the service of the records writes one line for every call it serves", async () => {
   const folder = mkdtempSync(join(tmpdir(), "reqcoon-archive-"))
   try {

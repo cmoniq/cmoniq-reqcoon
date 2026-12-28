@@ -92,3 +92,13 @@ When handing queued outbox records over to the records service:
   someone decides what happens to it;
 - after the handover the record lives in the service, and the outbox is not a store of
   record: the backup of the service carries it.
+
+## 8. Live deployment verification
+
+Verified on 2026-12-27 against a live deployed remote `reqcoon-records` service (`SRQ-REQ-064`)
+using an isolated `REQCOON_CACHE_DIR`: writing a `human-requirement-review` against an
+unreachable endpoint queued it durably in the outbox (`outcome: "queued"`),
+`reqcoon cache-status --json` reported `pending: 1`, offline fallback read overlaid the queued
+record with `available: true`, and `reqcoon sync --json` against the reachable remote records
+service delivered it cleanly (`written: 1, pending: 0, parked: 0`) with verified live read-back
+(synthetic smoke-test record purged afterward).

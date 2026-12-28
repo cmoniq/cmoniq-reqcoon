@@ -10,6 +10,7 @@
 import { SCRIPT_CAMERA_HUD } from "./camera-hud.js"
 import { SCRIPT_CAMERA } from "./camera.js"
 import { SCRIPT_CHAIN_EDGES } from "./chain-edges.js"
+import { SCRIPT_CHAIN_GRAPH_MOTION } from "./chain-graph-motion.js"
 import { SCRIPT_CHAIN_GRAPH } from "./chain-graph.js"
 import { SCRIPT_COCKPIT_SWITCHER } from "./cockpit-switcher.js"
 import { SCRIPT_DAG } from "./dag.js"
@@ -33,6 +34,7 @@ import { SCRIPT_THEME } from "./theme.js"
 import { SCRIPT_TOP_DOWN_GRAPH } from "./top-down-graph.js"
 import { SCRIPT_TOP_DOWN_LAYOUT } from "./top-down-layout.js"
 import { SCRIPT_VIEW } from "./view.js"
+import { SCRIPT_WINDOW_CONTROLS } from "./window-controls.js"
 import { SCRIPT_WINDOW_PLACEMENT } from "./window-placement.js"
 import { SCRIPT_WINDOWS } from "./windows.js"
 
@@ -56,12 +58,14 @@ export function pageScript(
     SCRIPT_PROJECT_STRIP,
     SCRIPT_WINDOW_PLACEMENT,
     SCRIPT_WINDOWS,
+    SCRIPT_WINDOW_CONTROLS,
     SCRIPT_TOP_DOWN_LAYOUT,
     SCRIPT_TOP_DOWN_GRAPH,
     SCRIPT_STICKY_ANCESTORS,
     SCRIPT_CAMERA,
     SCRIPT_CAMERA_HUD,
     SCRIPT_CHAIN_EDGES,
+    SCRIPT_CHAIN_GRAPH_MOTION,
     SCRIPT_CHAIN_GRAPH,
     SCRIPT_FILTERS,
     SCRIPT_THEME,

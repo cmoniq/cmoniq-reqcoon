@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs"
 import { resolve } from "node:path"
 import type { WorkspaceRecords } from "../records/workspace-records.js"
+import { latestTestsByKind } from "../records/version-view.js"
 import { buildArtefactTree } from "./artefact-tree.js"
-import { projectAudits } from "./audit-freshness.js"
 import { evaluateElements } from "./element-report.js"
 import { checkMissingProject, checkUcFindings, checkVisionFindings } from "./findings.js"
 import { readTestResultFile } from "./functional-test-results.js"
@@ -12,13 +12,27 @@ import { ontologyView, readWorkspaceOntology } from "./ontology.js"
 import { checkShadowedOntologyTerms } from "./ontology-terms.js"
 import { readArtefactDir, readSrqDir, readVisionDir } from "./parser.js"
 import { loadSystemRattorneyData } from "./rattorney-bridge.js"
-import type { RattorneyOngoing, SystemRattorneyData } from "./rattorney-types.js"
+import type { RattorneyOngoing } from "./rattorney-types.js"
 import { readReleaseRecord } from "./release.js"
+import {
+  buildUpstreamChainHashResolver,
+  collectTrackedIncompleteSrqs,
+  rattorneyReportFor,
+  reqoncileReportFor,
+  resolveSystemTestStatus,
+} from "./report-sections.js"
 import { rollupFromSrqs } from "./rollup.js"
 import { loadProjectInstructionSet, loadWorkspaceInstructions } from "./rizzstructions-bridge.js"
 import { applyScopeSlice } from "./scope-slice.js"
 import { evaluateSrq } from "./srq-alignment.js"
-import { systemVersionFor } from "./system-version.js"
+import {
+  availableSystemVersions,
+  buildSystemVersionBindings,
+  buildSystemVersionTestResults,
+  formatWorkspaceVersionConfigurationName,
+  resolveSystemVersionRecord,
+  systemVersionFor,
+} from "./system-version.js"
 import { expandTrackedFiles } from "./tracked-files.js"
 import type {
   AlignmentFinding,
@@ -26,13 +40,25 @@ import type {
   ReverseImplRow,
   SystemAlignmentReport,
   SystemManifest,
-  SystemRattorneyReport,
-  SystemReqoncileReport,
   WorkspaceAlignmentReport,
 } from "./types.js"
 
 /** The summary of a set of requirements — it lives with the function that builds it. */
 export { rollupFromSrqs } from "./rollup.js"
+
+/** Optional evaluation parameters for selecting a specific system version (SRQ-REQ-057). */
+export interface EvaluateSystemOptions {
+  /** Select a specific system version by ID, canonical name, or release tag. */
+  readonly selectedVersion?: string
+}
+
+/** Optional workspace evaluation parameters (SRQ-REQ-057). */
+export interface EvaluateWorkspaceOptions {
+  /** Select one system version across matching systems (ID, canonical name, or release tag). */
+  readonly selectedVersion?: string
+  /** Select a specific system version per project ID. */
+  readonly selectedVersions?: Readonly<Record<string, string>>
+}
 
 /**
  * Evaluate one autonomous system strictly in report-only mode.
@@ -43,6 +69,7 @@ export function evaluateSystem(
   workspaceRoot?: string,
   rattorneyOngoing?: RattorneyOngoing,
   records?: WorkspaceRecords,
+  options?: EvaluateSystemOptions,
 ): SystemAlignmentReport {
   const findings: AlignmentFinding[] = []
   const missingReason = checkMissingProject(manifest, findings)
@@ -88,24 +115,38 @@ export function evaluateSystem(
   // The ongoing work of `rattorney`: another tool owns those records, Reqcoon only reads.
   const rattorneyData = loadSystemRattorneyData(manifest.id, rattorneyOngoing)
   const wipRequests = rattorneyData?.requests ?? []
-  const trackedIncompleteSrqs = new Set<string>()
-  if (rattorneyOngoing?.available) {
-    for (const req of wipRequests) {
-      for (const id of req.srqs) trackedIncompleteSrqs.add(id)
-    }
-    for (const record of rattorneyOngoing.records) {
-      for (const req of record.requests) {
-        for (const ref of req.requirements) {
-          for (const id of ref.srqs) trackedIncompleteSrqs.add(id)
-        }
-      }
-    }
-    for (const task of rattorneyOngoing.tasks ?? []) {
-      for (const ref of task.requirements) {
-        for (const id of ref.srqs) trackedIncompleteSrqs.add(id)
-      }
-    }
-  }
+  const trackedIncompleteSrqs = collectTrackedIncompleteSrqs(rattorneyOngoing, wipRequests)
+  const selectedVersion = options?.selectedVersion
+  const explicitVersionSelected = selectedVersion !== undefined
+  const activeVersionRecord = resolveSystemVersionRecord(
+    records,
+    manifest.id,
+    selectedVersion,
+    manifest.rootDir,
+  )
+  const systemVersion = systemVersionFor(records, manifest.id, manifest.rootDir, selectedVersion)
+  const availableVersions = availableSystemVersions(records, manifest.id)
+  const versionTestReports =
+    records?.available && activeVersionRecord
+      ? latestTestsByKind(
+          records.testReports.filter((r) => r.systemVersionId === activeVersionRecord.id),
+        )
+      : undefined
+  const testResultsByKind = buildSystemVersionTestResults({
+    records,
+    versionId: activeVersionRecord?.id,
+    localTestResults: testResults,
+    explicitVersionSelected,
+  })
+  const versionBindings = buildSystemVersionBindings(records, activeVersionRecord)
+  const upstreamChainHashesForSrq = buildUpstreamChainHashResolver({
+    rootDir: manifest.rootDir,
+    visions: visionMap,
+    prqs: slice.prqs,
+    epics: slice.epics,
+    ucs: slice.ucs,
+  })
+
   const seenSrqIds = new Set<string>()
   const evaluatedSrqs: EvaluatedSrqNode[] = []
   const claimedImplToSrqs = new Map<string, Set<string>>()
@@ -122,7 +163,10 @@ export function evaluateSystem(
       declared: linkBySrq.get(raw.id) ?? emptyLinkIndexEntry(),
       ucs: slice.ucs,
       ...(testResults ? { testResults } : {}),
+      ...(versionTestReports ? { versionTestReports } : {}),
+      ...(explicitVersionSelected ? { explicitVersionSelected } : {}),
       ...(records ? { records } : {}),
+      chainNodeHashes: upstreamChainHashesForSrq(raw.serves),
       wipRequests,
     })
     evaluatedSrqs.push(evaluation.node)
@@ -191,6 +235,8 @@ export function evaluateSystem(
     ucs: slice.ucs,
     visions: visionMap,
     srqsByUc,
+    rawSrqs: slice.srqs,
+    ...(testResults ? { testResults } : {}),
     ...(records ? { records } : {}),
     wipRequests,
   })
@@ -200,7 +246,12 @@ export function evaluateSystem(
   const incidentCount = findings.filter((f) => f.severity === "incident").length
   const reqoncile = reqoncileReportFor(records, manifest.id, evaluatedSrqs)
   const rattorney = rattorneyReportFor(rattorneyData)
-  const systemVersion = systemVersionFor(records, manifest.id, manifest.rootDir)
+  const testStatus = resolveSystemTestStatus(
+    manifest,
+    testResultsByKind,
+    testResults,
+    explicitVersionSelected,
+  )
 
   return {
     id: manifest.id,
@@ -212,9 +263,12 @@ export function evaluateSystem(
     ...(manifest.docsUrl ? { docsUrl: manifest.docsUrl } : {}),
     rootDir: manifest.rootDir, manifestPath: manifest.manifestPath, ...(missingReason ? { missing: true, missingReason } : {}),
     generatedAt: new Date().toISOString(),
-    testStatus: manifest.tests ? (testResults?.status ?? "not-run") : "not-configured",
+    testStatus,
+    testResultsByKind,
     ...(release ? { release } : {}),
     ...(systemVersion ? { systemVersion } : {}),
+    ...(availableVersions.length > 0 ? { availableVersions } : {}),
+    ...(versionBindings ? { versionBindings } : {}),
     rollup: rollupFromSrqs(evaluatedSrqs, { orphanImpl: orphanCount, incidents: incidentCount }),
     prqs: tree.prqs,
     visions: tree.visions,
@@ -228,76 +282,26 @@ export function evaluateSystem(
   }
 }
 
-/**
- * What the report says about the ongoing work of `rattorney`.
- *
- * The summary is there whenever the workspace is connected to `rattorney` — even when no
- * request is in flight, because the count is what tells `reqoncile` that the work is done.
- * When the service cannot be read, the work is unavailable and the report says why.
- */
-function rattorneyReportFor(data: SystemRattorneyData | undefined): SystemRattorneyReport | undefined {
-  if (!data) return undefined
-  return {
-    connected: data.available,
-    activeCount: data.requests.length,
-    requests: data.requests,
-    ...(data.asOf ? { asOf: data.asOf } : {}),
-    ...(data.reason ? { unavailable: data.reason } : {}),
-    ...(data.uiUrl ? { uiUrl: data.uiUrl } : {}),
-  }
-}
-
-/**
- * What the Cockpit shows about `reqoncile` for one system.
- *
- * The verdict counts are the verdicts of the last audit of every requirement; the outdated
- * count says how many of those audits look at files that have changed since.
- */
-function reqoncileReportFor(
-  records: WorkspaceRecords | undefined,
-  project: string,
-  srqs: readonly EvaluatedSrqNode[],
-): SystemReqoncileReport | undefined {
-  if (!records?.available) return undefined
-  let auditedCount = 0
-  let alignedCount = 0
-  let driftedCount = 0
-  let outdatedCount = 0
-  for (const srq of srqs) {
-    const audit = srq.semanticAudit
-    if (!audit) continue
-    auditedCount++
-    if (!audit.matchesCurrentHashes) outdatedCount++
-    if (audit.verdict === "aligned") alignedCount++
-    else driftedCount++
-  }
-  const requirementIds = new Set(srqs.map((srq) => srq.id))
-  const lastAuditAt = projectAudits(records, project, requirementIds)
-    .map((report) => report.auditedAt)
-    .sort()
-    .at(-1)
-  return {
-    connected: true,
-    ...(lastAuditAt ? { lastAuditAt } : {}),
-    auditedCount,
-    alignedCount,
-    driftedCount,
-    outdatedCount,
-  }
-}
-
 /** Evaluate all systems in a workspace and assemble the System Dependency Graph + rollups. */
 export function evaluateWorkspace(
   workspaceRoot: string,
   manifestPaths?: readonly string[],
   rattorneyOngoing?: RattorneyOngoing,
   records?: WorkspaceRecords,
+  options?: EvaluateWorkspaceOptions,
 ): WorkspaceAlignmentReport {
   const paths = manifestPaths ? [...manifestPaths] : discoverWorkspaceManifests(workspaceRoot)
   const ontology = ontologyView(readWorkspaceOntology(workspaceRoot))
   const systems = paths.map((p) => {
     const manifest = loadSystemManifest(p)
-    const system = evaluateSystem(manifest, workspaceRoot, rattorneyOngoing, records)
+    const selectedVersion = options?.selectedVersions?.[manifest.id] ?? options?.selectedVersion
+    const system = evaluateSystem(
+      manifest,
+      workspaceRoot,
+      rattorneyOngoing,
+      records,
+      selectedVersion !== undefined ? { selectedVersion } : undefined,
+    )
     const shadowedTerms = checkShadowedOntologyTerms(manifest, ontology, workspaceRoot)
     const instructionSet = loadProjectInstructionSet(workspaceRoot, manifest)
     if (!instructionSet) {
@@ -341,9 +345,12 @@ export function evaluateWorkspace(
   // bridge only reads; a workspace without `rizzstructions` has no such report.
   const workspaceInstructions = loadWorkspaceInstructions(workspaceRoot, systems)
 
+  const versionConfigurationName = formatWorkspaceVersionConfigurationName(systems)
+
   return {
     workspaceRoot: resolve(workspaceRoot),
     generatedAt: new Date().toISOString(),
+    ...(versionConfigurationName ? { versionConfigurationName } : {}),
     rollup: rollupFromSrqs(allSrqs, { orphanImpl: totalOrphans, incidents: totalIncidents }),
     systems,
     edges,

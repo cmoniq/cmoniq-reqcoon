@@ -16,7 +16,12 @@ import type { SystemRattorneyReport } from "./rattorney-types.js"
 import type { SystemReqoncileReport } from "./reqoncile-types.js"
 import type { HealthRollup } from "./rollup.js"
 import type { WorkspaceOntologyView } from "./ontology.js"
-import type { SystemVersionView } from "./system-version.js"
+import type {
+  SystemVersionBindings,
+  SystemVersionOption,
+  SystemVersionTestResults,
+  SystemVersionView,
+} from "./system-version.js"
 
 export interface ReverseImplRow {
   readonly path: string
@@ -38,10 +43,16 @@ export interface SystemAlignmentReport {
   readonly missing?: boolean; readonly missingReason?: string; readonly generatedAt: string
   /** Functional test state of the whole system, as of the last recorded run. */
   readonly testStatus: TestRunStatus | "not-run" | "not-configured"
+  /** Latest unit and deployment test results for the displayed system version (SRQ-REQ-057). */
+  readonly testResultsByKind: SystemVersionTestResults
   /** The release of the workspace this report judged, when the copy names one. */
   readonly release?: JudgedRelease
   /** The version of the system, as the service of the records holds it. */
   readonly systemVersion?: SystemVersionView
+  /** All selectable system versions stored for this system, newest first (SRQ-REQ-057). */
+  readonly availableVersions?: readonly SystemVersionOption[]
+  /** Audit reports, test reports, and release notes strictly bound to `systemVersion` (SRQ-REQ-065). */
+  readonly versionBindings?: SystemVersionBindings
   readonly rollup: HealthRollup
   readonly prqs: readonly EvaluatedPrqNode[]
   /** The vision statements of the project, with the product requirements that name them. */
@@ -67,6 +78,8 @@ export interface SystemAlignmentReport {
 export interface WorkspaceAlignmentReport {
   readonly workspaceRoot: string
   readonly generatedAt: string
+  /** Combined human-readable name for the active configuration of versions across systems (SRQ-REQ-038). */
+  readonly versionConfigurationName?: string
   readonly rollup: HealthRollup
   readonly systems: readonly SystemAlignmentReport[]
   /** The instructions of the workspace itself, when `rizzstructions` is connected. */

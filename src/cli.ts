@@ -51,6 +51,7 @@ import { runReportCommand } from "./cli-report.js"
 import { runReqflectCommand } from "./cli-reqflect.js"
 import { runProposeCommand } from "./cli-propose.js"
 import { runSessionAuditCommand } from "./cli-session-audit.js"
+import { runImpactCommand } from "./cli-impact.js"
 import { runSearchCommand } from "./cli-search.js"
 import { runShowCommand } from "./cli-show.js"
 import { importReviews } from "./cli-import-reviews.js"
@@ -201,6 +202,10 @@ async function runCommand(argv: string[]): Promise<number> {
 
   if (cmd === "search") {
     return await runSearchCommand(root, rest)
+  }
+
+  if (cmd === "impact") {
+    return await runImpactCommand(root, rest)
   }
 
   if (cmd === "show") {

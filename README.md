@@ -36,7 +36,7 @@
 - **Why** — Two orthogonal status sets · Zero-config local SQLite & JSON manifests · Concept-aware search & text hashes · Strictly read-only MCP bridge → [more](#why-reqcoon)
 - **Better with** — <img src="./assets/companions/rattorney.svg" alt="" width="20" height="20" align="absmiddle" /> rattorney · <img src="./assets/companions/reqflect.svg" alt="" width="20" height="20" align="absmiddle" /> reqflect · <img src="./assets/companions/tracehound.svg" alt="" width="20" height="20" align="absmiddle" /> tracehound → [gains](#better-with-cmoniq)
 - **Start** — `npm install -g @cmoniq/cmoniq-reqcoon` then `reqcoon report --json` → [Get Started](#get-started)
-- **Surface** — `reqcoon report` · `reqcoon search` · `reqcoon show <ID...>` · `reqcoon ontology` · `reqcoon test` · `reqcoon ui` / `cockpit` · `reqcoon mcp --readonly` / `bridge` · `reqcoon propose` · `reqcoon session-audit` · `reqcoon config migrate` · `reqcoon init` / `uninstall` · `reqcoon-records` / `reqcoon-records-access` → [Interface Surface](#interface-surface)
+- **Surface** — `reqcoon report` · `reqcoon search` · `reqcoon impact` · `reqcoon show <ID...>` · `reqcoon ontology` · `reqcoon test` · `reqcoon ui` / `cockpit` · `reqcoon mcp --readonly` / `bridge` · `reqcoon propose` · `reqcoon session-audit` · `reqcoon config migrate` · `reqcoon init` / `uninstall` · `reqcoon-records` / `reqcoon-records-access` → [Interface Surface](#interface-surface)
 <!-- /generated -->
 
 <!-- diagram-spec: ./assets/architecture.json -->
@@ -151,9 +151,10 @@ Browse the `reqcoon` listing on [Glama](https://glama.ai/mcp/servers/cmoniq/cmon
 
 | Command | Purpose |
 | :--- | :--- |
-| `reqcoon report` | Compute live alignment states, hash staleness, and findings across registered projects (`--json`) |
-| `reqcoon search` | Search requirements by keywords, `--path`, `--kind <VIS\|PRQ\|UC\|SRQ>`, or ontology concept |
-| `reqcoon show <ID...>` | Display requirement details, `textHash`, direct dependencies, `--chain` / `--tree`, and `--tests` |
+| `reqcoon report` | Compute live alignment states, version configuration name, unit/deployment test results, documented-state summaries, and findings (`--project`, `--system-version`, `--json`) |
+| `reqcoon search` | Search requirements by keywords, `--path` (code/tests/docs/references), `--kind <VIS\|PRQ\|UC\|SRQ>`, or ontology concept |
+| `reqcoon impact` | Automatically resolve affected requirements, full `VIS → PRQ → EPI → UC → SRQ` chains, and all linked artefacts from Git changes, active `rattorney` work, or `--path`/`--id`/`--query` |
+| `reqcoon show <ID...>` | Display `VIS`/`PRQ`/`EPI`/`UC`/`SRQ` details, active version, `textHash`, agentic audit state, direct dependencies, `--chain` / `--tree`, and `--tests` |
 | `reqcoon ontology` | Look up shared ontology concepts/aliases or validate `.reqcoon/ontology.json` (`--check`) |
 | `reqcoon test` | Run declared functional test commands and record pass/fail verdicts per project or requirement |
 | `reqcoon ui` / `cockpit` | Serve the interactive Topology Cockpit UI or export a standalone static HTML cockpit |

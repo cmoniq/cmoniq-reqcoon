@@ -8,7 +8,17 @@
 import type { OntologyAuthorityRef, OntologyNeighborRef, OntologyValidity } from "./ontology.js"
 import type { WorkspaceRecords } from "../records/workspace-records.js"
 import type { AlignmentReviewView, RequirementReviewView } from "./review-states.js"
-import type { AlignmentState, FileHashEntry, SrqTestStatus, SystemAlignmentReport, TestCaseResult } from "./types.js"
+import type {
+  AgenticAuditSummary,
+  AlignmentState,
+  FileHashEntry,
+  JudgedRelease,
+  ReqoncileSrqAudit,
+  SrqTestStatus,
+  SystemAlignmentReport,
+  SystemVersionView,
+  TestCaseResult,
+} from "./types.js"
 
 /**
  * The kinds of node the query of a workspace knows.
@@ -32,7 +42,7 @@ export interface SearchRequirementsOptions {
 
 export interface SearchMatch {
   readonly project: string
-  readonly kind: QueryNodeKind
+  readonly kind: QueryNodeKind | "EPI"
   readonly id: string
   readonly summary: string
   readonly state: string
@@ -116,7 +126,7 @@ export interface ShownRequirementItem {
   readonly dependsOn?: readonly OntologyNeighborRef[]
   readonly requiredBy?: readonly OntologyNeighborRef[]
   readonly project: string
-  readonly kind: QueryNodeKind
+  readonly kind: QueryNodeKind | "EPI"
   readonly id: string
   /** The hash of the id and the wording alone — absent for a vision statement (SRQ-REQ-088). */
   readonly textHash?: string
@@ -127,6 +137,10 @@ export interface ShownRequirementItem {
   readonly docState?: string
   readonly draftState?: string
   readonly alignmentState?: AlignmentState
+  /** Agentic audit verdict, confidence, and freshness for this requirement (SRQ-REQ-008). */
+  readonly agenticState?: AgenticAuditSummary
+  /** Latest Layer 2 semantic audit record covering this requirement, when present. */
+  readonly semanticAudit?: ReqoncileSrqAudit
   /** The requirement review of the requirement: the human one and the agentic one, apart. */
   readonly requirementReview?: RequirementReviewView
   /** The alignment review of the requirement: the human one and the agentic one, apart. */
@@ -153,6 +167,8 @@ export interface ShownRequirementItem {
   readonly docs?: readonly { readonly path: string; readonly exists: boolean }[]
   readonly references?: readonly FileHashEntry[]
   readonly staleReasons?: readonly string[]
+  readonly systemVersion?: SystemVersionView
+  readonly release?: JudgedRelease
   readonly chain?: RequirementChainInfo
   readonly testsInfo?: RequirementTestsInfo
 }

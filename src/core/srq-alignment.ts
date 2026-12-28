@@ -8,6 +8,8 @@
  */
 
 import type { WorkspaceRecords } from "../records/workspace-records.js"
+import type { LatestVersionTestReports } from "../records/version-view.js"
+import { srqStatusFromTestReport } from "./system-version.js"
 import type { ParsedArtefact, ParsedSrq } from "./artefact-types.js"
 import type { EvaluatedSrqNode } from "./evaluated-nodes.js"
 import type { AlignmentFinding } from "./findings.js"
@@ -17,6 +19,7 @@ import { hashRequirementText } from "./requirement-text.js"
 import type { SrqLinkIndexEntry } from "./link-index.js"
 import type { SystemManifest } from "./manifest-types.js"
 import { UNBUILT_DOC_STATES, VALID_DOC_STATES } from "./parser.js"
+import { agenticAuditSummaryFrom } from "./audit-freshness.js"
 import { auditState, type AuditChanges } from "./records-state.js"
 import type { RattorneyWipRequest } from "./rattorney-types.js"
 import { alignmentReviewState, requirementReviewView } from "./review-states.js"
@@ -32,6 +35,8 @@ function changedGroups(changes: AuditChanges): string[] {
   if (changes.tests) groups.push("TEST")
   if (changes.documentation) groups.push("DOC")
   if (changes.references) groups.push("REF")
+  if (changes.chain) groups.push("CHAIN")
+  if (changes.testResults) groups.push("TEST_RESULT")
   return groups
 }
 
@@ -44,7 +49,13 @@ export interface SrqEvaluationInput {
   /** The use cases of the project, so that a link to an unknown one can be named. */
   readonly ucs: ReadonlyMap<string, ParsedArtefact>
   readonly testResults?: TestResultFile
+  /** Latest version-bound unit and deployment test reports for the displayed system version (SRQ-REQ-057). */
+  readonly versionTestReports?: LatestVersionTestReports
+  /** True when the caller explicitly selected a specific system version (suppressing unrelated local file fallback). */
+  readonly explicitVersionSelected?: boolean
   readonly records?: WorkspaceRecords
+  /** Accepted current hashes for upstream chain nodes (`VIS`, `PRQ`, `EPI`, `UC`) above this SRQ (SRQ-REQ-006). */
+  readonly chainNodeHashes?: ReadonlyMap<string, readonly string[]>
   readonly wipRequests: readonly RattorneyWipRequest[]
 }
 
@@ -63,7 +74,7 @@ export interface SrqEvaluation {
  * truthfully and states the state the evidence supports.
  */
 export function evaluateSrq(input: SrqEvaluationInput): SrqEvaluation {
-  const { manifest, raw, declared, ucs, testResults, records, wipRequests } = input
+  const { manifest, raw, declared, ucs, testResults, versionTestReports, explicitVersionSelected, records, chainNodeHashes, wipRequests } = input
   const findings: AlignmentFinding[] = []
 
   if (!VALID_DOC_STATES.has(raw.docState as RequirementDocState)) {
@@ -98,13 +109,52 @@ export function evaluateSrq(input: SrqEvaluationInput): SrqEvaluation {
   const referenceHashed = hashReferenceFiles(manifest.rootDir, raw.references)
   const escapedReferences = new Set(referenceHashed.escaped)
 
-  // Layer 2: the semantic audit, as the service holds it. It speaks about the files it
-  // looked at, so an audit of yesterday says nothing about the code of today — the
-  // hashes decide whether the verdict still applies.
+  // The functional proof of this requirement. Version-bound unit and deployment test
+  // reports apply when present (or when a specific system version was chosen); otherwise
+  // fall back to the local test result file where a per-SRQ case wins over the whole run.
+  const hasUnitLinks = declared.tests.some((p) => declared.testClasses.get(p) !== "deployment_test")
+  const hasDeploymentLinks = declared.tests.some((p) => declared.testClasses.get(p) === "deployment_test")
+  const hasVersionReports = Boolean(versionTestReports?.unit || versionTestReports?.deployment)
+  let testStatus: SrqTestStatus = "unknown"
+  let unitTestStatus: SrqTestStatus = "unknown"
+  let deploymentTestStatus: SrqTestStatus = "unknown"
+  let testClass: TestClass | undefined = undefined
+  if (hasVersionReports || explicitVersionSelected) {
+    unitTestStatus = srqStatusFromTestReport(versionTestReports?.unit, raw.id, hasUnitLinks)
+    deploymentTestStatus = srqStatusFromTestReport(versionTestReports?.deployment, raw.id, hasDeploymentLinks)
+    if (unitTestStatus === "failed" || deploymentTestStatus === "failed") {
+      testStatus = "failed"
+    } else if (unitTestStatus === "passed" || deploymentTestStatus === "passed") {
+      testStatus = "passed"
+    }
+    if (deploymentTestStatus !== "unknown" && unitTestStatus === "unknown") {
+      testClass = "deployment_test"
+    } else if (unitTestStatus !== "unknown") {
+      testClass = "unit_test"
+    }
+  } else {
+    const caseResult = testResults?.cases.find((c) => c.srq === raw.id)
+    if (caseResult) {
+      testStatus = caseResult.status
+      testClass = caseResult.class
+    } else if (testResults && declared.tests.length > 0) {
+      testStatus = testResults.status === "passed" ? "passed" : "failed"
+      testClass = testResults.class
+    }
+    if (testStatus !== "unknown") {
+      if (testClass === "deployment_test") deploymentTestStatus = testStatus
+      else unitTestStatus = testStatus
+    }
+  }
+
+  // Layer 2: the semantic audit, as the service holds it. It speaks about the files,
+  // upstream chain nodes, and test results it looked at, so an audit of yesterday says
+  // nothing about the code or tests of today — freshness decides whether the verdict still applies.
   const semanticAudit = auditState(
     records,
     raw.id,
     {
+      systemId: manifest.id,
       srqHash,
       wording: raw.requirement,
       termsHash: hashSrqTerms(raw.terms),
@@ -112,9 +162,19 @@ export function evaluateSrq(input: SrqEvaluationInput): SrqEvaluation {
       tests: testHashed.entries,
       docs: docHashed.entries,
       references: referenceHashed.entries,
+      ...(chainNodeHashes ? { chainNodeHashes } : {}),
+      ...(testResults
+        ? {
+            localTestResult: {
+              status: testStatus,
+              ...(testResults.generatedAt ? { generatedAt: testResults.generatedAt } : {}),
+            },
+          }
+        : {}),
     },
     manifest.id,
   )
+  const agenticState = agenticAuditSummaryFrom(semanticAudit)
   const layer2Aligned = semanticAudit?.matchesCurrentHashes === true && semanticAudit.verdict === "aligned"
   const layer2Drifted = semanticAudit?.matchesCurrentHashes === true && semanticAudit.verdict === "drifted"
 
@@ -139,10 +199,6 @@ export function evaluateSrq(input: SrqEvaluationInput): SrqEvaluation {
     }
   }
 
-  // The provenance of the requirement: an AI drafted it and no human has accepted it.
-  // It is metadata, not a state — the requirement still gets a truthful state below.
-  const isAiDraft = raw.docState === "ai-generated" || raw.draftState === "ai-generated"
-
   // The two reviews of this requirement, as the service holds them. The service is the
   // only place a review lives; without it the state is "unavailable", never "unreviewed"
   // — a service that cannot answer must not look like an empty one.
@@ -160,6 +216,13 @@ export function evaluateSrq(input: SrqEvaluationInput): SrqEvaluation {
   )
   const requirementReview = requirementReviewView(records, raw.id, srqHash, manifest.id)
 
+  // The provenance of the requirement: an AI drafted it and no current human requirement
+  // review has accepted it yet (SRQ-REQ-015). Metadata, not an alignment state — the
+  // requirement still gets a truthful state below.
+  const isAiAuthored = raw.docState === "ai-generated" || raw.draftState === "ai-generated"
+  const isAiDraft =
+    isAiAuthored && !(requirementReview.human === "accepted" && !requirementReview.stale)
+
   const staleReasons: string[] = []
   let unalignedChangeIncident = false
   const hasBroken = [
@@ -169,24 +232,15 @@ export function evaluateSrq(input: SrqEvaluationInput): SrqEvaluation {
     ...referenceHashed.entries,
   ].some((e) => !e.exists)
 
-  // The functional proof of this requirement. A requirement-bound case wins over the
-  // project-wide run: it is the finer truth about that one requirement.
-  const caseResult = testResults?.cases.find((c) => c.srq === raw.id)
-  let testStatus: SrqTestStatus = "unknown"
-  let testClass: TestClass | undefined = undefined
-  if (caseResult) {
-    testStatus = caseResult.status
-    testClass = caseResult.class
-  } else if (testResults && declared.tests.length > 0) {
-    testStatus = testResults.status === "passed" ? "passed" : "failed"
-    testClass = testResults.class
-  }
-
   let alignmentState: AlignmentState
   if (testStatus === "failed") {
     // A red functional test is the executable proof that the behaviour is not there.
     // The requirement can therefore never be reported as aligned.
     alignmentState = "drifted"
+    if (semanticAudit && !semanticAudit.matchesCurrentHashes) {
+      const changed = changedGroups(semanticAudit.changes)
+      staleReasons.push(`semantic audit outdated (${changed.join(", ") || "files changed"})`)
+    }
     findings.push({
       severity: "incident",
       kind: "test-failed",
@@ -264,6 +318,8 @@ export function evaluateSrq(input: SrqEvaluationInput): SrqEvaluation {
       staleReasons,
       unalignedChangeIncident,
       testStatus,
+      unitTestStatus,
+      deploymentTestStatus,
       ...(testClass ? { testClass } : {}),
       area: raw.area,
       file: raw.file,
@@ -278,6 +334,7 @@ export function evaluateSrq(input: SrqEvaluationInput): SrqEvaluation {
       docs: docHashed.entries,
       references: referenceHashed.entries,
       ...(semanticAudit ? { semanticAudit } : {}),
+      agenticState,
       ...(srqWip.length ? { activeRequests: srqWip } : {}),
     },
     findings,

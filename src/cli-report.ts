@@ -1,8 +1,11 @@
+import { readFlag } from "./cli-args.js"
+import { discoverWorkspaceManifests, loadSystemManifest } from "./core/manifest.js"
 import { loadRattorneyOngoing } from "./core/rattorney-bridge.js"
 import { evaluateWorkspace } from "./core/report.js"
-import { rollupReviewLines } from "./core/rollup-lines.js"
+import { rollupDocumentedStateLine, rollupReviewLines, rollupTestResultLine } from "./core/rollup-lines.js"
 import { readRecordsAs } from "./records/records-connection.js"
-import { printResult } from "./logging/output.js"
+import { eventOf } from "./logging/events.js"
+import { printResult, reportRefusal } from "./logging/output.js"
 
 /**
  * The report of the alignment of the workspace.
@@ -12,29 +15,98 @@ import { printResult } from "./logging/output.js"
  * line is the way to it.
  */
 
+function formatKindTestSummary(
+  kind: "unit" | "deployment",
+  summary: { readonly status: string; readonly ranAt?: string; readonly failed: number; readonly total: number },
+): string {
+  if (summary.status === "unknown") return `${kind}=unknown`
+  const detail = summary.total > 0 ? ` (${summary.total - summary.failed}/${summary.total})` : ""
+  const when = summary.ranAt ? ` @ ${summary.ranAt}` : ""
+  return `${kind}=${summary.status}${detail}${when}`
+}
+
 /** Write the report of the alignment of the workspace. */
 export async function runReportCommand(
   rest: readonly string[],
   root: string,
   writeOut: (text: string) => Promise<void>,
 ): Promise<number> {
+  const projectFilter = readFlag(rest, "--project")
+  const selectedVersion = readFlag(rest, "--system-version")
+
+  let targetManifestPaths: string[] | undefined
+  if (projectFilter) {
+    const allManifests = discoverWorkspaceManifests(root).map(loadSystemManifest)
+    const matched = allManifests.filter((m) => m.id === projectFilter)
+    if (matched.length === 0) {
+      const known = allManifests.map((m) => m.id).join(", ") || "(none)"
+      reportRefusal(
+        [
+          `REFUSED: reqcoon report found no registered project "${projectFilter}".`,
+          `  known projects: ${known}`,
+          "  Run: reqcoon report --root <dir>",
+        ].join("\n"),
+        eventOf("reqcoon", "cli", "refused"),
+      )
+      return 2
+    }
+    targetManifestPaths = matched.map((m) => m.manifestPath)
+  }
+
   // The ongoing work of `rattorney` is read from its service with the read-only
   // access; a service that cannot be read leaves the work unavailable.
   const rattorney = await loadRattorneyOngoing(root)
   // The records live in the service of reqcoon: the reviews and the audit reports are
   // read from there, and they are unavailable when the service cannot be reached.
   const records = await readRecordsAs("cli", { workspaceRoot: root })
-  const report = evaluateWorkspace(root, undefined, rattorney, records)
+  const report = evaluateWorkspace(
+    root,
+    targetManifestPaths,
+    rattorney,
+    records,
+    selectedVersion !== undefined
+      ? projectFilter
+        ? { selectedVersions: { [projectFilter]: selectedVersion } }
+        : { selectedVersion }
+      : undefined,
+  )
+
+  const systems = report.systems
+  if (selectedVersion !== undefined && !systems.some((sys) => sys.systemVersion !== undefined)) {
+    const available = systems
+      .flatMap((sys) =>
+        (sys.availableVersions ?? []).map((v) =>
+          v.name ? `${sys.id}@${v.name} (${v.id})` : `${sys.id} (${v.id})`,
+        ),
+      )
+      .join(", ")
+    reportRefusal(
+      [
+        `REFUSED: reqcoon report found no stored system version matching "${selectedVersion}".`,
+        `  available system versions: ${available || "(none)"}`,
+        "  Run: reqcoon-records version list --workspace <dir>",
+      ].join("\n"),
+      eventOf("reqcoon", "cli", "refused"),
+    )
+    return 2
+  }
   if (rest.includes("--json")) {
     await writeOut(`${JSON.stringify(report, null, 2)}\n`)
     return 0
   }
   printResult(`Alignment Report (${report.workspaceRoot})`)
+  if (report.versionConfigurationName) {
+    printResult(`System version configuration: ${report.versionConfigurationName}`)
+  } else {
+    printResult("System version configuration: (unversioned)")
+  }
   printResult(
-    `Overall: ${report.rollup.state} | ${report.rollup.aligned}/${report.rollup.total} aligned, ` +
+    `Overall (${report.systems.length} project(s)): ${report.rollup.state} | ${report.rollup.aligned}/${report.rollup.total} aligned, ` +
       `${report.rollup.stale} stale, ${report.rollup.drifted} drifted, ${report.rollup.unimplemented} open, ` +
       `${report.rollup.orphanImpl} orphan impl, ${report.rollup.incidents} incident(s)`,
   )
+  printResult(rollupDocumentedStateLine(report.rollup))
+  printResult(rollupTestResultLine(report.rollup))
   for (const line of rollupReviewLines(report.rollup)) printResult(line)
   printResult(`AI drafts: ${report.rollup.aiGenerated}`)
   printResult("")
@@ -52,10 +124,34 @@ export async function runReportCommand(
     for (const vision of sys.visions) {
       printResult(`    vision: ${vision.id} — ${vision.title}${vision.draftState ? ` [${vision.draftState}]` : ""}`)
     }
+    printResult(`    ${rollupDocumentedStateLine(r)}`)
+    printResult(`    ${rollupTestResultLine(r)}`)
     for (const line of rollupReviewLines(r)) printResult(`    ${line}`)
     printResult(`    AI drafts: ${r.aiGenerated}`)
     if (sys.systemVersion) {
-      printResult(`    version: ${sys.systemVersion.name ?? "(unnamed)"} (${sys.systemVersion.id})`)
+      const releaseSuffix = sys.release
+        ? ` | release: ${sys.release.name ? `${sys.release.name} · ` : ""}${sys.release.tag} (${sys.release.revision.slice(0, 7)})`
+        : ""
+      printResult(
+        `    version: ${sys.systemVersion.configurationName} (${sys.systemVersion.id})${releaseSuffix}`,
+      )
+    } else if (sys.release) {
+      const relPrefix = sys.release.name ? `${sys.release.name} · ` : ""
+      printResult(
+        `    version: ${relPrefix}${sys.release.tag} (${sys.release.revision.slice(0, 7)})`,
+      )
+    } else {
+      printResult("    version: (unknown)")
+    }
+    printResult(
+      `    tests: ${formatKindTestSummary("unit", sys.testResultsByKind.unit)}, ${formatKindTestSummary("deployment", sys.testResultsByKind.deployment)}`,
+    )
+    if (sys.versionBindings) {
+      printResult(
+        `    version records: ${sys.versionBindings.auditReports.length} audit report(s), ` +
+          `${sys.versionBindings.testReports.length} test report(s), ` +
+          `${sys.versionBindings.releaseNotes.length} release note(s)`,
+      )
     }
     for (const dep of sys.dependencies) {
       printResult(`    -> ${dep.kind} ${dep.target}${dep.srq ? ` (via ${dep.srq})` : ""}`)

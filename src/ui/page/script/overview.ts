@@ -4,15 +4,63 @@
  * The overview is the answer to "how well is this system doing", so it counts
  * what the graph of the node cannot show at a glance.
  */
-export const SCRIPT_OVERVIEW = `function renderSystemOverview(sys) {
+export const SCRIPT_OVERVIEW = `function renderVersionRecordsCard(sys) {
+  const b = sys.versionBindings;
+  if (!b) return "";
+  const auditsHtml = b.auditReports.length
+    ? \`<ul class="lc-row-list file-list">\${b.auditReports.map(a => \`<li class="lc-row file-item"><span class="lc-row-main file-item-body"><span class="lc-row-name fname">\${esc(a.startNode)} — \${esc(a.result)} (\${esc(String(a.confidence))}%)</span><span class="lc-row-detail lc-mono lc-small-print quiet-id">\${esc(a.auditor)} · \${esc(a.auditedAt)}</span></span></li>\`).join("")}</ul>\`
+    : '<div class="lc-small-print muted">No audit reports bound to this version.</div>';
+  const testsHtml = b.testReports.length
+    ? \`<ul class="lc-row-list file-list">\${b.testReports.map(t => \`<li class="lc-row file-item"><span class="lc-row-main file-item-body"><span class="lc-row-name fname">\${esc(t.kindOfTest)} — \${esc(t.status)} (\${t.total - t.failed}/\${t.total})</span><span class="lc-row-detail lc-mono lc-small-print quiet-id">\${esc(t.ranAt)}</span></span></li>\`).join("")}</ul>\`
+    : '<div class="lc-small-print muted">No test reports bound to this version.</div>';
+  const notesHtml = b.releaseNotes.length
+    ? \`<ul class="lc-row-list file-list">\${b.releaseNotes.map(n => \`<li class="lc-row file-item"><span class="lc-row-main file-item-body"><span class="lc-row-name fname">\${esc(n.text)}</span><span class="lc-row-detail lc-mono lc-small-print quiet-id">\${esc(n.author)} · \${esc(n.writtenAt)}\${n.supersedes ? " · corrects " + esc(n.supersedes) : ""}</span></span></li>\`).join("")}</ul>\`
+    : '<div class="lc-small-print muted">No release notes recorded for this version.</div>';
+  const missingHtml = b.missing.length
+    ? \`<h4>Missing (\${b.missing.length})</h4><ul class="lc-row-list file-list">\${b.missing.map(m => \`<li class="lc-row file-item"><span class="lc-row-name fname">\${esc(m)}</span></li>\`).join("")}</ul>\`
+    : '<div class="lc-small-print muted" style="margin-top:8px;">All version records present.</div>';
+  return \`
+    <div class="lc-card card" data-version-records="\${esc(b.systemVersionId)}">
+      <div class="lc-card-head card-head"><h3>Version Records</h3><span class="lc-mono lc-small-print quiet-id">\${esc(b.systemVersionId.replace(/^system-version:/, "").slice(0, 12))}</span></div>
+      <h4>Audit Reports (\${b.auditReports.length})</h4>
+      \${auditsHtml}
+      <h4>Test Reports (\${b.testReports.length})</h4>
+      \${testsHtml}
+      <h4>Release Notes (\${b.releaseNotes.length})</h4>
+      \${notesHtml}
+      \${missingHtml}
+    </div>
+  \`;
+}
+
+function renderSystemOverview(sys) {
   const deps = sys.dependencies || [];
   const r = sys.rollup;
   const ready = sys.srqs.filter(s => contradictsFulfilment(s, sys.findings).length === 0 && s.alignmentReview?.human !== "fulfilled");
   const reviewableCount = ready.length;
   const linkedTests = sys.srqs.filter(s => s.tests.length > 0).length;
   const testMeta = testStatusMeta(sys.testStatus);
-  const relText = sys.release ? \`\${sys.release.tag} (\${sys.release.revision.slice(0, 7)})\` : "unreleased";
-  const verText = sys.systemVersion ? \`\${sys.systemVersion.name || "v"} · \${sys.systemVersion.id.slice(0, 8)}\` : "unknown";
+  const relText = sys.release
+    ? \`\${sys.release.name ? sys.release.name + " · " : ""}\${sys.release.tag} (\${sys.release.revision.slice(0, 7)})\`
+    : "unreleased";
+  const shortVerId = sys.systemVersion ? sys.systemVersion.id.replace(/^system-version:/, "").slice(0, 8) : "";
+  const verText = sys.systemVersion
+    ? \`\${sys.systemVersion.configurationName || sys.systemVersion.name || "v"} · \${shortVerId}\`
+    : "unknown";
+  const byKind = sys.testResultsByKind || { unit: { status: "unknown" }, deployment: { status: "unknown" } };
+  const unitLabel = testStatusMeta(byKind.unit.status).label;
+  const deployLabel = testStatusMeta(byKind.deployment.status).label;
+  const versions = sys.availableVersions || [];
+  const versionPickerHtml = versions.length
+    ? \`<label class="lc-meta-chip proj-meta-chip"><strong>Switch version</strong><select class="lc-input version-select" data-version-select="\${esc(sys.id)}" aria-label="System version">\${versions.map(v => \`<option value="\${esc(v.id)}" \${sys.systemVersion && sys.systemVersion.id === v.id ? "selected" : ""}>\${esc(v.configurationName)}</option>\`).join("")}</select></label>\`
+    : "";
+
+  const docSummary = r.documentedStates
+    ? \`verified=\${r.documentedStates.verified}, implemented=\${r.documentedStates.implemented}, partial=\${r.documentedStates.partial}, open=\${r.documentedStates.open}\${r.documentedStates.aiGenerated ? ", ai-generated=" + r.documentedStates.aiGenerated : ""}\`
+    : "";
+  const testSummary = r.testResults
+    ? \`passed=\${r.testResults.passed}, failed=\${r.testResults.failed}, unknown=\${r.testResults.unknown}\`
+    : "";
 
   const testTone = testMeta.dot === "aligned" ? "good" : testMeta.dot === "drifted" ? "bad" : testMeta.dot === "stale" ? "warn" : "";
 
@@ -28,9 +76,14 @@ export const SCRIPT_OVERVIEW = `function renderSystemOverview(sys) {
         </div>
         \${sys.description ? \`<p class="lc-small-print proj-hero-desc">\${esc(sys.description)}</p>\` : ""}
         <div class="proj-meta-pills">
-          <span class="lc-meta-chip proj-meta-chip"><strong>Release</strong><span>\${esc(relText)}</span></span>
-          <span class="lc-meta-chip proj-meta-chip"><strong>Version</strong><span>\${esc(verText)}</span></span>
+          <span class="lc-meta-chip proj-meta-chip" data-system-release="true"><strong>Release</strong><span>\${esc(relText)}</span></span>
+          <span class="lc-meta-chip proj-meta-chip" data-system-version="true"><strong>Version</strong><span>\${esc(verText)}</span></span>
+          <span class="lc-meta-chip proj-meta-chip" data-test-kind="unit"><strong>Unit tests</strong><span>\${esc(unitLabel)}</span></span>
+          <span class="lc-meta-chip proj-meta-chip" data-test-kind="deployment"><strong>Deployment tests</strong><span>\${esc(deployLabel)}</span></span>
           <span class="lc-meta-chip proj-meta-chip"><strong>Tests</strong><span>\${linkedTests}/\${sys.srqs.length} reqs</span></span>
+          \${docSummary ? \`<span class="lc-meta-chip proj-meta-chip" data-documented-states="true"><strong>Doc states</strong><span>\${esc(docSummary)}</span></span>\` : ""}
+          \${testSummary ? \`<span class="lc-meta-chip proj-meta-chip" data-test-results-summary="true"><strong>SRQ tests</strong><span>\${esc(testSummary)}</span></span>\` : ""}
+          \${versionPickerHtml}
         </div>
       </section>
 
@@ -112,6 +165,8 @@ export const SCRIPT_OVERVIEW = `function renderSystemOverview(sys) {
         </section>
       \` : ""}
     </div>
+
+    \${renderVersionRecordsCard(sys)}
 
     \${renderInstructionSetPanel(sys)}
 

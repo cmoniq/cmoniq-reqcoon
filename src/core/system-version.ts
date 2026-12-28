@@ -1,6 +1,17 @@
 import { resolveCommitSha, GitReadError } from "../records/git.js"
 import type { RecordsSystemCommit, RecordsSystemVersionRecord } from "../records/model.js"
+import { formatVersionConfigurationName } from "../records/version-view.js"
 import { allSemanticAudits, type WorkspaceRecords } from "../records/workspace-records.js"
+import type { JudgedRelease } from "./functional-test-types.js"
+
+export {
+  buildSystemVersionBindings,
+  buildSystemVersionTestResults,
+  srqStatusFromTestReport,
+  type SystemVersionBindings,
+  type SystemVersionTestResults,
+  type VersionTestKindSummary,
+} from "./system-version-records.js"
 
 /**
  * The version of a system, as the clients show it.
@@ -15,6 +26,16 @@ export interface SystemVersionView {
   readonly id: string
   /** The name of the version, when it has one. */
   readonly name?: string
+  /** Canonical release tag when stamped (SRQ-REQ-089). */
+  readonly releaseTag?: string
+  /** Committed package name when captured. */
+  readonly packageName?: string
+  /** Committed package version when captured. */
+  readonly packageVersion?: string
+  /** Human-readable name for the configuration of repository versions (SRQ-REQ-038). */
+  readonly configurationName: string
+  /** ISO-8601 UTC committer timestamp of the primary commit, when present. */
+  readonly committedAt?: string
   /** The commits of the version — the exact state it describes. */
   readonly commits: readonly RecordsSystemCommit[]
   /** The requirements of the snapshot of the version. */
@@ -26,6 +47,16 @@ export interface SystemVersionView {
    * commit to compare, and "unknown" is not "outdated".
    */
   readonly matchesCheckout?: boolean
+}
+
+/** One selectable system version option for CLI and Web UI version pickers (SRQ-REQ-057). */
+export interface SystemVersionOption {
+  readonly id: string
+  readonly name?: string
+  readonly releaseTag?: string
+  readonly configurationName: string
+  readonly commits: readonly RecordsSystemCommit[]
+  readonly committedAt?: string
 }
 
 /**
@@ -84,31 +115,109 @@ function compareSortRank(
 }
 
 /**
+ * List all stored system versions for one system, newest first (SRQ-REQ-057).
+ */
+export function availableSystemVersions(
+  records: WorkspaceRecords | undefined,
+  systemId: string,
+): readonly SystemVersionOption[] {
+  if (!records?.available) return []
+  const versions = records.systemVersions.filter((version) => version.system === systemId)
+  if (versions.length === 0) return []
+  return [...versions]
+    .sort((left, right) => {
+      const cmp = compareSortRank(versionSortRank(records, right), versionSortRank(records, left))
+      if (cmp !== 0) return cmp
+      return left.id.localeCompare(right.id)
+    })
+    .map((version) => ({
+      id: version.id,
+      ...(version.name ? { name: version.name } : {}),
+      ...(version.releaseTag ? { releaseTag: version.releaseTag } : {}),
+      configurationName: formatVersionConfigurationName(version),
+      commits: version.commits,
+      ...(version.committedAt ? { committedAt: version.committedAt } : {}),
+    }))
+}
+
+/**
+ * Resolve one stored `system-version` record for `systemId`.
+ *
+ * When `selector` is provided (by version ID, canonical name, or release tag), returns
+ * only the matching record — never silently falling back to another version. When omitted,
+ * prefers the version matching `checkoutRoot` HEAD and otherwise the latest stored version.
+ */
+export function resolveSystemVersionRecord(
+  records: WorkspaceRecords | undefined,
+  systemId: string,
+  selector?: string,
+  checkoutRoot?: string,
+): RecordsSystemVersionRecord | undefined {
+  if (!records?.available) return undefined
+  const versions = records.systemVersions.filter((version) => version.system === systemId)
+  if (versions.length === 0) return undefined
+  if (selector !== undefined) {
+    const trimmed = selector.trim()
+    if (!trimmed) return undefined
+    return versions.find(
+      (version) =>
+        version.id === trimmed ||
+        version.name === trimmed ||
+        version.releaseTag === trimmed ||
+        formatVersionConfigurationName(version) === trimmed,
+    )
+  }
+  return versionOfCheckout(versions, checkoutRoot) ?? latestSystemVersion(records, versions)
+}
+
+/**
  * The version of a system, as the service of the records holds it.
  *
- * The version of the checkout wins: a workspace that sits at one of the commits of a
- * version shows that version, because it is the one that speaks about the files of
- * today. Without such a version the newest version of the service is shown.
+ * The version of the checkout wins unless an explicit `selectedVersion` is chosen;
+ * without a checkout match the newest version of the service is shown.
  */
 export function systemVersionFor(
   records: WorkspaceRecords | undefined,
   systemId: string,
   checkoutRoot?: string,
+  selectedVersion?: string,
 ): SystemVersionView | undefined {
-  if (!records?.available) return undefined
-  const versions = records.systemVersions.filter((version) => version.system === systemId)
-  if (versions.length === 0) return undefined
-  const version = versionOfCheckout(versions, checkoutRoot) ?? latestSystemVersion(records, versions)
+  const version = resolveSystemVersionRecord(records, systemId, selectedVersion, checkoutRoot)
   if (!version) return undefined
   const nodes = version.snapshot?.nodes ?? []
   const matchesCheckout = checkoutMatches(version, checkoutRoot)
   return {
     id: version.id,
     ...(version.name ? { name: version.name } : {}),
+    ...(version.releaseTag ? { releaseTag: version.releaseTag } : {}),
+    ...(version.packageName ? { packageName: version.packageName } : {}),
+    ...(version.packageVersion ? { packageVersion: version.packageVersion } : {}),
+    configurationName: formatVersionConfigurationName(version),
+    ...(version.committedAt ? { committedAt: version.committedAt } : {}),
     commits: version.commits,
     requirementCount: nodes.filter((node) => node.kind === "requirement").length,
     ...(matchesCheckout !== undefined ? { matchesCheckout } : {}),
   }
+}
+
+/** Build the workspace-level configuration label across all displayed systems (SRQ-REQ-038). */
+export function formatWorkspaceVersionConfigurationName(
+  systems: readonly {
+    readonly id: string
+    readonly systemVersion?: SystemVersionView
+    readonly release?: JudgedRelease
+  }[],
+): string | undefined {
+  const labels: string[] = []
+  for (const sys of systems) {
+    if (sys.systemVersion) {
+      labels.push(sys.systemVersion.configurationName)
+    } else if (sys.release) {
+      const releasePart = `${sys.release.tag}@${sys.release.revision.slice(0, 7)}`
+      labels.push(sys.release.name ? `${sys.id}@${sys.release.name} (${releasePart})` : `${sys.id} (${releasePart})`)
+    }
+  }
+  return labels.length > 0 ? labels.join(" + ") : undefined
 }
 
 /** The version of the list that speaks about the checkout. */

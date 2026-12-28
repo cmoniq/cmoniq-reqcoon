@@ -104,35 +104,42 @@ notes**: it writes what the developer wrote.
 
 ## 5. The view of a version
 
-The view of a version shows **everything it has and everything it does not have**:
+The view of a version (`RecordsVersionView` / `SystemVersionBindings`) shows **everything it
+has and everything it does not have**:
 
-- the audit reports and any `session-audit` stand-ins of the version (they never change; the newest audit across both kinds stands in for Layer 2 status while preserving provenance),
-- the test reports of the version (they never change),
-- the release notes of the version (every correction is its own entry),
+- the human-readable configuration name (`configurationName`, e.g. `reqcoon@0.8.0 (reqcoon@1a2b3c4)`),
+- the audit reports and any `session-audit` stand-ins bound to the version (immutable; a current automated `audit-report` takes precedence over a `session-audit` stand-in while preserving provenance),
+- the test reports bound to the version, plus `latestTests: { unit?, deployment? }` separating the latest `unit` and latest `deployment` results (`SRQ-REQ-057`),
+- the release notes bound to the version (every correction is a new entry via `--supersedes`),
 - and what is missing: no name, no release notes, no test report, no audit report for a
   requirement, no test result for a requirement.
 
 **What is missing is never shown as good.** A version without an audit of one of its
 requirements is not complete, and the view says so.
 
-The view reads only the records of the service that belong to the version, so it cannot show a
-record of another version by accident.
+The view reads only the records of the service (or local `.reqcoon/records.db`) that belong to
+the chosen version, so it cannot show a record of another version by accident. In the main CLI
+and Topology Cockpit, `reqcoon report [--project <id>] [--system-version <id|name>]` and the
+Cockpit version picker (`?systemVersion=...` / `data-version-select`) display the active
+version configuration name, both `unit` and `deployment` latest test results, and all bound
+audit reports, test reports, and release notes (`SRQ-REQ-038`, `SRQ-REQ-057`, `SRQ-REQ-065`).
 
 ## 6. The commands
 
 The tool is `reqcoon-records` (the bin of the package). The service is named with `--url` or
 `REQCOON_RECORDS_URL`; the accesses come from the access directory (see
-`docs/records-access.md`). No access is ever printed.
+`docs/records-access.md`). Commands that accept `--workspace <dir>` also operate directly on
+the local `.reqcoon/records.db` when no remote URL is given. No access is ever printed.
 
 | Command | What it does | Which access it uses |
 |---|---|---|
 | `snapshot --system <id> --workspace <dir> [--repository name=path] [--commit <ref>] [--dry-run]` | Builds the snapshot of the version from the commits and sends it. | `recorder` |
 | `test --system <id> --workspace <dir> [--commit <ref>] [--dry-run]` | Runs the tests of the system and sends the report of the run. | `recorder` |
-| `release-notes --system-version <id> --file <path> [--name <text>] [--author <name>]` | Adds the name of the version and sends the release notes. | `developer` |
+| `release-notes --system-version <id> --file <path> [--name <text>] [--author <name>] [--supersedes <id>] [--workspace <dir>] [--json]` | Optionally names the version and stores immutable release notes bound to it (or a correction superseding a prior entry). | `developer` |
 | `version set --system <id> --name <semver> [--release-tag <tag>] [--system-version <id>] [--commit <ref>] [--workspace <dir>] [--json]` | Stamps a canonical version name and optional release tag onto a `system-version` (works with `--url` or local `.reqcoon/records.db`). | `developer` / `recorder` |
 | `version resolve --system <id> --name <semver> [--workspace <dir>] [--json]` | Resolves `(system, name)` directly to its stored `system-version` record. | `cli` |
 | `version list [--system <id>] [--named-only] [--workspace <dir>] [--json]` | Lists stored `system-version` records (optionally only named releases). | `cli` |
-| `show <version-id> [--json]` | Shows the version with everything it has and everything it does not have. | `cli` |
+| `show (<version-id> \| --system-version <id> \| --system <id> --name <semver>) [--workspace <dir>] [--json]` | Shows the chosen system version with its configuration name, latest unit/deployment test results, bound audit reports, test reports, release notes, and missing items. | `cli` |
 
 `--dry-run` builds and prints the record without sending it.
 
@@ -140,6 +147,8 @@ The tool is `reqcoon-records` (the bin of the package). The service is named wit
 
 | File | What it holds |
 |---|---|
+| `src/core/system-version.ts` | Version selection and configuration naming (`configurationName`) for CLI & Cockpit. |
+| `src/core/system-version-records.ts` | Per-kind test summaries (`unit`/`deployment`) and `SystemVersionBindings` projection for CLI & Cockpit. |
 | `src/records/git.ts` | The reader of the commits: the sha of a ref, the paths at a commit, the content of a file at a commit. It never reads the working folder. |
 | `src/records/secret-check.ts` | The check that runs before something is sent: it knows the shapes of a credential. |
 | `src/records/snapshot.ts` | The builder of the snapshot of a version. |
@@ -148,8 +157,9 @@ The tool is `reqcoon-records` (the bin of the package). The service is named wit
 | `src/records/version-rules.ts` | Uniqueness enforcement for `(system, name)` across commits. |
 | `src/records/version-cli.ts` | `reqcoon-records version set\|resolve\|list` command handlers. |
 | `src/records/version-test-report.ts` | The builder of the report of a run. |
-| `src/records/version-view.ts` | The view of a version and its text. |
-| `src/records/records-cli.ts` | The command line. |
+| `src/records/version-view.ts` | The view of a version, its configuration name, latest unit/deployment test summaries, and full-page record retrieval. |
+| `src/records/records-cli.ts` | The command line dispatcher and `snapshot`/`test`/`serve` handlers. |
+| `src/records/records-version-commands.ts` | The `release-notes` and `show` command handlers with remote/local records handle resolution. |
 
 | Test | What it shows |
 |---|---|
@@ -158,11 +168,4 @@ The tool is `reqcoon-records` (the bin of the package). The service is named wit
 | `test/records-test-report.test.ts` | The report holds the run of the system and of every test; a failing test and a stopped run are never a pass; the same run has the same id. |
 | `test/records-version-view.test.ts` | The view shows what the version has; what is missing is named and never shown as good; a record of another version is not shown. |
 | `test/records-tool-versions.test.ts` | Committed package metadata capture, immutable `name`/`releaseTag` stamping, unique `(system, name)` enforcement, SQLite migration backfill, direct `(system, name)` lookup, and `version set\|resolve\|list`. |
-
-## 8. What is not in this task
-
-- The audits write their reports to the service — that is task 6.
-- The Cockpit, the CLI and the agents read the records of the service — that is task 4.
-- The rights per client are task 2; the recording of the versions is this task.
-
-Nothing of this is landed, released or deployed: the chain waits for the one question of task 12.
+| `test/version-bound-views.test.ts` | End-to-end version configuration naming in CLI text, CLI JSON, and Cockpit UI (`SRQ-REQ-038`), choosing a system version to view both latest unit and deployment test results (`SRQ-REQ-057`), and storing/retrieving version-bound audit reports, test reports, and release notes over HTTP and CLI (`SRQ-REQ-065`). |

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, realpathSync } from "node:fs"
+import { realpathSync } from "node:fs"
 import { dirname, relative, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { discoverWorkspaceManifests, loadSystemManifest } from "../core/manifest.js"
@@ -14,7 +14,6 @@ import {
 } from "../cli-levels.js"
 import { RECORDS_HELP, RECORDS_LEVELS, RECORDS_VALUE_FLAGS } from "./records-level-tree.js"
 import type { SystemManifest } from "../core/types.js"
-import { RecordsClient, type RecordsPutOutcome } from "./client.js"
 import { writeRecordsRecord } from "./records-connection.js"
 import { runServeCommand } from "./serve-command.js"
 import { RecordsServeError } from "./serve.js"
@@ -22,34 +21,22 @@ import { isRefusalOfRecords } from "./errors.js"
 import { runSwitchCommand } from "./switch-cli.js"
 import { runVersionCommand } from "./version-cli.js"
 import { runPromptCommand } from "./prompt-cli.js"
-import {
-  clientSettings,
-  CommandError,
-  list,
-  readArguments,
-  text,
-} from "./cli-args.js"
+import { CommandError, list, readArguments, text } from "./cli-args.js"
 import type { Arguments } from "./cli-args.js"
-import type { RecordsClientId } from "./access.js"
-import { buildSystemVersionSnapshot, RecordsSnapshotError } from "./snapshot.js"
+import { buildSystemVersionSnapshot } from "./snapshot.js"
 import type { RecordsRepositoryRef } from "./snapshot.js"
 import { runTestReportCommand } from "./records-test-report-cli.js"
-import { buildVersionView, renderVersionView } from "./version-view.js"
+import { commandReleaseNotes, commandShow, deliveryLine } from "./records-version-commands.js"
 import { resolveRepositoryRoot } from "./git.js"
-import { RECORDS_SCHEMA_VERSION, recordsContentId, recordsIdentityContent } from "./model.js"
-import type { RecordsRecord, RecordsSystemVersionRecord } from "./model.js"
 import { runLoggedCommand } from "../logging/command-run.js"
 import { printResult, reportRefusal } from "../logging/output.js"
 import { eventOf } from "../logging/events.js"
 import {
   recordsCliFailure,
   recordsCommandRefusal,
-  releaseNotesUsageRefusal,
   repositoryRefusal,
   snapshotUsageRefusal,
   unknownSystemRefusal,
-  unknownVersionRefusal,
-  versionViewUsageRefusal,
 } from "./records-refusals.js"
 import { closeLogger } from "../logging/logger.js"
 
@@ -109,38 +96,6 @@ function repositoriesOf(
   }
 }
 
-/** The client of the service, with the access of a client out of the access directory. */
-function makeClient(args: Arguments, clientId: RecordsClientId): RecordsClient {
-  const settings = clientSettings(args, clientId)
-  return new RecordsClient({ endpoint: settings.endpoint, access: settings.access })
-}
-
-/**
- * What a delivery to the service answered.
- *
- * A record that waits in the local outbox is not stored yet: the line says so, so that
- * nobody believes a record is in the service while it is only queued.
- */
-function deliveryLine(outcome: RecordsPutOutcome, stored: string, already: string): string {
-  if (outcome === "queued") {
-    return "the record waits in the local outbox until the service of the records is back"
-  }
-  return outcome === "stored" ? stored : already
-}
-
-/** The record of a version, as it is stored. */
-async function readVersion(
-  client: RecordsClient,
-  versionId: string,
-): Promise<RecordsSystemVersionRecord | undefined> {
-  try {
-    const stored = await client.getRecord(versionId)
-    return stored as RecordsSystemVersionRecord
-  } catch {
-    return undefined
-  }
-}
-
 /** Make the snapshot of a version and send it to the service or local workspace store. */
 async function commandSnapshot(args: Arguments): Promise<void> {
   const system = text(args, "system")
@@ -171,59 +126,6 @@ async function commandSnapshot(args: Arguments): Promise<void> {
 /** Run or record the tests of a system and send the report to the records store. */
 async function commandTest(args: Arguments): Promise<void> {
   await runTestReportCommand(args, { findManifest, repositoriesOf })
-}
-
-/** Add the name of a version and send its release notes. */
-async function commandReleaseNotes(args: Arguments): Promise<void> {
-  const versionId = text(args, "system-version")
-  const file = text(args, "file")
-  if (!versionId || !file) {
-    throw new CommandError(releaseNotesUsageRefusal())
-  }
-  const body = readFileSync(resolve(file), "utf8")
-  const client = makeClient(args, "developer")
-  const stored = await readVersion(client, versionId)
-  if (!stored) {
-    throw new CommandError(unknownVersionRefusal(versionId, "release notes"))
-  }
-  const name = text(args, "name")
-  if (name) {
-    const named: RecordsSystemVersionRecord = { ...stored, name }
-    const id = recordsContentId("system-version", recordsIdentityContent(named))
-    await client.putRecord({ ...named, id })
-    printResult(`the version ${versionId} has the name ${name}`)
-  }
-  const record = {
-    kind: "release-notes" as const,
-    schemaVersion: RECORDS_SCHEMA_VERSION,
-    systemVersionId: versionId,
-    text: body,
-    author: text(args, "author") ?? "simon",
-    writtenAt: new Date().toISOString(),
-  }
-  const id = recordsContentId("release-notes", recordsIdentityContent(record))
-  const written = await client.putRecord({ ...record, id } as RecordsRecord)
-  printResult(deliveryLine(written.outcome, "the release notes are stored", "the notes were already stored"))
-}
-
-/** Show a version with everything it has and everything it does not have. */
-async function commandShow(args: Arguments): Promise<void> {
-  const versionId = list(args, "id")[0] ?? text(args, "system-version")
-  if (!versionId) {
-    throw new CommandError(versionViewUsageRefusal())
-  }
-  const client = makeClient(args, "cli")
-  const version = (await readVersion(client, versionId)) as RecordsSystemVersionRecord | undefined
-  if (!version) {
-    throw new CommandError(unknownVersionRefusal(versionId, "release notes"))
-  }
-  const page = await client.listRecords({ systemVersionId: versionId, limit: 200 })
-  const view = buildVersionView({ systemVersion: version, records: page.records })
-  if (args.json === true) {
-    printResult(JSON.stringify(view, null, 2))
-    return
-  }
-  printResult(renderVersionView(view))
 }
 
 /**

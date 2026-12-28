@@ -15,6 +15,28 @@
 export type ReqoncileAuditVerdict = "aligned" | "drifted"
 
 /**
+ * The displayed agentic state of any requirement (PRQ, EPI, UC, or SRQ) per SRQ-REQ-008:
+ * `aligned` or `drifted` when the last audit is current, `outdated` when something the
+ * audit used has changed, and `not-audited` when no audit exists.
+ */
+export type AgenticAuditStatus = "aligned" | "drifted" | "outdated" | "not-audited"
+
+/** Agentic state summary shown on every requirement tier (SRQ-REQ-008). */
+export interface AgenticAuditSummary {
+  readonly status: AgenticAuditStatus
+  /** Record kind that produced this summary (`audit-report` or `session-audit`), absent when `not-audited`. */
+  readonly kind?: "audit-report" | "session-audit"
+  /** Result of the last audit (`aligned` or `drifted`), absent when `not-audited`. */
+  readonly verdict?: ReqoncileAuditVerdict
+  /** Confidence (0–100) of the last audit, absent when `not-audited`. */
+  readonly confidence?: number
+  readonly auditedAt?: string
+  readonly agent?: string
+  readonly reasoning?: string
+  readonly outdated: boolean
+}
+
+/**
  * One difference that the auditor found.
  *
  * A difference that the newest report no longer names is `gone`: it was reported once and

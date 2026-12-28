@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto"
 import type { AddressInfo } from "node:net"
-import { evaluateWorkspace } from "../core/report.js"
+import { evaluateWorkspace, type EvaluateWorkspaceOptions } from "../core/report.js"
 import { loadRattorneyOngoing } from "../core/rattorney-bridge.js"
 import { RECORDS_SERVICE_URL_ENV, readRecordsAs } from "../records/records-connection.js"
 import { recordsAccessDirectory } from "../records/access-config.js"
@@ -110,20 +110,36 @@ export async function startCockpitServer(options: StartCockpitServerOptions): Pr
   // The report of the workspace and the proposals of its systems: the two travel
   // together, because the state of a proposal is the comparison of its facts with the
   // text of the workspace today.
-  const buildState = async (withRecords = false) => {
+  const buildState = async (withRecords = false, evalOptions?: EvaluateWorkspaceOptions) => {
     const rattorney = await loadRattorneyOngoing(options.workspaceRoot)
     const read = withRecords ? await readRecords() : undefined
     const records = read?.available ? read : undefined
-    const report = evaluateWorkspace(options.workspaceRoot, options.manifestPaths, rattorney, records)
+    const report = evaluateWorkspace(
+      options.workspaceRoot,
+      options.manifestPaths,
+      rattorney,
+      records,
+      evalOptions,
+    )
     const proposals = proposalViewsOfWorkspace(report, records, options.workspaceRoot)
     return { report, proposals }
   }
 
-  const buildReport = async (withRecords = false) => (await buildState(withRecords)).report
+  const buildReport = async (withRecords = false, evalOptions?: EvaluateWorkspaceOptions) =>
+    (await buildState(withRecords, evalOptions)).report
 
   const server = createRequestServer(async (req, res) => {
     const method = req.method ?? "GET"
-    const urlPath = (req.url ?? "/").split("?")[0]
+    const parsedUrl = new URL(req.url ?? "/", "http://127.0.0.1")
+    const urlPath = parsedUrl.pathname
+    const versionParam = parsedUrl.searchParams.get("systemVersion")?.trim() || undefined
+    const projectParam = parsedUrl.searchParams.get("project")?.trim() || undefined
+    const evalOptions: EvaluateWorkspaceOptions | undefined =
+      versionParam !== undefined
+        ? projectParam !== undefined
+          ? { selectedVersions: { [projectParam]: versionParam } }
+          : { selectedVersion: versionParam }
+        : undefined
     const session = login.session(cockpitSessionIdFromCookie(req.headers.cookie))
 
     // The routes of reqflect live under their own prefix, and the Cockpit hands them
@@ -170,7 +186,7 @@ export async function startCockpitServer(options: StartCockpitServerOptions): Pr
     }
 
     if (method === "GET" && urlPath === "/") {
-      const state = await buildState(Boolean(session))
+      const state = await buildState(Boolean(session), evalOptions)
       const page = renderCockpitHtml(state.report, {
         liveMode: true,
         csrfToken,
@@ -193,14 +209,14 @@ export async function startCockpitServer(options: StartCockpitServerOptions): Pr
     }
 
     if (method === "GET" && urlPath === "/api/report") {
-      sendJson(res, 200, await buildReport(Boolean(session)), reqflect.headers(urlPath))
+      sendJson(res, 200, await buildReport(Boolean(session), evalOptions), reqflect.headers(urlPath))
       return
     }
 
     // The report and the proposals together: the page needs both to show a proposal next
     // to the requirement it changes.
     if (method === "GET" && urlPath === "/api/state") {
-      sendJson(res, 200, await buildState(Boolean(session)))
+      sendJson(res, 200, await buildState(Boolean(session), evalOptions))
       return
     }
 

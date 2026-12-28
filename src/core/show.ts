@@ -8,7 +8,14 @@
 
 import { existsSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { buildChainForPrq, buildChainForSrq, buildChainForUc, collectSystemUcs } from "./chain.js"
+import {
+  buildChainForEpic,
+  buildChainForPrq,
+  buildChainForSrq,
+  buildChainForUc,
+  collectSystemEpics,
+  collectSystemUcs,
+} from "./chain.js"
 import { buildChainForVision } from "./vision-chain.js"
 import { buildTestsInfo } from "./show-tests.js"
 import { discoverWorkspaceManifests, loadSystemManifest } from "./manifest.js"
@@ -104,6 +111,8 @@ export function showRequirements(
           docState: srq.docState,
           draftState: srq.draftState,
           alignmentState: srq.alignmentState,
+          agenticState: srq.agenticState,
+          ...(srq.semanticAudit ? { semanticAudit: srq.semanticAudit } : {}),
           requirementReview: srq.requirementReview,
           alignmentReview: srq.alignmentReview,
           testStatus: srq.testStatus,
@@ -115,6 +124,8 @@ export function showRequirements(
           tests: srq.tests.map((f) => ({ path: f.path, exists: f.exists })),
           docs: srq.docs.map((f) => ({ path: f.path, exists: f.exists })),
           ...(srq.references.length ? { references: srq.references } : {}),
+          ...(sys.systemVersion ? { systemVersion: sys.systemVersion } : {}),
+          ...(sys.release ? { release: sys.release } : {}),
           staleReasons: srq.staleReasons,
           ...(options.chain ? { chain: buildChainForSrq(report, sys, srq) } : {}),
           ...(options.tests ? { testsInfo: buildTestsInfo(sys, manifest, [srq]) } : {}),
@@ -126,6 +137,9 @@ export function showRequirements(
       const uc = ucs.find((u) => u.id.toUpperCase() === needle)
       if (uc) {
         matchedAny = true
+        const ucIsAiDraft =
+          (uc.draftState === "ai-generated" || Boolean(uc.aiReason)) &&
+          !(uc.requirementReview.human === "accepted" && !uc.requirementReview.stale)
         items.push({
           project: sys.id,
           kind: "UC",
@@ -133,6 +147,7 @@ export function showRequirements(
           textHash: uc.textHash,
           title: uc.title,
           draftState: uc.draftState,
+          isAiDraft: ucIsAiDraft,
           ...(uc.aiReason ? { aiReason: uc.aiReason } : {}),
           prqs: uc.prqs,
           epics: uc.epics,
@@ -141,9 +156,45 @@ export function showRequirements(
           file: uc.file,
           ...(uc.references.length ? { references: uc.references } : {}),
           content: readArtefactText(sys.rootDir, uc.file),
+          agenticState: uc.agenticState,
+          ...(uc.semanticAudit ? { semanticAudit: uc.semanticAudit } : {}),
           requirementReview: uc.requirementReview,
+          ...(sys.systemVersion ? { systemVersion: sys.systemVersion } : {}),
+          ...(sys.release ? { release: sys.release } : {}),
           ...(options.chain ? { chain: buildChainForUc(report, sys, uc) } : {}),
           ...(options.tests ? { testsInfo: buildTestsInfo(sys, manifest, uc.srqs) } : {}),
+        })
+        continue
+      }
+
+      const epics = collectSystemEpics(sys)
+      const epic = epics.find((e) => e.id.toUpperCase() === needle)
+      if (epic) {
+        matchedAny = true
+        const epicSrqs = [...new Map(epic.ucs.flatMap((u) => u.srqs).map((s) => [s.id, s])).values()]
+        const epicIsAiDraft =
+          (epic.draftState === "ai-generated" || Boolean(epic.aiReason)) &&
+          !(epic.requirementReview.human === "accepted" && !epic.requirementReview.stale)
+        items.push({
+          project: sys.id,
+          kind: "EPI",
+          id: epic.id,
+          textHash: epic.textHash,
+          title: epic.title,
+          draftState: epic.draftState,
+          isAiDraft: epicIsAiDraft,
+          ...(epic.aiReason ? { aiReason: epic.aiReason } : {}),
+          prqs: epic.prqs,
+          file: epic.file,
+          ...(epic.references.length ? { references: epic.references } : {}),
+          content: readArtefactText(sys.rootDir, epic.file),
+          agenticState: epic.agenticState,
+          ...(epic.semanticAudit ? { semanticAudit: epic.semanticAudit } : {}),
+          requirementReview: epic.requirementReview,
+          ...(sys.systemVersion ? { systemVersion: sys.systemVersion } : {}),
+          ...(sys.release ? { release: sys.release } : {}),
+          ...(options.chain ? { chain: buildChainForEpic(report, sys, epic) } : {}),
+          ...(options.tests ? { testsInfo: buildTestsInfo(sys, manifest, epicSrqs) } : {}),
         })
         continue
       }
@@ -153,6 +204,9 @@ export function showRequirements(
         matchedAny = true
         const prqUcs = [...prq.directUcs, ...prq.epics.flatMap((e) => e.ucs)]
         const prqSrqs = [...new Map(prqUcs.flatMap((u) => u.srqs).map((s) => [s.id, s])).values()]
+        const prqIsAiDraft =
+          (prq.draftState === "ai-generated" || Boolean(prq.aiReason)) &&
+          !(prq.requirementReview.human === "accepted" && !prq.requirementReview.stale)
         items.push({
           project: sys.id,
           kind: "PRQ",
@@ -160,13 +214,18 @@ export function showRequirements(
           textHash: prq.textHash,
           title: prq.title,
           draftState: prq.draftState,
+          isAiDraft: prqIsAiDraft,
           ...(prq.aiReason ? { aiReason: prq.aiReason } : {}),
           epics: prq.epics.map((e) => e.id),
           visions: prq.visions,
           file: prq.file,
           ...(prq.references.length ? { references: prq.references } : {}),
           content: readArtefactText(sys.rootDir, prq.file),
+          agenticState: prq.agenticState,
+          ...(prq.semanticAudit ? { semanticAudit: prq.semanticAudit } : {}),
           requirementReview: prq.requirementReview,
+          ...(sys.systemVersion ? { systemVersion: sys.systemVersion } : {}),
+          ...(sys.release ? { release: sys.release } : {}),
           ...(options.chain ? { chain: buildChainForPrq(report, sys, prq) } : {}),
           ...(options.tests ? { testsInfo: buildTestsInfo(sys, manifest, prqSrqs) } : {}),
         })

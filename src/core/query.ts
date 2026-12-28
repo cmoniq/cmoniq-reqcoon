@@ -23,6 +23,16 @@ export { QUERY_NODE_KINDS } from "./query-types.js"
 export { searchRequirements, formatSearchText } from "./search.js"
 export { showRequirements } from "./show.js"
 export {
+  detectGitChangedPaths,
+  formatChangeStartText,
+  lookupChangeStart,
+  type AffectedRequirementEntry,
+  type ChangeStartOptions,
+  type ChangeStartResult,
+  type LinkedArtefactsBundle,
+  type LinkedFilePresence,
+} from "./change-start.js"
+export {
   formatRequirementHashesText,
   readRequirementTextHashes,
   selectManifestsForIds,

@@ -9,13 +9,45 @@
 import type { EvaluatedSrqNode } from "./evaluated-nodes.js"
 import type { AlignmentState } from "./types.js"
 
+/** Counts of requirements per documented state in `.specify/` (SRQ-REQ-041). */
+export interface DocumentedStateRollup {
+  readonly proposed: number
+  readonly planned: number
+  readonly open: number
+  readonly partial: number
+  readonly blocked: number
+  readonly implemented: number
+  readonly verified: number
+  readonly violated: number
+  readonly declined: number
+  readonly aiGenerated: number
+  readonly other: number
+}
+
+/** Counts of per-requirement test results overall and by test class (SRQ-REQ-041). */
+export interface TestResultRollup {
+  readonly passed: number
+  readonly failed: number
+  readonly unknown: number
+  readonly unit: {
+    readonly passed: number
+    readonly failed: number
+    readonly unknown: number
+  }
+  readonly deployment: {
+    readonly passed: number
+    readonly failed: number
+    readonly unknown: number
+  }
+}
+
 /**
  * The summary of the state of a set of requirements.
  *
- * The four kinds of review are counted apart: the requirement review and the alignment
- * review, each of them once by the human and once by the agent. A requirement that is
- * aligned, accepted by the human and found flawed by the agent is all three at once —
- * the numbers never stand in for one another.
+ * The four kinds of review, the documented states, and the test results are counted
+ * apart: the requirement review and the alignment review, each of them once by the human
+ * and once by the agent. A requirement that is aligned, accepted by the human and found
+ * flawed by the agent is all three at once — the numbers never stand in for one another.
  */
 export interface HealthRollup {
   readonly total: number
@@ -23,6 +55,10 @@ export interface HealthRollup {
   readonly stale: number
   readonly drifted: number
   readonly unimplemented: number
+  /** Counts per documented state in `.specify/` (SRQ-REQ-041). */
+  readonly documentedStates: DocumentedStateRollup
+  /** Counts of test results overall and split by unit vs deployment (SRQ-REQ-041). */
+  readonly testResults: TestResultRollup
   /** Requirements that an AI drafted and no human has accepted (provenance, not a state). */
   readonly aiGenerated: number
   /** The human requirement review: the requirements the developer accepted. */
@@ -65,9 +101,9 @@ export interface HealthRollup {
 /**
  * Roll the states of the requirements up into one summary.
  *
- * The kinds of state stay apart: the alignment of the machine, the two reviews of the
- * human, the two reviews of the agent, the provenance of the draft and the findings of
- * the files. A requirement that is aligned but unreviewed is aligned and unreviewed.
+ * The kinds of state stay apart: the alignment of the machine, the documented states,
+ * the test results, the two reviews of the human, the two reviews of the agent, the
+ * provenance of the draft and the findings of the files.
  */
 export function rollupFromSrqs(
   srqs: readonly EvaluatedSrqNode[],
@@ -78,6 +114,26 @@ export function rollupFromSrqs(
   let stale = 0
   let drifted = 0
   let unimplemented = 0
+  const documentedStates = {
+    proposed: 0,
+    planned: 0,
+    open: 0,
+    partial: 0,
+    blocked: 0,
+    implemented: 0,
+    verified: 0,
+    violated: 0,
+    declined: 0,
+    aiGenerated: 0,
+    other: 0,
+  }
+  const testResults = {
+    passed: 0,
+    failed: 0,
+    unknown: 0,
+    unit: { passed: 0, failed: 0, unknown: 0 },
+    deployment: { passed: 0, failed: 0, unknown: 0 },
+  }
   let aiGenerated = 0
   let humanRequirementAccepted = 0
   let humanRequirementDisputed = 0
@@ -100,6 +156,39 @@ export function rollupFromSrqs(
     else if (s.alignmentState === "stale") stale++
     else if (s.alignmentState === "drifted") drifted++
     else if (s.alignmentState === "unimplemented") unimplemented++
+
+    switch (s.docState) {
+      case "proposed": documentedStates.proposed++; break
+      case "planned": documentedStates.planned++; break
+      case "open": documentedStates.open++; break
+      case "partial": documentedStates.partial++; break
+      case "blocked": documentedStates.blocked++; break
+      case "implemented": documentedStates.implemented++; break
+      case "verified": documentedStates.verified++; break
+      case "violated": documentedStates.violated++; break
+      case "declined": documentedStates.declined++; break
+      case "ai-generated": documentedStates.aiGenerated++; break
+      default: documentedStates.other++; break
+    }
+
+    if (s.testStatus === "passed") testResults.passed++
+    else if (s.testStatus === "failed") testResults.failed++
+    else testResults.unknown++
+
+    const unitStatus =
+      s.unitTestStatus ??
+      (s.testClass === "deployment_test" ? "unknown" : s.testStatus)
+    if (unitStatus === "passed") testResults.unit.passed++
+    else if (unitStatus === "failed") testResults.unit.failed++
+    else testResults.unit.unknown++
+
+    const deployStatus =
+      s.deploymentTestStatus ??
+      (s.testClass === "deployment_test" ? s.testStatus : "unknown")
+    if (deployStatus === "passed") testResults.deployment.passed++
+    else if (deployStatus === "failed") testResults.deployment.failed++
+    else testResults.deployment.unknown++
+
     // The provenance of a requirement is counted, never used as a state: an AI draft is
     // `stale`, `unimplemented` or `drifted` like every other requirement.
     if (s.isAiDraft) aiGenerated++
@@ -138,6 +227,8 @@ export function rollupFromSrqs(
     stale,
     drifted,
     unimplemented,
+    documentedStates,
+    testResults,
     aiGenerated,
     humanRequirementAccepted,
     humanRequirementDisputed,

@@ -171,7 +171,17 @@ export function projectState(
   const audits = projectAudits(records, project, requirementIds)
   const reviews = records.alignmentReviews.filter((review) => review.system === project)
   const systemVersionsById = new Map(records.systemVersions.map((entry) => [entry.id, entry]))
-  const requirements = requirementStates(nodes, audits, reviews, systemVersionsById)
+  const projectVersionIds = new Set(
+    records.systemVersions.filter((entry) => entry.system === project).map((entry) => entry.id),
+  )
+  const requirements = requirementStates(
+    nodes,
+    audits,
+    reviews,
+    systemVersionsById,
+    records.testReports,
+    projectVersionIds,
+  )
   const outdatedAudits = requirements
     .filter((requirement) => requirement.audit?.outdated === true)
     .map((requirement) => requirement.id)
@@ -256,6 +266,8 @@ function requirementStates(
   audits: readonly RecordsSemanticAuditRecord[],
   reviews: readonly RecordsHumanAlignmentReviewRecord[],
   systemVersions: ReadonlyMap<string, RecordsSystemVersionRecord>,
+  testReports: readonly RecordsTestReportRecord[],
+  projectVersionIds: ReadonlySet<string>,
 ): readonly RecordsRequirementState[] {
   const byId = new Map(nodes.map((node) => [node.id, node]))
   return nodes
@@ -265,7 +277,11 @@ function requirementStates(
         .map((link) => byId.get(link))
         .filter((linked): linked is RecordsSnapshotNode => linked !== undefined)
         .map((linked) => ({ path: linked.id, kind: linked.kind, hash: linked.hash }))
-      const audit = newestAudit(audits, node.id, { node, byId, systemVersions })
+      const testContext = {
+        testReports,
+        systemVersionIds: projectVersionIds,
+      }
+      const audit = newestAudit(audits, node.id, { node, byId, systemVersions, testContext })
       const review = newestReview(reviews, node.id)
       return {
         id: node.id,
@@ -280,7 +296,7 @@ function requirementStates(
                 evidence: audit.evidence,
                 auditedAt: audit.auditedAt,
                 auditor: audit.auditor,
-                outdated: auditIsOutdated(audit, node, byId, systemVersions),
+                outdated: auditIsOutdated(audit, node, byId, systemVersions, testContext),
                 differences: audit.differences.map((difference) => ({
                   evidence: difference.evidence,
                   nodes: [...difference.nodes],

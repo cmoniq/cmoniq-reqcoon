@@ -30,6 +30,8 @@ export const TEST_CLASSES: readonly TestClass[] = ["unit_test", "deployment_test
 export interface JudgedRelease {
   readonly tag: string
   readonly revision: string
+  /** Optional human-readable name of the release version configuration. */
+  readonly name?: string
 }
 
 /** Outcome of one functional test run. `error` means the run could not be carried out. */

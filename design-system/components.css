@@ -844,6 +844,7 @@
   padding: 3px 9px;
   overflow-wrap: anywhere;
 }
+.lc-meta-chip[hidden] { display: none; }
 .lc-meta-chip[data-tone] {
   border-color: var(--tone-border);
   background: linear-gradient(var(--tone-bg), var(--tone-bg)), var(--surface-sunken);
@@ -1276,6 +1277,40 @@
 .lc-ask-body > * { margin: 0; overflow-wrap: anywhere; }
 .lc-ask-body .lc-file-picture { block-size: 150px; }
 .lc-ask-answers { display: flex; flex-wrap: wrap; gap: var(--space-2); padding-block: var(--space-2) 2px; border-block-start: 1px solid var(--border-reading); }
+.lc-ask.is-compact {
+  display: grid;
+  grid-template: auto auto / minmax(0, 1fr);
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+}
+.lc-ask.is-compact > .lc-ask-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.lc-ask.is-compact > .lc-ask-bar > :is(h3, h4) {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text-reading);
+  overflow-wrap: anywhere;
+}
+.lc-ask.is-compact > .lc-ask-bar > .lc-ask-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 0 0 auto;
+}
+.lc-ask.is-compact > .lc-ask-body {
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--border-reading);
+  font-size: var(--text-sm);
+}
 
 /* lc-writer: where the person writes, which is the next balloon, and collects files until the click on "Send" */
 
@@ -1457,6 +1492,15 @@
   .lc-seats .lc-seat-name { font-size: 12px; }
   .lc-seats .lc-seat-note { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
   .lc-seating > .lc-line { inline-size: 60px; margin-inline: 10px; }
+}
+@container bar (max-width: 420px) {
+  .lc-seating { max-inline-size: 100%; }
+  .lc-seats { gap: 6px; min-inline-size: 0; }
+  .lc-seats > .lc-seat { min-inline-size: 0; }
+  .lc-seats > .lc-seat > .lc-portrait { inline-size: 22px; block-size: 22px; }
+  .lc-seats .lc-seat-name { font-size: 11px; max-inline-size: 60px; overflow: hidden; text-overflow: ellipsis; }
+  .lc-seating > .lc-line { inline-size: 32px; margin-inline: 5px; }
+  .lc-line-seal { inline-size: 26px; }
 }
 .lc-line-seal { position: absolute; inset-block-start: 50%; inset-inline-start: 50%; inline-size: 40px; transform: translate(-50%, -50%); }
 
@@ -1707,6 +1751,8 @@
   .lc-info-trigger, .lc-theme-toggle, .lc-icon-button { min-block-size: 44px; min-inline-size: 44px; }
   .lc-choice-pill, .lc-verdict-button, .lc-column-head, .lc-overlay-chip, .lc-text-button,
   :is(a, button).lc-summary-item, :is(a, button).lc-flat-cell { min-block-size: 44px; }
+  .lc-text-button { min-inline-size: 44px; }
+  .lc-disclosure > summary { min-block-size: 44px; }
   .lc-input, .lc-slider { min-block-size: 44px; }
   .lc-item-chip.is-compact > .lc-text-button { min-inline-size: 44px; min-block-size: 44px; }
   .lc-fold > summary { padding-block: 11px; }
@@ -1716,8 +1762,9 @@
 @media print {
   .lc-drafting-grid { background-image: none; }
   .lc-card, .lc-panel, .lc-fold-card, .lc-explain-box, .lc-summary-strip { box-shadow: none; }
-  .lc-card, .lc-fold-card, .lc-explain-box, .lc-summary-strip, .lc-bar-chart, .lc-cell,
+  .lc-card, .lc-fold-card:not([open]), .lc-explain-box, .lc-summary-strip, .lc-bar-chart, .lc-cell,
   .lc-heatmap tr, .lc-table tr { break-inside: avoid; page-break-inside: avoid; }
+  .lc-fold-card[open] > summary { break-after: avoid; page-break-after: avoid; }
   .lc-bar, .lc-heatmap td[data-tone], .lc-telemetry-tag, .lc-dot, .lc-summary-item[data-tone] {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;

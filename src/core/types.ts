@@ -20,16 +20,24 @@ export type {
   EvaluatedUcNode,
   EvaluatedVisionNode,
 } from "./evaluated-nodes.js"
-export type { HealthRollup } from "./rollup.js"
+export type { DocumentedStateRollup, HealthRollup, TestResultRollup } from "./rollup.js"
 export type { RattorneyWipRequest, SystemRattorneyReport } from "./rattorney-types.js"
 export type {
+  AgenticAuditStatus,
+  AgenticAuditSummary,
   ReqoncileAuditRecord,
   ReqoncileAuditVerdict,
   ReqoncileDifference,
   ReqoncileSrqAudit,
   SystemReqoncileReport,
 } from "./reqoncile-types.js"
-export type { SystemVersionView } from "./system-version.js"
+export type {
+  SystemVersionBindings,
+  SystemVersionOption,
+  SystemVersionTestResults,
+  SystemVersionView,
+  VersionTestKindSummary,
+} from "./system-version.js"
 
 /** The artefacts as the parser reads them, and the hashes of the linked files. */
 export type { FileHashEntry, ParsedArtefact, ParsedSrq, ParsedVision } from "./artefact-types.js"

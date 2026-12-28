@@ -18,8 +18,9 @@ export function readReleaseRecord(filePath: string | undefined): JudgedRelease |
     const parsed = JSON.parse(readFileSync(filePath, "utf8")) as Partial<JudgedRelease>
     const tag = typeof parsed.tag === "string" ? parsed.tag.trim() : ""
     const revision = typeof parsed.revision === "string" ? parsed.revision.trim() : ""
+    const name = typeof parsed.name === "string" ? parsed.name.trim() : ""
     if (!tag || !revision) return undefined
-    return { tag, revision }
+    return { tag, revision, ...(name ? { name } : {}) }
   } catch {
     return undefined
   }

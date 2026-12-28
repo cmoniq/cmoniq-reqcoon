@@ -78,10 +78,15 @@ export const SCRIPT_CHAIN_GRAPH = `function renderChainGraph(resetCam = false, i
      lookups the conduits and the seals are built from. */
   const srqById = new Map((sys.srqs || []).map(s => [s.id, s]));
   const ucById = new Map();
+  const epiById = new Map();
   const prqById = new Map();
   for (const prq of sys.prqs || []) {
     prqById.set(prq.id, prq);
-    for (const epi of prq.epics || []) for (const uc of epi.ucs || []) ucById.set(uc.id, uc);
+    for (const epi of prq.epics || []) {
+      epiById.set(epi.id, epi);
+      for (const uc of epi.ucs || []) ucById.set(uc.id, uc);
+    }
+    for (const uc of prq.directUcs || []) ucById.set(uc.id, uc);
   }
   for (const uc of sys.unattachedUcs || []) ucById.set(uc.id, uc);
   const markerOn = extVisible.reqoncile;
@@ -89,6 +94,7 @@ export const SCRIPT_CHAIN_GRAPH = `function renderChainGraph(resetCam = false, i
   function signalsOf(node) {
     const obj = node.kind === "SRQ" ? srqById.get(node.id)
       : node.kind === "UC" ? ucById.get(node.id)
+      : node.kind === "EPI" ? epiById.get(node.id)
       : node.kind === "PRQ" ? prqById.get(node.id)
       : null;
     if (!obj) return { audit: null, wip: 0 };
@@ -202,7 +208,10 @@ export const SCRIPT_CHAIN_GRAPH = `function renderChainGraph(resetCam = false, i
 
     /* Reviews: clearly labeled Requirement & Alignment rows inside the perforated stub, muted when untouched. */
     const srq = n.kind === "SRQ" ? srqById.get(n.id) : null;
-    const artefact = n.kind === "UC" ? ucById.get(n.id) : n.kind === "PRQ" ? prqById.get(n.id) : null;
+    const artefact = n.kind === "UC" ? ucById.get(n.id)
+      : n.kind === "EPI" ? epiById.get(n.id)
+      : n.kind === "PRQ" ? prqById.get(n.id)
+      : null;
     const review = srq || artefact;
     const reqState = review && review.requirementReview ? review.requirementReview.state : "";
     const alignState = srq && srq.alignmentReview ? srq.alignmentReview.state : "";
@@ -264,83 +273,12 @@ export const SCRIPT_CHAIN_GRAPH = `function renderChainGraph(resetCam = false, i
   out.push("</g>");
   svg.innerHTML = out.join("");
 
-  /* Measure exact intrinsic content height of every card in the browser so cards never
-     clip text or stubs and never waste empty space below short text. */
-  if (!isMeasuredPass && typeof window !== "undefined") {
-    let changed = false;
-    svg.querySelectorAll(".node-card").forEach(card => {
-      const k = card.dataset.key;
-      const n = graph.nodes.get(k);
-      if (!n) return;
-      const body = card.querySelector(".node-body");
-      const stub = card.querySelector(".node-stub");
-      let bodyH = 0;
-      if (body && body.children.length) {
-        for (const ch of body.children) bodyH += ch.offsetHeight || 0;
-        bodyH += Math.max(0, body.children.length - 1) * 9 + 31;
-      }
-      let stubH = 0;
-      if (stub) {
-        const openBtn = stub.querySelector(".node-open");
-        const tags = stub.querySelector(".node-tags");
-        stubH = (openBtn ? openBtn.offsetHeight : 0) + (tags ? tags.offsetHeight : 0) + 32;
-      }
-      const exact = Math.ceil(Math.max(bodyH, stubH)) + 6;
-      if (exact > 60 && Math.abs(exact - n.h) > 3) {
-        measuredCardHeights.set(k, exact);
-        changed = true;
-      }
-    });
-    if (changed) { renderChainGraph(resetCam, true); return; }
+  if (!isMeasuredPass && measureChainCardHeights(svg, graph)) {
+    renderChainGraph(resetCam, true);
+    return;
   }
 
-  /* Snapshot current node positions and slowly glide reorganized nodes from their
-     previous coordinates (FLIP) instead of jumping abruptly. */
-  const nextSnapshot = new Map();
-  for (const n of graph.nodes.values()) nextSnapshot.set(n.key, { x: n.x, y: n.y });
-  const reducedMotion = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!resetCam && !reducedMotion && prevSnapshot.size > 0 && typeof requestAnimationFrame === "function") {
-    const moving = [];
-    const entering = [];
-    svg.querySelectorAll("foreignObject.node-fo").forEach(fo => {
-      const k = fo.getAttribute("data-node-key");
-      const prev = prevSnapshot.get(k);
-      const cur = nextSnapshot.get(k);
-      if (prev && cur) {
-        const dx = Math.round(prev.x - cur.x);
-        const dy = Math.round(prev.y - cur.y);
-        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
-          fo.style.transition = "none";
-          fo.style.transform = \`translate(\${dx}px, \${dy}px)\`;
-          moving.push(fo);
-        }
-      } else if (!prev) {
-        fo.style.transition = "none";
-        fo.style.opacity = "0";
-        entering.push(fo);
-      }
-    });
-    const edgeLayer = svg.querySelector(".layer-edges-base");
-    const groupLayer = svg.querySelector(".layer-groups");
-    if (moving.length || entering.length) {
-      if (edgeLayer) { edgeLayer.style.transition = "none"; edgeLayer.style.opacity = "0"; }
-      if (groupLayer) { groupLayer.style.transition = "none"; groupLayer.style.opacity = "0"; }
-      void svg.getBoundingClientRect();
-      requestAnimationFrame(() => {
-        for (const fo of moving) {
-          fo.style.transition = "transform 700ms cubic-bezier(0.22, 1, 0.36, 1)";
-          fo.style.transform = "translate(0px, 0px)";
-        }
-        for (const fo of entering) {
-          fo.style.transition = "opacity 540ms ease-out 120ms";
-          fo.style.opacity = "1";
-        }
-        if (edgeLayer) { edgeLayer.style.transition = "opacity 460ms ease-out 240ms"; edgeLayer.style.opacity = "1"; }
-        if (groupLayer) { groupLayer.style.transition = "opacity 460ms ease-out 240ms"; groupLayer.style.opacity = "1"; }
-      });
-    }
-  }
-  prevNodePos = nextSnapshot;
+  prevNodePos = animateChainGraphFlip(svg, graph, prevSnapshot, resetCam);
 
   svg.querySelectorAll(".node-card").forEach(el => {
     const selectCard = () => {

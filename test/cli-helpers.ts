@@ -16,10 +16,11 @@ export interface CliResult {
   readonly stderr: string
 }
 
-export function runCli(args: string[], options?: { cwd?: string }): Promise<CliResult> {
+export function runCli(args: string[], options?: { cwd?: string; env?: NodeJS.ProcessEnv }): Promise<CliResult> {
   return new Promise<CliResult>((resolve, reject) => {
     const child = spawn(process.execPath, [CLI, ...args], {
       cwd: options?.cwd ?? process.cwd(),
+      ...(options?.env ? { env: options.env } : {}),
       stdio: ["ignore", "pipe", "pipe"],
     })
     let stdout = ""

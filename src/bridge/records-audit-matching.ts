@@ -3,10 +3,15 @@ import {
   projectAudits,
   requirementNodeMatchesCurrent,
   selectSemanticAudit,
+  testResultChangedSinceAudit,
   type SystemVersionLookup,
 } from "../core/audit-freshness.js"
 import { wordingOfSnapshotText } from "../core/requirement-text.js"
-import type { RecordsSemanticAuditRecord, RecordsSnapshotNode } from "../records/model.js"
+import type {
+  RecordsSemanticAuditRecord,
+  RecordsSnapshotNode,
+  RecordsTestReportRecord,
+} from "../records/model.js"
 
 const NON_FILE_NODE_KINDS = new Set(["requirement", "vision", "prq"])
 
@@ -17,6 +22,10 @@ export interface CurrentSnapshotContext {
   readonly node: RecordsSnapshotNode
   readonly byId: ReadonlyMap<string, RecordsSnapshotNode>
   readonly systemVersions?: SystemVersionLookup
+  readonly testContext?: {
+    readonly testReports?: readonly RecordsTestReportRecord[]
+    readonly systemVersionIds?: ReadonlySet<string>
+  }
 }
 
 /**
@@ -37,7 +46,14 @@ export function newestAudit(
     audits,
     (audit) => covers(audit, requirementId),
     current
-      ? (audit) => !auditIsOutdated(audit, current.node, current.byId, current.systemVersions)
+      ? (audit) =>
+          !auditIsOutdated(
+            audit,
+            current.node,
+            current.byId,
+            current.systemVersions,
+            current.testContext,
+          )
       : undefined,
   )
 }
@@ -85,6 +101,10 @@ export function auditIsOutdated(
   node: RecordsSnapshotNode,
   byId: ReadonlyMap<string, RecordsSnapshotNode>,
   systemVersions?: SystemVersionLookup,
+  testContext?: {
+    readonly testReports?: readonly RecordsTestReportRecord[]
+    readonly systemVersionIds?: ReadonlySet<string>
+  },
 ): boolean {
   const linkIds = node.links !== undefined ? new Set(node.links) : undefined
   const matchedLinks = new Set<string>()
@@ -111,6 +131,11 @@ export function auditIsOutdated(
       }
       continue
     }
+    if (named.kind === "vision" || named.kind === "prq") {
+      const currentChainNode = byId.get(named.id)
+      if (currentChainNode && currentChainNode.hash !== named.hash) return true
+      continue
+    }
     if (NON_FILE_NODE_KINDS.has(named.kind)) continue
     auditHasFiles = true
     const linked = linkIds ? resolveLinkedNode(named.id, linkIds, byId) : byId.get(named.id)
@@ -125,6 +150,18 @@ export function auditIsOutdated(
       if (!target || NON_FILE_NODE_KINDS.has(target.kind)) continue
       if (!matchedLinks.has(link)) return true
     }
+  }
+  if (
+    testContext?.testReports &&
+    testResultChangedSinceAudit({
+      report: audit,
+      srqId: node.id,
+      testReports: testContext.testReports,
+      systemVersionIds: testContext.systemVersionIds,
+      hasLinkedTests: (node.links ?? []).some((id) => byId.get(id)?.kind === "test"),
+    })
+  ) {
+    return true
   }
   return false
 }

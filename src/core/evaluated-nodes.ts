@@ -1,6 +1,6 @@
 import type { HealthRollup } from "./rollup.js"
 import type { RattorneyWipRequest } from "./rattorney-types.js"
-import type { ReqoncileSrqAudit } from "./reqoncile-types.js"
+import type { AgenticAuditSummary, ReqoncileSrqAudit } from "./reqoncile-types.js"
 import type { AlignmentReviewView, RequirementReviewView } from "./review-states.js"
 import type { AlignmentState, FileHashEntry, SrqTestStatus, TestClass } from "./types.js"
 
@@ -35,6 +35,10 @@ export interface EvaluatedSrqNode {
   readonly unalignedChangeIncident: boolean
   /** The functional proof of this requirement, as far as the last run knew it. */
   readonly testStatus: SrqTestStatus
+  /** Latest unit test result for this requirement on the displayed system version (SRQ-REQ-057). */
+  readonly unitTestStatus?: SrqTestStatus
+  /** Latest deployment test result for this requirement on the displayed system version (SRQ-REQ-057). */
+  readonly deploymentTestStatus?: SrqTestStatus
   /** The class of the proof behind the verdict: the code class or the deployment class. */
   readonly testClass?: TestClass
   readonly area: string
@@ -52,6 +56,8 @@ export interface EvaluatedSrqNode {
   readonly references: readonly FileHashEntry[]
   /** The Layer 2 semantic audit of `reqoncile`, when the workspace is connected to it. */
   readonly semanticAudit?: ReqoncileSrqAudit
+  /** Displayed agentic state (`aligned`, `drifted`, `outdated`, or `not-audited`) with last confidence (SRQ-REQ-008). */
+  readonly agenticState: AgenticAuditSummary
   /** The requests of `rattorney` that are working on this requirement right now. */
   readonly activeRequests?: readonly RattorneyWipRequest[]
 }
@@ -71,6 +77,10 @@ export interface EvaluatedUcNode {
   readonly rollup: HealthRollup
   /** The requirement review of this use case — the human one and the agentic one, apart. */
   readonly requirementReview: RequirementReviewView
+  /** The newest Layer 2 semantic audit covering this use case, when one exists (SRQ-REQ-008). */
+  readonly semanticAudit?: ReqoncileSrqAudit
+  /** Displayed agentic state (`aligned`, `drifted`, `outdated`, or `not-audited`) with last confidence (SRQ-REQ-008). */
+  readonly agenticState: AgenticAuditSummary
   /** The requests of `rattorney` that are working on this use case right now. */
   readonly activeRequests?: readonly RattorneyWipRequest[]
   /** The hash of the id and the wording of the page alone (`requirement-text.ts`). */
@@ -84,11 +94,18 @@ export interface EvaluatedEpicNode {
   readonly file: string
   readonly draftState: string
   readonly aiReason?: string
+  readonly prqs: readonly string[]
   readonly ucs: readonly EvaluatedUcNode[]
   readonly references: readonly FileHashEntry[]
   readonly rollup: HealthRollup
   /** The requirement review of this epic — the human one and the agentic one, apart. */
   readonly requirementReview: RequirementReviewView
+  /** The newest Layer 2 semantic audit covering this epic, when one exists (SRQ-REQ-008). */
+  readonly semanticAudit?: ReqoncileSrqAudit
+  /** Displayed agentic state (`aligned`, `drifted`, `outdated`, or `not-audited`) with last confidence (SRQ-REQ-008). */
+  readonly agenticState: AgenticAuditSummary
+  /** The hash of the id and the wording of the page alone (`requirement-text.ts`). */
+  readonly textHash: string
 }
 
 export interface EvaluatedPrqNode {
@@ -106,6 +123,10 @@ export interface EvaluatedPrqNode {
   readonly rollup: HealthRollup
   /** The requirement review of this product requirement — the human one and the agentic one, apart. */
   readonly requirementReview: RequirementReviewView
+  /** The newest Layer 2 semantic audit covering this product requirement, when one exists (SRQ-REQ-008). */
+  readonly semanticAudit?: ReqoncileSrqAudit
+  /** Displayed agentic state (`aligned`, `drifted`, `outdated`, or `not-audited`) with last confidence (SRQ-REQ-008). */
+  readonly agenticState: AgenticAuditSummary
   /** The requests of `rattorney` that are working on this question right now. */
   readonly activeRequests?: readonly RattorneyWipRequest[]
   /** The stable content hash of the text of the page. */

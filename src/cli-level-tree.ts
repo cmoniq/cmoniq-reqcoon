@@ -15,6 +15,8 @@ export const REQCOON_VALUE_FLAGS: readonly string[] = [
   "--dir",
   "--project",
   "--path",
+  "--id",
+  "--query",
   "--kind",
   "--limit",
   "--manifest",
@@ -31,6 +33,7 @@ export const REQCOON_VALUE_FLAGS: readonly string[] = [
   "--text-file",
   "--reason",
   "--system",
+  "--system-version",
   "--proposer",
   "--from",
   "--audits-file",
@@ -98,8 +101,8 @@ const REQCOON_COMMANDS: readonly LevelNode[] = [
   {
     name: "report",
     summary: "the alignment of the workspace",
-    usage: "[--root <dir>] [--json]",
-    flags: ["--root", "--json"],
+    usage: "[--root <dir>] [--project <id>] [--system-version <id|name>] [--json]",
+    flags: ["--root", "--project", "--system-version", "--json"],
     children: [],
   },
   {
@@ -114,6 +117,13 @@ const REQCOON_COMMANDS: readonly LevelNode[] = [
     summary: "the requirements that speak of the terms",
     usage: "[--root <dir>] [--project <id>] [--path <file>] [--kind <VIS|PRQ|UC|SRQ>] [--limit <n>] [--json] [<query...>]",
     flags: ["--root", "--project", "--path", "--kind", "--limit", "--json"],
+    children: [],
+  },
+  {
+    name: "impact",
+    summary: "resolve every affected requirement, full chain, and linked artefacts for a change",
+    usage: "[--root <dir>] [--project <id>] [--path <file> ...] [--base <ref>] [--id <ID> ...] [--query <text>] [--no-git] [--json]",
+    flags: ["--root", "--project", "--path", "--base", "--id", "--query", "--no-git", "--json"],
     children: [],
   },
   {
