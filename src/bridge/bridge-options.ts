@@ -17,4 +17,6 @@ export interface BridgeOptions {
   readonly records?: WorkspaceRecords
   /** Optional hook invoked before each MCP tool call to reload changed local records. */
   readonly refreshRecords?: () => Promise<WorkspaceRecords | undefined>
+  /** Optional environment used to resolve registered tool UI links in `cmoniq-tools.json`. */
+  readonly env?: NodeJS.ProcessEnv
 }

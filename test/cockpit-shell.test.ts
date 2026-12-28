@@ -10,7 +10,9 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import vm from "node:vm"
 import { evaluateWorkspace, renderCockpitHtml } from "../src/index.js"
+import { compactReportForEmbed } from "../src/ui/page/script/session.js"
 import { DEMO_CONFIG } from "./demo-config.js"
+import { makeReviewWorkspace } from "./review-workspace.js"
 import { writeConfig } from "./write-config.js"
 
 test("the client script of the Cockpit compiles", () => {
@@ -41,6 +43,35 @@ test("the Cockpit HTML carries the accessible shell the review flow needs", () =
     assert.ok(keyboardSurfaces.length >= 2, "the projects graph and the topology graph must be reachable by keyboard")
     assert.match(html, /<button type="button" class="[^"]*\bfile-item clickable\b"/)
     assert.match(html, /<button type="button" class="[^"]*\bproj-kpi\b/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("embedded report compaction round-trips cleanly and reserves cold-load shell geometry", () => {
+  const dir = makeReviewWorkspace()
+  try {
+    const report = evaluateWorkspace(dir)
+    const beforeSnapshot = JSON.stringify(report)
+    const compact = compactReportForEmbed(report)
+    assert.equal(JSON.stringify(report), beforeSnapshot, "compaction must not mutate the server report")
+
+    const html = renderCockpitHtml(report)
+    const script = html.slice(html.indexOf("<script>") + "<script>".length, html.indexOf("</script>"))
+    const prefixEnd = script.indexOf("\nlet proposals = ")
+    assert.ok(prefixEnd > 0, "session bootstrap must define report before proposals")
+    const ctx = vm.createContext({})
+    vm.runInContext(script.slice(0, prefixEnd) + "\nglobalThis.__hydratedJson = JSON.stringify(report);", ctx)
+    assert.equal(ctx.__hydratedJson, beforeSnapshot)
+    assert.ok(
+      JSON.stringify(compact).length < beforeSnapshot.length,
+      "compaction must shrink duplicated PRQ/SRQ trees",
+    )
+
+    // Cold-load stability: drawer defaults to desktop top-bar height and unpositioned canvas overlays start hidden.
+    assert.match(html, /\.projects-drawer-shell \{[^}]*top: var\(--top-bar-h, 89px\);/)
+    assert.match(html, /<div id="canvasWorldHeader" class="canvas-world-header" hidden>/)
+    assert.match(html, /<nav id="camHud" class="lc-camera-hud cam-hud" aria-label="Camera navigation" hidden>/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

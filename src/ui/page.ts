@@ -4,6 +4,7 @@ import { INFO_GALLERY_CSS } from "./info-gallery.js"
 import { buildBrandFaviconDataUri } from "./page/brand-marks.js"
 import { pageMarkup } from "./page/markup.js"
 import { pageScript } from "./page/script/index.js"
+import { compactReportForEmbed } from "./page/script/session.js"
 import { pageStyles } from "./page/styles/index.js"
 import type { ProposalViewsBySystem } from "./proposal-view.js"
 
@@ -42,7 +43,7 @@ export function renderCockpitHtml(
 ): string {
   const liveMode = Boolean(opts?.liveMode)
   const csrf = opts?.csrfToken ?? ""
-  const embeddedJson = JSON.stringify(initialReport).replace(/<\//g, "<\\/")
+  const embeddedJson = JSON.stringify(compactReportForEmbed(initialReport)).replace(/<\//g, "<\\/")
   // The proposals travel beside the report: a proposal stands next to the requirement it
   // changes, and the requirement itself is part of the report.
   const embeddedProposals = JSON.stringify(opts?.proposals ?? {}).replace(/<\//g, "<\\/")
@@ -51,6 +52,8 @@ export function renderCockpitHtml(
   const ohpAvailable = Boolean(
     initialReport.workspaceInstructions || initialReport.systems.some((sys) => sys.instructionSet),
   )
+  const firstSys = initialReport.systems[0]
+  const initialSystemLabel = firstSys ? firstSys.name || firstSys.id || "—" : "—"
   // The zones of reqflect: the parts of the page that a requirement is about.
   const zones = opts?.reqflect?.zones ?? {}
 
@@ -66,7 +69,7 @@ ${buildFontFacesCss(liveMode)}
 ${pageStyles(INFO_GALLERY_CSS, Object.keys(zones).length > 0)}</style>
 </head>
 <body>
-${pageMarkup(liveMode, ohpAvailable, zones)}<script>
+${pageMarkup(liveMode, ohpAvailable, zones, initialSystemLabel)}<script>
 ${pageScript(liveMode, csrf, embeddedJson, embeddedProposals)}</script>
 </body>
 </html>`

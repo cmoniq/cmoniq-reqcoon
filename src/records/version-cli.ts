@@ -194,7 +194,7 @@ async function commandSet(args: Arguments, emit: (line: string) => void): Promis
       if (!stored) throw new CommandError(unknownVersionRefusal(versionId, "version set"))
       if (system && stored.system !== system) {
         throw new CommandError(
-          `REFUSED: version ${versionId} belongs to system ${stored.system}, not ${system}.`,
+          `REFUSED: version ${versionId} belongs to system ${stored.system}, not ${system}.\n  Pass --system ${stored.system}, or leave --system away.`,
         )
       }
       const next: RecordsSystemVersionRecord = {

@@ -1,3 +1,4 @@
+import type { ToolUiLink } from "@cmoniq/cmoniq-config"
 import { projectState, type RecordsProjectState } from "./records-project.js"
 import type { BridgeOptions } from "./bridge-options.js"
 
@@ -97,6 +98,8 @@ export interface GapEntry {
   readonly humanReviewStatus: "unavailable" | "unreviewed" | "fulfilled" | "violated"
   /** Whether the review of the human speaks about the snapshot of the version. */
   readonly humanReviewOutdated: boolean
+  /** Direct loopback UI link when `reqcoon` is registered in `cmoniq-tools.json`. */
+  readonly uiLink?: ToolUiLink
 }
 
 export interface ListGapsResult {
@@ -122,6 +125,8 @@ export interface DriftDifference {
   readonly auditedAt: string
   /** Whether the audit speaks about the snapshot of the version. */
   readonly outdated: boolean
+  /** Direct loopback UI link to the drifted requirement when `reqcoon` is registered. */
+  readonly uiLink?: ToolUiLink
 }
 
 export interface DriftProjectEntry {
@@ -204,6 +209,8 @@ export interface RecordsShowEntry {
   readonly evidence?: string
   /** The differences of the audit. */
   readonly differences: readonly { readonly evidence: string; readonly nodes: readonly string[] }[]
+  /** Direct loopback UI link when `reqcoon` is registered in `cmoniq-tools.json`. */
+  readonly uiLink?: ToolUiLink
 }
 
 export interface RecordsShowResult {

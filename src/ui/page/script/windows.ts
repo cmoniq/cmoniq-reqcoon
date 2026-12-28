@@ -23,8 +23,9 @@ function windowTitle(kind, sys, id) {
 /**
  * The window of an entity of a project.
  */
-function openEntityWindow(kind, sys, id, toggle = true) {
+function openEntityWindow(kind, sys, id, toggle = true, opts = {}) {
   if (!sys) return null;
+  const dockPane = Boolean(opts && opts.dockPane);
   const win = openDetailWindow({
     key: kind + ":" + sys.id + ":" + id,
     kind: kind,
@@ -33,11 +34,19 @@ function openEntityWindow(kind, sys, id, toggle = true) {
     title: windowTitle(kind, sys, id),
     docsUrl: sys.docsUrl,
     toggle: toggle,
+    dockPane: dockPane,
   });
   if (win && typeof syncCockpitHash === "function" && ["VIS", "PRQ", "EPI", "UC", "SRQ"].includes(kind)) {
     syncCockpitHash(sys.id, id);
   }
   return win;
+}
+
+function syncPaneInspectorState() {
+  if (typeof document === "undefined" || !document.documentElement) return;
+  const hasDocked = [...openWindows.values()].some((item) => item && item.paneDocked);
+  if (hasDocked) document.documentElement.setAttribute("data-pane-inspector", "true");
+  else document.documentElement.removeAttribute("data-pane-inspector");
 }
 
 /**
@@ -71,6 +80,15 @@ function openDetailWindow(spec) {
       closeDetailWindow(spec.key);
       return null;
     }
+    if (spec.dockPane && !open.paneDocked) {
+      open.paneDocked = true;
+      if (open.el) {
+        open.el.classList.add("is-pane-docked");
+        const showGraph = open.el.querySelector(".float-win-show-graph");
+        if (showGraph) showGraph.hidden = false;
+      }
+      syncPaneInspectorState();
+    }
     focusDetailWindow(spec.key);
     pulseDetailWindow(spec.key);
     moveFocusIntoWindow(spec.key);
@@ -83,6 +101,7 @@ function openDetailWindow(spec) {
     systemId: spec.systemId || "",
     title: spec.title || spec.key,
     tab: spec.tab || "",
+    paneDocked: Boolean(spec.dockPane),
     x: 0,
     y: 0,
     z: 0,
@@ -92,8 +111,17 @@ function openDetailWindow(spec) {
   };
   win.el = buildDetailWindow(win, spec);
   layer.appendChild(win.el);
-  placeDetailWindow(win, spec);
+  if (win.paneDocked) {
+    win.el.classList.add("is-pane-docked");
+    win.el.style.left = "";
+    win.el.style.top = "";
+    win.el.style.width = "";
+    win.el.style.maxHeight = "";
+  } else {
+    placeDetailWindow(win, spec);
+  }
   openWindows.set(spec.key, win);
+  syncPaneInspectorState();
   syncDetailButtonStates();
   focusDetailWindow(spec.key);
   moveFocusIntoWindow(spec.key);
@@ -146,6 +174,17 @@ function buildDetailWindow(win, spec) {
       openInfoSection("Detail Window", infoBtn);
     });
   }
+  const showGraphBtn = el.querySelector(".float-win-show-graph");
+  if (showGraphBtn) {
+    showGraphBtn.hidden = !win.paneDocked;
+    showGraphBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      closeDetailWindow(win.key);
+      if (selectedNode && typeof frameCameraOn === "function") {
+        frameCameraOn(selectedNode.graphKey, false);
+      }
+    });
+  }
   el.querySelector(".float-win-close").addEventListener("click", () => closeDetailWindow(win.key));
   el.querySelector(".float-win-head").addEventListener("mousedown", (ev) => startWindowDrag(ev, win));
   el.addEventListener("mousedown", () => focusDetailWindow(win.key));
@@ -193,7 +232,44 @@ function renderDetailWindowBody(win) {
     tabs.innerHTML = "";
     body.innerHTML = sys ? renderNodeDetail(sys, win.kind, win.id) : '<div class="muted">Project not found.</div>';
   }
+  renderDetailWindowLineage(el, sys, win);
   wireWindowActions(el, sys, win);
+}
+
+function renderDetailWindowLineage(el, sys, win) {
+  const lineageEl = el.querySelector(".float-win-lineage");
+  if (!lineageEl) return;
+  const isHierarchy = ["VIS", "PRQ", "EPI", "UC", "SRQ"].includes(win.kind);
+  const model = typeof lastGraphModel !== "undefined" ? lastGraphModel : null;
+  const key = win.kind + ":" + win.id;
+  if (!isHierarchy || !sys || !model || typeof breadcrumbPathFor !== "function" || !model.nodes || !model.nodes.has(key)) {
+    lineageEl.innerHTML = "";
+    lineageEl.hidden = true;
+    return;
+  }
+  const path = breadcrumbPathFor(model, key);
+  if (!path.length || (!win.paneDocked && path.length < 2)) {
+    lineageEl.innerHTML = "";
+    lineageEl.hidden = true;
+    return;
+  }
+  lineageEl.hidden = false;
+  lineageEl.innerHTML = path.map((node, idx) => {
+    const isCurrent = idx === path.length - 1;
+    return (idx > 0 ? '<span class="lc-crumb-sep" aria-hidden="true">/</span>' : "")
+      + '<button type="button" class="lc-crumb' + (isCurrent ? " is-active" : "") + '" data-lineage-kind="' + esc(node.kind) + '" data-lineage-id="' + esc(node.id) + '">' + esc(node.id) + "</button>";
+  }).join("");
+  lineageEl.querySelectorAll("[data-lineage-id]").forEach((btn) => {
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const targetKind = btn.dataset.lineageKind;
+      const targetId = btn.dataset.lineageId;
+      if (!targetKind || !targetId || (targetKind === win.kind && targetId === win.id)) return;
+      const keepDocked = Boolean(win.paneDocked);
+      if (keepDocked) closeDetailWindow(win.key);
+      openEntityWindow(targetKind, sys, targetId, false, { dockPane: keepDocked });
+    });
+  });
 }
 
 /**
@@ -223,6 +299,7 @@ function closeDetailWindow(key) {
   if (!win) return;
   if (win.el) win.el.remove();
   openWindows.delete(key);
+  syncPaneInspectorState();
   syncDetailButtonStates();
   /* The focus goes back where it came from: a closed window must not swallow
      the keyboard of the person who closed it. */
@@ -276,6 +353,7 @@ function refreshDetailWindows() {
  * window that cannot be reached again is worse than a window that is.
  */
 function startWindowDrag(ev, win) {
+  if (win.paneDocked) return;
   if (ev.button !== 0) return;
   if (ev.target.closest("button, a, input, textarea, select")) return;
   ev.preventDefault();

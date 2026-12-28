@@ -55,17 +55,22 @@ const LC_ICON_SPRITE = `<svg id="lc-icon-sprite" xmlns="http://www.w3.org/2000/s
 ${buildBrandMarksSpriteHtml()}
 </svg>`
 
+function escapeMarkupText(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+}
+
 export function pageMarkup(
   liveMode: boolean,
   ohpAvailable: boolean,
   zones: Readonly<Record<string, string>> = {},
+  initialSystemLabel = "—",
 ): string {
   return `${LC_ICON_SPRITE}
 ${buildBrandLockupsTemplatesHtml()}
 <div class="app-shell">
   <!-- LEFT SIDE: the Reqcoon topology -->
   <section class="left-col">
-    <header class="lc-top-bar top-bar">
+    <header class="lc-top-bar is-stackable top-bar">
       <div class="top-zone top-zone-left">
         <div class="brand-cluster">
           <h1 class="brand lc-lockup" aria-label="Reqcoon"><svg class="lc-lockup__mark brand-mark" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><use href="#bm-reqcoon"/></svg><span class="lc-lockup__word brand-word" aria-label="Reqcoon"><span class="lc-p-reqcoon-a brand-word-a">Req</span><span class="lc-p-reqcoon-b lc-outlined brand-word-b">c</span><svg class="lc-g-svg brand-word-eyes" viewBox="0 0 24 14" style="height:0.58em;transform:translateY(0.06em);margin:0 0.04em" aria-hidden="true"><polygon class="lc-reqcoon-mask bm-word-mask" points="1.0,2.8 10.6,1.3 10.6,12.5 2.8,12.5" /><circle class="bm-word-eye" cx="6.2" cy="7.2" r="2.15" fill="var(--text-primary)" /><polygon class="lc-reqcoon-mask bm-word-mask" points="23.0,2.8 13.4,1.3 13.4,12.5 21.2,12.5" /><circle class="bm-word-eye" cx="17.8" cy="7.2" r="2.15" fill="var(--text-primary)" /></svg><span class="lc-p-reqcoon-b lc-outlined brand-word-b">n</span></span></h1>
@@ -86,19 +91,24 @@ ${buildBrandLockupsTemplatesHtml()}
             <nav id="cockpitLinks" class="lc-row-list file-list" aria-label="Live Cmoniq cockpits"></nav>
           </div>
         </div>
+        <a id="openFullBtn" class="lc-button lc-button-small lc-pane-only" target="_blank" rel="noopener noreferrer">Open full</a>
         <button id="themeToggleBtn" class="lc-theme-toggle theme-toggle" type="button" role="switch" aria-checked="true" aria-label="Toggle dark mode" title="Switch between Light and Dark theme">
           <svg class="lc-theme-ico lc-ico-sun theme-ico theme-ico-sun" viewBox="0 0 18 18" width="14" height="14" aria-hidden="true"><circle cx="9" cy="9" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 1.8v2M9 14.2v2M1.8 9h2M14.2 9h2M3.9 3.9l1.4 1.4M12.7 12.7l1.4 1.4M14.1 3.9l-1.4 1.4M5.3 12.7l-1.4 1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
           <span class="lc-theme-track theme-track" aria-hidden="true"><span class="lc-theme-thumb theme-thumb"></span></span>
           <svg class="lc-theme-ico lc-ico-moon theme-ico theme-ico-moon" viewBox="0 0 18 18" width="14" height="14" aria-hidden="true"><path d="M13.8 11.4A5.8 5.8 0 0 1 6.6 4.2a5.8 5.8 0 1 0 7.2 7.2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
         </button>
-        <button id="infoBtn" class="lc-info-trigger info-trigger" type="button" data-info-section="Main Canvas" aria-haspopup="dialog" aria-expanded="false" aria-controls="infoDialog" aria-label="Explain Main Canvas" title="Explain Main Canvas">i</button>
+        <button id="infoBtn" class="lc-info-trigger info-trigger lc-pane-hide" type="button" data-info-section="Main Canvas" aria-haspopup="dialog" aria-expanded="false" aria-controls="infoDialog" aria-label="Explain Main Canvas" title="Explain Main Canvas">i</button>
       </div>
     </header>
 
     <main class="stage-body">
+      <div id="stageLoading" class="lc-loading" role="status" aria-live="polite" hidden>
+        <span class="lc-loading-icon" aria-hidden="true"></span>
+        <span class="lc-loading-label" id="stageLoadingLabel">Re-scanning workspace files…</span>
+      </div>
       ${zoneOpen("graph", zones)}<div id="graphViewport" class="lc-drafting-grid graph-viewport">
         <svg id="chainSvg" role="group" aria-label="Requirement topology"></svg>
-        <div id="canvasWorldHeader" class="canvas-world-header">
+        <div id="canvasWorldHeader" class="canvas-world-header" hidden>
           <div id="canvasHeader" class="canvas-header" aria-label="Project header and filters">
             <div id="canvasProjectLockup" class="canvas-lockup-host"></div>
             <div class="canvas-filters-toggle-row">
@@ -128,7 +138,7 @@ ${buildBrandLockupsTemplatesHtml()}
         </div>
         <svg id="camOverlay" class="cam-overlay" aria-label="Camera scroll direction guides"></svg>
         <button id="fullGraphBtn" class="lc-button lc-button-small full-graph-btn" type="button" hidden>Clear focus</button>
-        <nav id="camHud" class="lc-camera-hud cam-hud" aria-label="Camera navigation">
+        <nav id="camHud" class="lc-camera-hud cam-hud" aria-label="Camera navigation" hidden>
           <div id="camBreadcrumb" class="lc-breadcrumb cam-breadcrumb" aria-label="Active hierarchy path"></div>
           <div class="cam-controls">
             <div class="lc-stepper cam-stepper" role="group" aria-label="Hierarchy camera steps">
@@ -169,7 +179,7 @@ ${buildBrandLockupsTemplatesHtml()}
     </div>
     <button id="projectsDrawerBtn" class="lc-drawer-tab projects-tab" type="button" aria-expanded="false" aria-controls="projectsDrawer" title="Slide out Projects drawer">
       <svg class="lc-drawer-chevron drawer-chevron" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-chev-down"/></svg>
-      <span>Projects</span><span class="projects-tab-sep" aria-hidden="true">·</span><span id="projectsTabSys" class="projects-tab-sys">—</span>
+      <span>Projects</span><span class="projects-tab-sep" aria-hidden="true">·</span><span id="projectsTabSys" class="projects-tab-sys">${escapeMarkupText(initialSystemLabel)}</span>
     </button>
   </div>
 
@@ -183,10 +193,12 @@ ${zoneOpen("detail", zones)}<div id="floatingWindowsLayer" class="floating-layer
     <header class="lc-window-head float-win-head">
       <span class="lc-kind-badge float-win-kind scope-badge kind-system" data-kind="system"></span>
       <span class="lc-window-title float-win-title"></span>
+      <button type="button" class="lc-button lc-button-small float-win-show-graph" hidden>Show graph canvas</button>
       <a class="lc-docs-link float-win-docs docs-link" target="_blank" rel="noopener noreferrer" hidden>Docs</a>
-      <button type="button" class="lc-info-trigger info-trigger float-win-info" data-info-section="Detail Window" aria-haspopup="dialog" aria-expanded="false" aria-controls="infoDialog" aria-label="Explain Detail Window" title="Explain Detail Window">i</button>
+      <button type="button" class="lc-info-trigger lc-pane-hide info-trigger float-win-info" data-info-section="Detail Window" aria-haspopup="dialog" aria-expanded="false" aria-controls="infoDialog" aria-label="Explain Detail Window" title="Explain Detail Window">i</button>
       <button type="button" class="lc-icon-button is-quiet float-win-close" aria-label="Close window">✕</button>
     </header>
+    <nav class="lc-breadcrumb float-win-lineage" aria-label="Lineage breadcrumb" hidden></nav>
     <nav class="lc-window-tabs details-tabs float-win-tabs" role="tablist" aria-label="Overview sections"></nav>
     <div class="lc-window-body float-win-body" role="tabpanel"></div>
   </section>

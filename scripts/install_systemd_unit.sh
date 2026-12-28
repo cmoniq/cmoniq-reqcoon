@@ -4,16 +4,17 @@
 # Usage:
 #   install_systemd_unit.sh [--root <dir>] [--host <h>] [--port <p>] [--unit <name>]
 #                            [--entry <path>] [--node <path>] [--records-url <url>]
-#                            [--no-start] [--print-unit] [--help]
+#                            [--no-start] [--print-unit] [--remove] [--help]
 set -euo pipefail
 
 readonly DEFAULT_UNIT_NAME="reqcoon-ui"
 readonly DEFAULT_HOST="127.0.0.1"
 readonly DEFAULT_PORT="4173"
 readonly RESTART_DELAY_SECONDS="5"
-readonly KNOWN_ARGS="--root <dir>, --host <h>, --port <p>, --unit <name>, --entry <path>, --node <path>, --records-url <url>, --no-start, --print-unit, --help"
+readonly KNOWN_ARGS="--root <dir>, --host <h>, --port <p>, --unit <name>, --entry <path>, --node <path>, --records-url <url>, --no-start, --print-unit, --remove, --help"
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${script_dir}/../../lib/service_unit_owner.sh"
 tool_root="$(cd "${script_dir}/.." && pwd)"
 monorepo_root="$(cd "${tool_root}/../.." && pwd)"
 
@@ -32,12 +33,13 @@ node_path="$(command -v node || true)"
 records_url="${REQCOON_RECORDS_URL:-}"
 start_it="yes"
 print_it="no"
+remove_it="no"
 
 usage() {
 	printf 'Usage:\n'
 	printf '  install_systemd_unit.sh [--root <dir>] [--host <h>] [--port <p>] [--unit <name>]\n'
 	printf '                           [--entry <path>] [--node <path>] [--records-url <url>]\n'
-	printf '                           [--no-start] [--print-unit] [--help]\n'
+	printf '                           [--no-start] [--print-unit] [--remove] [--help]\n'
 }
 
 refuse_unknown_argument() {
@@ -66,6 +68,7 @@ while [[ $# -gt 0 ]]; do
 	--records-url) [[ $# -ge 2 ]] || refuse_missing_value "$1"; records_url="$2"; shift 2 ;;
 	--no-start) start_it="no"; shift ;;
 	--print-unit) print_it="yes"; shift ;;
+	--remove) remove_it="yes"; shift ;;
 	--help) usage; exit 0 ;;
 	*) refuse_unknown_argument "$1" ;;
 	esac
@@ -114,6 +117,11 @@ case ":${base_service_path}:" in
 *) service_path="${node_dir}:${base_service_path}" ;;
 esac
 
+if [[ "${remove_it}" == "yes" ]]; then
+	remove_service_unit "${node_path}" reqcoon "${unit_name}"
+	exit 0
+fi
+
 unit_text="$(
 	printf '[Unit]\n'
 	printf 'Description=reqcoon-ui - Alignment Topology Cockpit web UI\n'
@@ -159,6 +167,7 @@ if [[ -f "${cockpit_links_entry}" ]]; then
 fi
 
 systemctl --user daemon-reload
+record_unit_as_owner "${node_path}" reqcoon "${unit_name}"
 
 if [[ "${start_it}" == "yes" ]]; then
 	systemctl --user enable --now "${unit_name}.service"

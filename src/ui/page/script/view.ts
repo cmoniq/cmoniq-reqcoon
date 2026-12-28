@@ -10,13 +10,15 @@ export const SCRIPT_VIEW = `function renderAll(resetCam = false) {
   renderAlignmentReviewFilterBar();
   renderFilterBadge();
   renderExtensionBar();
+  // Measure the top bar once its extension switches settle, before painting the graph SVG.
+  syncTopBarHeight();
   renderRizzRulesBar();
   renderDag();
   renderCanvasProjectLockup();
+  const worldHeader = document.getElementById("canvasWorldHeader");
+  if (worldHeader) worldHeader.hidden = false;
   renderChainGraph(resetCam);
   renderTierFilterBar();
-  // The bar may have grown with the focus line: the drawer follows it down.
-  syncTopBarHeight();
   // The open windows follow the report: their bodies are rendered again, their
   // places stay where they are.
   refreshDetailWindows();
@@ -218,24 +220,57 @@ document.getElementById("drawerCloseBtn")?.addEventListener("click", () => setDr
 document.getElementById("drawerBackdrop")?.addEventListener("click", () => setDrawerOpen(false));
 document.getElementById("projectDetailsBtn")?.addEventListener("click", () => openProjectWindow(inspectedSystemId || selectedSystemId));
 
+let stateReloadSeq = 0;
+
+function showStageLoading(label) {
+  const vp = document.getElementById("graphViewport");
+  const loading = document.getElementById("stageLoading");
+  const lbl = document.getElementById("stageLoadingLabel");
+  if (lbl) lbl.textContent = label || "Loading workspace…";
+  if (vp) vp.hidden = true;
+  if (loading) {
+    loading.hidden = false;
+    loading.setAttribute("aria-busy", "true");
+  }
+}
+
+function hideStageLoading() {
+  const vp = document.getElementById("graphViewport");
+  const loading = document.getElementById("stageLoading");
+  if (loading) {
+    loading.hidden = true;
+    loading.removeAttribute("aria-busy");
+  }
+  if (vp) vp.hidden = false;
+}
+
 if (LIVE) {
   document.getElementById("refreshBtn")?.addEventListener("click", async (ev) => {
+    const seq = ++stateReloadSeq;
     const btn = ev.currentTarget;
     btn.disabled = true;
     btn.dataset.pending = "true";
+    showStageLoading("Re-scanning workspace files…");
     try {
       const res = await fetch("/api/state");
+      if (seq !== stateReloadSeq) return;
       if (!res.ok) throw new Error("The report could not be read (" + res.status + ").");
       const state = await res.json();
+      if (seq !== stateReloadSeq) return;
       report = state.report;
       proposals = state.proposals || {};
+      hideStageLoading();
       toast("Re-scanned workspace files.");
       renderAll(false);
     } catch (err) {
+      if (seq !== stateReloadSeq) return;
+      hideStageLoading();
       toast("The re-scan failed: " + (err && err.message ? err.message : String(err)), true);
     } finally {
-      btn.disabled = false;
-      delete btn.dataset.pending;
+      if (seq === stateReloadSeq) {
+        btn.disabled = false;
+        delete btn.dataset.pending;
+      }
     }
   });
 }
@@ -243,6 +278,7 @@ if (LIVE) {
 // The theme and the extension switches are read before the first paint, so the
 // cockpit never shows the wrong theme or a switched-off panel for a moment.
 initTheme();
+if (typeof syncEmbedPaneChrome === "function") syncEmbedPaneChrome();
 readExtVisibility();
 
 if (!applyCockpitDeepLink()) {
@@ -253,7 +289,8 @@ if (document.fonts && document.fonts.ready) {
   document.fonts.ready.then(() => {
     if (lastGraphModel) {
       renderChainGraph(false);
-      if (camFocusKey) frameCameraOn(camFocusKey, false);
+      if (selectedNode && camFocusKey) frameCameraOn(camFocusKey, false);
+      else if (!selectedNode) focusGraphStart();
     }
   });
 }

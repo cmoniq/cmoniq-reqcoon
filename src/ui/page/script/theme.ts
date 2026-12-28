@@ -22,9 +22,19 @@ function applyTheme(theme) {
     toggle.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
   }
 }
+function readQueryTheme() {
+  try {
+    const search = typeof window !== "undefined" && window.location ? window.location.search : "";
+    const value = new URLSearchParams(search).get("theme");
+    return value === "light" || value === "dark" ? value : null;
+  } catch (e) {
+    return null;
+  }
+}
 function initTheme() {
+  const queryTheme = readQueryTheme();
   const stored = readStoredTheme();
-  applyTheme(stored === "light" ? "light" : "dark");
+  applyTheme(queryTheme || (stored === "light" ? "light" : "dark"));
   const toggle = document.getElementById("themeToggleBtn");
   if (toggle) {
     toggle.addEventListener("click", () => {

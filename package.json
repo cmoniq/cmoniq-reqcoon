@@ -1,7 +1,7 @@
 {
   "name": "@cmoniq/cmoniq-reqcoon",
   "mcpName": "io.github.cmoniq/reqcoon",
-  "version": "0.9.2",
+  "version": "0.10.0",
   "description": "Local-first requirement traceability and drift detection",
   "keywords": [
     "cmoniq",
@@ -68,8 +68,8 @@
     "node": ">=22.0.0"
   },
   "dependencies": {
-    "@cmoniq/cmoniq-config": "^0.8.0",
-    "@cmoniq/cmoniq-ide-adapter": "^0.14.0",
+    "@cmoniq/cmoniq-config": "^0.9.0",
+    "@cmoniq/cmoniq-ide-adapter": "^0.15.0",
     "@cmoniq/cmoniq-logging": "^0.7.0",
     "@cmoniq/cmoniq-rizzler": "^0.5.0"
   },

@@ -34,7 +34,7 @@
 
 <!-- generated: public-kit.readme-glance -->
 - **Why** — Two orthogonal status sets · Zero-config local SQLite & JSON manifests · Concept-aware search & text hashes · Strictly read-only MCP bridge → [more](#why-reqcoon)
-- **Better with** — <img src="./assets/companions/rattorney.svg" alt="" width="20" height="20" align="absmiddle" /> rattorney · <img src="./assets/companions/reqflect.svg" alt="" width="20" height="20" align="absmiddle" /> reqflect · <img src="./assets/companions/tracehound.svg" alt="" width="20" height="20" align="absmiddle" /> tracehound → [gains](#better-with-cmoniq)
+- **Better with** — <img src="./assets/companions/rattorney.svg" alt="" width="20" height="20" align="absmiddle" /> rattorney → [gains](#better-with-cmoniq)
 - **Start** — `npm install -g @cmoniq/cmoniq-reqcoon` then `reqcoon report --json` → [Get Started](#get-started)
 - **Surface** — `reqcoon report` · `reqcoon search` · `reqcoon impact` · `reqcoon show <ID...>` · `reqcoon ontology` · `reqcoon test` · `reqcoon ui` / `cockpit` · `reqcoon mcp --readonly` / `bridge` · `reqcoon propose` · `reqcoon session-audit` · `reqcoon config migrate` · `reqcoon init` / `uninstall` · `reqcoon-records` / `reqcoon-records-access` → [Interface Surface](#interface-surface)
 <!-- /generated -->
@@ -67,12 +67,12 @@ WITH reqcoon — one deterministic local graph from intent to proof:
 <!-- generated: public-kit.readme-companions -->
 ## Better with Cmoniq
 
-reqcoon runs on its own. Each tool below adds a gain when it runs next to it.
+reqcoon works alone. Each tool below adds a gain when used together with reqcoon.
 
 <details>
-<summary><img src="./assets/companions/rattorney.svg" alt="" width="20" height="20" align="absmiddle" />&nbsp; <strong>+ rattorney</strong> — Bind agent request readings and tasks to reqcoon requirement IDs and live text hashes, and view ongoing work directly in the Cockpit.</summary>
+<summary><img src="./assets/companions/rattorney.svg" alt="" width="20" height="20" align="absmiddle" />&nbsp; <strong>+ rattorney</strong> — See which requirements your agents are working on right now.</summary>
 
-rattorney queries reqcoon search and reqcoon show to anchor every request reading to governing requirements, while reqcoon optionally reads rattorney's read-only ongoing-work endpoint to show active request badges on requirements.
+rattorney notes which requirements each request belongs to. reqcoon reads the notes and marks the requirements that are being worked on.
 
 ```bash
 npm install -g @cmoniq/cmoniq-rattorney
@@ -83,32 +83,13 @@ rattorney init --yes
 
 </details>
 
-<details>
-<summary><img src="./assets/companions/reqflect.svg" alt="" width="20" height="20" align="absmiddle" />&nbsp; <strong>+ reqflect</strong> — Surface governing requirements inline inside CLIs, HTTP routes, and web UIs — and route human reviews and wording proposals back to reqcoon.</summary>
+**Shared with other Cmoniq tools:**
 
-reqflect fetches requirement chains from reqcoon and hands human requirement reviews, alignment reviews, and change proposals back to reqcoon's records service or durable local outbox.
-
-```bash
-npm install -g @cmoniq/cmoniq-reqflect
-```
-
-→ [github.com/cmoniq/cmoniq-reqflect](https://github.com/cmoniq/cmoniq-reqflect)
-
-</details>
-
-<details>
-<summary><img src="./assets/companions/tracehound.svg" alt="" width="20" height="20" align="absmiddle" />&nbsp; <strong>+ tracehound</strong> — Inspect reqcoon and reqcoon-records run archives read-only alongside sibling tools in one timeline.</summary>
-
-reqcoon logs every command, Cockpit request, bridge call, and records boundary through cmon-logging so tracehound can inspect warnings, refusals, and session timelines without touching reqcoon's SQLite store.
-
-```bash
-npm install -g @cmoniq/cmoniq-tracehound
-tracehound summary --program reqcoon --json
-```
-
-→ [github.com/cmoniq/cmoniq-tracehound](https://github.com/cmoniq/cmoniq-tracehound)
-
-</details>
+- **A guide for your agent** (rizzstructions): Your agent gets the guide to the tool when the work calls for the tool. You install no extra skill.
+- **Details of a run** (tracehound): Hunt down the details of a run of the tool: logged steps, warnings and refusals, in order.
+- **Tools that show their requirements** (reqflect): See the requirements behind a rattorney command or a reqcoon page, and give feedback on the spot.
+- **Setup and updates** (wotter): wotter installs, updates and checks the tool for you, and shows you every step first.
+- **Tools with an MCP server** (wotter, rizzstructions): Your agent hears when a running MCP server is older than the installed version.
 
 <sub>All Cmoniq tools: <a href="https://cmoniq.eu">cmoniq.eu</a></sub>
 <!-- /generated -->

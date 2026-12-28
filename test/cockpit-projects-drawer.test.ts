@@ -17,11 +17,11 @@ test("the projects drawer hangs from the top edge and docks the rizzstructions r
     const html = renderCockpitHtml(evaluateWorkspace(dir))
 
     // The drawer is centred via inset/auto-margin without fighting .lc-drawer-shell.edge-top transforms,
-    // and enforces >= 44px pull-tab touch height below 880px.
+    // and enforces >= 44px pull-tab touch height only on coarse touch pointers (keeping IDE side panes compact).
     assert.match(html, /id="projectsDrawer"/)
     assert.match(html, /min\(96vw, 1560px\)/)
     assert.match(html, /\.projects-drawer-shell \{[^}]*left: 0; right: 0; margin-inline: auto;/)
-    assert.match(html, /\.lc-drawer-shell\.edge-top \.projects-tab \{[^}]*min-height: 44px;/)
+    assert.match(html, /@media \(pointer: coarse\) \{[\s\S]*?\.lc-drawer-shell\.edge-top \.projects-tab \{[^}]*min-height: 44px;/)
     assert.match(html, /id="drawerBackdrop"/)
     assert.match(html, /id="projectsDrawerBtn"[^>]*aria-expanded="false"/)
 
@@ -45,10 +45,10 @@ test("the projects drawer hangs from the top edge and docks the rizzstructions r
     assert.match(html, /\.top-bar \{[^}]*z-index: 90/)
     assert.match(html, /--top-bar-h/)
 
-    // Domain chips keep accessible target sizing (28px desktop, 44px narrow screens in core.css).
+    // Domain chips keep accessible target sizing (28px desktop/IDE pane, 44px on coarse touch pointers in core.css).
     assert.match(html, /\.lc-domain-chip \{[^}]*min-height: 28px;/)
-    const narrowMedia = html.match(/@media \(max-width: 880px\) \{([\s\S]*?)\n\}/)?.[1] ?? ""
-    assert.match(narrowMedia, /\.lc-domain-chip[^{}]*\{[^}]*min-height: 44px;[^}]*min-width: 44px;/)
+    const coarseMedia = html.match(/@media \(pointer: coarse\) \{([\s\S]*?)\n\}/)?.[1] ?? ""
+    assert.match(coarseMedia, /\.lc-domain-chip[^{}]*\{[^}]*min-height: 44px;[^}]*min-width: 44px;/)
 
     // The client script still compiles: a stray backtick would kill the page.
     const start = html.indexOf("<script>")

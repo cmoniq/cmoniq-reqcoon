@@ -2,6 +2,30 @@
 
 All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
+## 0.10.0 - 2026-12-28
+
+### Added
+
+- `reqcoon impact` names the requirements, their whole chains and all linked files that a change affects. It reads the Git changes, the active rattorney work, or the paths and ids you pass.
+- `reqcoon report` takes `--project` and `--system-version`, and names the version and its unit and deployment test results. `reqcoon show` names the active version and the state of the last audit, also for product requirements, epics and use cases.
+- `reqcoon-records show` finds a system version by its name.
+- The web page opens a requirement from its address and has a compact view for IDE panes.
+
+### Changed
+
+- An audit of a requirement or a whole chain counts as outdated when a test result or a requirement above it changes. A change to an unrelated neighbour no longer affects it.
+- Refusals name the way out.
+- The web page clears old content as soon as it loads something new, and the layout no longer jumps.
+
+### Fixed
+
+- Known discovery calls of MCP clients are logged as information and no longer as errors.
+- The top bar of the web page fits narrow phone screens, and the page no longer shifts when its fonts arrive.
+
+### Documentation
+
+- Describe the impact lookup, outdated audits and the views of a version.
+
 ## 0.9.2 - 2026-12-28
 
 ### fixed

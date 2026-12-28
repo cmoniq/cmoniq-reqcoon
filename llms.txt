@@ -36,7 +36,10 @@ Local-first requirement traceability and drift detection.
 
 <!-- generated: public-kit.llms-companions -->
 ## Works with
-- [rattorney](https://github.com/cmoniq/cmoniq-rattorney): Bind agent request readings and tasks to reqcoon requirement IDs and live text hashes, and view ongoing work directly in the Cockpit.
-- [reqflect](https://github.com/cmoniq/cmoniq-reqflect): Surface governing requirements inline inside CLIs, HTTP routes, and web UIs — and route human reviews and wording proposals back to reqcoon.
-- [tracehound](https://github.com/cmoniq/cmoniq-tracehound): Inspect reqcoon and reqcoon-records run archives read-only alongside sibling tools in one timeline.
+- [rattorney](https://github.com/cmoniq/cmoniq-rattorney): See which requirements your agents are working on right now.
+- A guide for your agent (rizzstructions): Your agent gets the guide to the tool when the work calls for the tool. You install no extra skill.
+- Details of a run (tracehound): Hunt down the details of a run of the tool: logged steps, warnings and refusals, in order.
+- Tools that show their requirements (reqflect): See the requirements behind a rattorney command or a reqcoon page, and give feedback on the spot.
+- Setup and updates (wotter): wotter installs, updates and checks the tool for you, and shows you every step first.
+- Tools with an MCP server (wotter, rizzstructions): Your agent hears when a running MCP server is older than the installed version.
 <!-- /generated -->

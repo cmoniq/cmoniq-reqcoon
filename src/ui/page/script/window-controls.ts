@@ -60,20 +60,27 @@ function wireWindowActions(el, sys, win) {
   const versionSelect = el.querySelector("[data-version-select]");
   if (versionSelect && LIVE) {
     versionSelect.addEventListener("change", async () => {
+      const seq = ++stateReloadSeq;
       const targetSys = versionSelect.dataset.versionSelect || (sys ? sys.id : "");
       const chosen = versionSelect.value;
       versionSelect.disabled = true;
+      showStageLoading("Loading system version…");
       try {
         const res = await fetch("/api/state?project=" + encodeURIComponent(targetSys) + "&systemVersion=" + encodeURIComponent(chosen));
+        if (seq !== stateReloadSeq) return;
         if (!res.ok) throw new Error("Failed to switch version (" + res.status + ").");
         const state = await res.json();
+        if (seq !== stateReloadSeq) return;
         report = state.report;
         proposals = state.proposals || {};
+        hideStageLoading();
         renderAll(false);
       } catch (err) {
+        if (seq !== stateReloadSeq) return;
+        hideStageLoading();
         toast("Could not load system version: " + (err && err.message ? err.message : String(err)), true);
       } finally {
-        versionSelect.disabled = false;
+        if (seq === stateReloadSeq) versionSelect.disabled = false;
       }
     });
   }

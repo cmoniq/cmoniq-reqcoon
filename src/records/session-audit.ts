@@ -298,7 +298,7 @@ export function buildSessionAuditRecord(input: SessionAuditBuildInput): RecordsS
   const start = resolveAuditStartNode(input.system, input.startNode)
   if (!start) {
     throw new SessionAuditError(
-      `Unknown audit node "${input.startNode}" in project "${input.system.id}".`,
+      `Unknown audit node "${input.startNode}" in project "${input.system.id}". Name the id of a requirement or a use case of that project.`,
     )
   }
   const nodes = collectAuditChainNodes(input.system, start)

@@ -337,7 +337,7 @@ async function commandShow(
   const handle = await openPromptHandle(args, ["cli", "developer", "recorder", "benchhound"])
   try {
     const record = await handle.get(id)
-    if (!record) throw new CommandError(`REFUSED: prompt version ${id} does not exist.`)
+    if (!record) throw new CommandError(`REFUSED: prompt version ${id} does not exist.\n  Run: reqcoon-records prompt list`)
     if (args.json === true) {
       emit(JSON.stringify(record, null, 2))
       return

@@ -6,6 +6,7 @@
  */
 import { hashRequirementText, wordingOfSnapshotText } from "../core/requirement-text.js"
 import { projectState } from "./records-project.js"
+import { buildReqcoonNodeUiLink } from "./tool-ui-link.js"
 import type { BridgeOptions } from "./bridge-options.js"
 import {
   fileKindOf,
@@ -153,16 +154,20 @@ export function reqcoonListGaps(
     filter,
     totalGaps: matched.length,
     returned: sliced.length,
-    gaps: sliced.map((entry) => ({
-      id: entry.requirement.id,
-      state: entry.state,
-      requirement: entry.requirement.text,
-      ...(entry.requirement.audit ? { evidence: entry.requirement.audit.evidence } : {}),
-      ...(entry.requirement.audit ? { auditedAt: entry.requirement.audit.auditedAt } : {}),
-      outdated: entry.requirement.audit?.outdated ?? false,
-      humanReviewStatus: reviewStatus(entry.requirement),
-      humanReviewOutdated: entry.requirement.review?.outdated ?? false,
-    })),
+    gaps: sliced.map((entry) => {
+      const uiLink = buildReqcoonNodeUiLink(params.project, entry.requirement.id, "requirement-gap", options.env)
+      return {
+        id: entry.requirement.id,
+        state: entry.state,
+        requirement: entry.requirement.text,
+        ...(entry.requirement.audit ? { evidence: entry.requirement.audit.evidence } : {}),
+        ...(entry.requirement.audit ? { auditedAt: entry.requirement.audit.auditedAt } : {}),
+        outdated: entry.requirement.audit?.outdated ?? false,
+        humanReviewStatus: reviewStatus(entry.requirement),
+        humanReviewOutdated: entry.requirement.review?.outdated ?? false,
+        ...(uiLink ? { uiLink } : {}),
+      }
+    }),
     state: stateOf(state),
   }
 }
@@ -199,6 +204,7 @@ export function reqcoonCheckDrift(options: BridgeOptions, projects?: readonly st
       const audit = requirement.audit
       if (!audit) continue
       for (const difference of audit.differences) {
+        const uiLink = buildReqcoonNodeUiLink(state.project, requirement.id, "requirement-drift", options.env)
         own.push({
           project: state.project,
           requirement: requirement.id,
@@ -206,6 +212,7 @@ export function reqcoonCheckDrift(options: BridgeOptions, projects?: readonly st
           nodes: [...difference.nodes],
           auditedAt: audit.auditedAt,
           outdated: audit.outdated,
+          ...(uiLink ? { uiLink } : {}),
         })
       }
     }
@@ -345,6 +352,7 @@ export function reqcoonShow(
     for (const requirement of state.requirements) {
       if (!wanted.has(requirement.id)) continue
       found.add(requirement.id)
+      const uiLink = buildReqcoonNodeUiLink(state.project, requirement.id, "requirement-review", options.env)
       requirements.push({
         id: requirement.id,
         project: state.project,
@@ -360,6 +368,7 @@ export function reqcoonShow(
           evidence: difference.evidence,
           nodes: [...difference.nodes],
         })),
+        ...(uiLink ? { uiLink } : {}),
       })
     }
   }

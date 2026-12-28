@@ -9,7 +9,49 @@
  * Selecting a deep-linked node switches to its owning project, focuses the
  * chain graph on that node, frames the camera, and opens its detail window.
  */
-export const SCRIPT_DEEP_LINK = `function parseCockpitHash(rawHash) {
+export const SCRIPT_DEEP_LINK = `const EMBED_PANE_VALUE = "pane";
+const NARROW_INSPECTOR_BREAKPOINT_PX = 760;
+
+function isEmbeddedPane() {
+  try {
+    const search = typeof window !== "undefined" && window && window.location ? window.location.search : "";
+    return new URLSearchParams(search || "").get("embed") === EMBED_PANE_VALUE;
+  } catch {
+    return false;
+  }
+}
+
+function shouldDockInspectorPane() {
+  if (isEmbeddedPane()) return true;
+  if (typeof window !== "undefined" && typeof window.innerWidth === "number" && window.innerWidth > 0) {
+    return window.innerWidth < NARROW_INSPECTOR_BREAKPOINT_PX;
+  }
+  return false;
+}
+
+function buildFullCockpitUrl() {
+  try {
+    if (typeof window === "undefined" || !window || !window.location || !window.location.href) return "/";
+    const parsed = new URL(window.location.href);
+    parsed.searchParams.delete("embed");
+    return parsed.toString();
+  } catch {
+    return "/";
+  }
+}
+
+function syncEmbedPaneChrome() {
+  if (typeof document === "undefined" || !document || !document.documentElement) return;
+  if (isEmbeddedPane()) {
+    document.documentElement.setAttribute("data-embed", EMBED_PANE_VALUE);
+  } else {
+    document.documentElement.removeAttribute("data-embed");
+  }
+  const openFull = typeof document.getElementById === "function" ? document.getElementById("openFullBtn") : null;
+  if (openFull) openFull.href = buildFullCockpitUrl();
+}
+
+function parseCockpitHash(rawHash) {
   const text = String(rawHash || "").replace(/^#/, "").trim();
   if (!text) return null;
   const params = new URLSearchParams(text);
@@ -59,14 +101,17 @@ function syncCockpitHash(projectId, nodeId) {
   const params = new URLSearchParams();
   if (projectId) params.set("project", projectId);
   if (nodeId) params.set("node", nodeId);
+  const search = typeof window !== "undefined" && window && window.location && window.location.search ? window.location.search : "";
   try {
-    history.replaceState(null, "", "#" + params.toString());
+    history.replaceState(null, "", search + "#" + params.toString());
   } catch {
     // Hash mirroring is optional.
   }
+  syncEmbedPaneChrome();
 }
 
 function applyCockpitDeepLink() {
+  syncEmbedPaneChrome();
   const rawHash = typeof window !== "undefined" && window && window.location ? window.location.hash : "";
   const parsed = parseCockpitHash(rawHash);
   if (!parsed) return false;
@@ -81,7 +126,10 @@ function applyCockpitDeepLink() {
       camFocusKey = found.graphKey;
       renderAll(true);
       if (typeof frameCameraOn === "function") frameCameraOn(found.graphKey, false);
-      if (typeof openEntityWindow === "function") openEntityWindow(found.kind, found.sys, found.id, false);
+      if (typeof openEntityWindow === "function") {
+        openEntityWindow(found.kind, found.sys, found.id, false, { dockPane: shouldDockInspectorPane() });
+      }
+      syncEmbedPaneChrome();
       return true;
     }
     if (parsed.project && systems.some(s => s.id === parsed.project)) {
