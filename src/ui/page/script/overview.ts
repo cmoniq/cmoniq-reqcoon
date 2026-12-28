@@ -28,9 +28,9 @@ export const SCRIPT_OVERVIEW = `function renderSystemOverview(sys) {
         </div>
         \${sys.description ? \`<p class="lc-small-print proj-hero-desc">\${esc(sys.description)}</p>\` : ""}
         <div class="proj-meta-pills">
-          <span class="lc-meta-chip proj-meta-chip"><strong>Release</strong> \${esc(relText)}</span>
-          <span class="lc-meta-chip proj-meta-chip"><strong>Version</strong> \${esc(verText)}</span>
-          <span class="lc-meta-chip proj-meta-chip"><strong>Tests</strong> \${linkedTests}/\${sys.srqs.length} reqs</span>
+          <span class="lc-meta-chip proj-meta-chip"><strong>Release</strong><span>\${esc(relText)}</span></span>
+          <span class="lc-meta-chip proj-meta-chip"><strong>Version</strong><span>\${esc(verText)}</span></span>
+          <span class="lc-meta-chip proj-meta-chip"><strong>Tests</strong><span>\${linkedTests}/\${sys.srqs.length} reqs</span></span>
         </div>
       </section>
 

@@ -27,7 +27,7 @@ The developer or an agent runs `reqcoon init`, `update`, `doctor`, `uninstall`, 
 
 ## Basic flow
 
-1. On `init --yes` or `update`, `reqcoon` registers `tools.reqcoon` in `cmoniq-tools.json` including its `pushFunction`, allowing `rizzstructions` to compile and refresh the `reqcoon` rizzplay via `@cmoniq/cmoniq-rizzler` (`SRQ-REQ-092`).
+1. On `reqcoon init --yes` or `reqcoon update`, reqcoon exports a rizzplay push function compiling and writing the `reqcoon` rizzplay into the rizzplay store through `@cmoniq/cmoniq-rizzler` and records `pushFunction` in `tools.reqcoon` of `cmoniq-tools.json`, so rizzstructions can invoke the registered push function of reqcoon to refresh and adopt reqcoon without failing `rizzstructions doctor` (`SRQ-REQ-092`).
 2. On `telemetry` and `feedback`, `reqcoon` keeps network pulses off by default, reports telemetry status in `doctor --json`, sends opt-in daily/uninstall pulses only when enabled, records local usage counts, and clears `installId` when `reqcoon uninstall --purge` removes the last registered Cmoniq tool (`SRQ-REQ-093`).
 
 ## Postcondition
@@ -38,7 +38,7 @@ The developer or an agent runs `reqcoon init`, `update`, `doctor`, `uninstall`, 
 
 | # | Criterion | How it is checked |
 |---|---|---|
-| 1 | `reqcoon` exports its rizzplay push function and records `pushFunction` in `tools.reqcoon` on `init --yes` and `update` | `test/telemetry-cli.test.ts` |
+| 1 | reqcoon exports a rizzplay push function compiling and writing the reqcoon rizzplay through `@cmoniq/cmoniq-rizzler` and records `pushFunction` in `tools.reqcoon` on `reqcoon init --yes` and `reqcoon update` | `test/telemetry-cli.test.ts` |
 | 2 | `reqcoon telemetry`/`feedback`, `doctor --json`, opt-in daily/uninstall pulses, `--purge` cleanup, and local usage counts work with zero network while off | `test/telemetry-cli.test.ts` |
 
 Covered by `SRQ-REQ-092` and `SRQ-REQ-093` in [the system requirements](../system-requirements/reqcoon.md).

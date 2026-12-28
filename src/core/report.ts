@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs"
 import { resolve } from "node:path"
-import { allSemanticAudits, type WorkspaceRecords } from "../records/workspace-records.js"
+import type { WorkspaceRecords } from "../records/workspace-records.js"
 import { buildArtefactTree } from "./artefact-tree.js"
+import { projectAudits } from "./audit-freshness.js"
 import { evaluateElements } from "./element-report.js"
 import { checkMissingProject, checkUcFindings, checkVisionFindings } from "./findings.js"
 import { readTestResultFile } from "./functional-test-results.js"
@@ -197,7 +198,7 @@ export function evaluateSystem(
 
   const orphanCount = reverseImpl.filter((r) => r.orphan).length
   const incidentCount = findings.filter((f) => f.severity === "incident").length
-  const reqoncile = reqoncileReportFor(records, evaluatedSrqs)
+  const reqoncile = reqoncileReportFor(records, manifest.id, evaluatedSrqs)
   const rattorney = rattorneyReportFor(rattorneyData)
   const systemVersion = systemVersionFor(records, manifest.id, manifest.rootDir)
 
@@ -254,6 +255,7 @@ function rattorneyReportFor(data: SystemRattorneyData | undefined): SystemRattor
  */
 function reqoncileReportFor(
   records: WorkspaceRecords | undefined,
+  project: string,
   srqs: readonly EvaluatedSrqNode[],
 ): SystemReqoncileReport | undefined {
   if (!records?.available) return undefined
@@ -269,7 +271,8 @@ function reqoncileReportFor(
     if (audit.verdict === "aligned") alignedCount++
     else driftedCount++
   }
-  const lastAuditAt = allSemanticAudits(records)
+  const requirementIds = new Set(srqs.map((srq) => srq.id))
+  const lastAuditAt = projectAudits(records, project, requirementIds)
     .map((report) => report.auditedAt)
     .sort()
     .at(-1)

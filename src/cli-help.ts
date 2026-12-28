@@ -57,7 +57,7 @@ new verification, state or status line leaves it as it is; a new wording changes
 not hold in "notFound".
 
 "reqcoon test" runs the functional test command of every project that declares one and
-records the result. It is report-only: Reqcoon installs no git hook and blocks no commit.
+records the result. It is report-only: reqcoon installs no git hook and blocks no commit.
 
 "reqcoon search --kind VIS" finds the vision statements of the projects — the tier above
 the product requirements, which say what the project is for. "reqcoon show VIS-<PREFIX>-NNN"
@@ -72,7 +72,7 @@ reached. The Cockpit writes a review, after the login of the developer.
 
 "reqcoon import-reviews" brings the old human reviews into the service: it compares them
 with the records first and writes nothing, until "--apply" is given. A conflict — two
-different reviews of the same requirement — stops the import, and Simon decides.
+different reviews of the same requirement — stops the import, and the developer decides.
 
 "reqcoon config migrate" migrates the configs of a workspace that still carries the TOML
 files of the past: it reads them once, writes the JSON that replaces them, and writes

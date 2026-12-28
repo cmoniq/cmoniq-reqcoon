@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -171,5 +171,17 @@ describe("reqcoon init and reqcoon uninstall lifecycle", () => {
     const againReport = JSON.parse(again.stdout) as { registryRemoved: boolean; removed: string[] }
     assert.equal(againReport.registryRemoved, false)
     assert.deepEqual(againReport.removed, [])
+  })
+
+  it("ships neutral developer wording without hardcoded personal names in CLI help and req-house-style", () => {
+    const help = run(["--help"])
+    assert.equal(help.code, 0, help.stderr)
+    assert.doesNotMatch(help.stdout, /\bSimon\b/)
+    const compiledSkill = readFileSync(
+      fileURLToPath(new URL("../../skills/req-house-style/SKILL.md", import.meta.url)),
+      "utf8",
+    )
+    assert.doesNotMatch(compiledSkill, /\bSimon\b/)
+    assert.doesNotMatch(compiledSkill, /06_agents_working_directory/)
   })
 })

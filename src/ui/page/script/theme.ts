@@ -1,8 +1,8 @@
 /**
- * The theme of the page: the two voices of the sheet.
+ * The theme of the page: Dark-first Ligne Claire default with full Light toggle parity.
  *
- * The theme is the one choice of the reader that the page keeps for him: the
- * stored value wins over the one the system asks for.
+ * First visit opens in Dark mode (`data-theme="dark"`), and toggling switches smoothly
+ * to Light (`data-theme="light"`) and persists the choice in `localStorage`.
  */
 export const SCRIPT_THEME = `const THEME_KEY = "reqcoon:theme";
 
@@ -11,10 +11,6 @@ function readStoredTheme() {
 }
 function storeTheme(theme) {
   try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* a blocked storage must not break the cockpit */ }
-}
-function systemTheme() {
-  if (!window.matchMedia) return "dark";
-  return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
 }
 function applyTheme(theme) {
   const t = theme === "light" ? "light" : "dark";
@@ -28,14 +24,7 @@ function applyTheme(theme) {
 }
 function initTheme() {
   const stored = readStoredTheme();
-  applyTheme(stored === "light" || stored === "dark" ? stored : systemTheme());
-  // The OS keeps its say as long as no manual override is saved.
-  if (window.matchMedia) {
-    const mq = window.matchMedia("(prefers-color-scheme: light)");
-    const onChange = () => { if (!readStoredTheme()) applyTheme(systemTheme()); };
-    if (mq.addEventListener) mq.addEventListener("change", onChange);
-    else if (mq.addListener) mq.addListener(onChange);
-  }
+  applyTheme(stored === "light" ? "light" : "dark");
   const toggle = document.getElementById("themeToggleBtn");
   if (toggle) {
     toggle.addEventListener("click", () => {

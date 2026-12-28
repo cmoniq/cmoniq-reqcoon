@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto"
 import { verifyRecordsPassword } from "../records/access-config.js"
 import type { RecordsPassword } from "../records/access.js"
-import { buildBrandFaviconDataUri, buildBrandLockupSvg } from "./page/brand-marks.js"
+import { buildBrandFaviconDataUri, buildBrandLockupDataUri } from "./page/brand-marks.js"
+import { buildFontFacesCss } from "./fonts.js"
 import { SHARED_STYLES_CSS, TOKENS_CSS } from "./page/styles/tokens.js"
 
 /**
@@ -204,7 +205,7 @@ export function renderCockpitLoginPage(options: {
     : '<p id="message" class="lc-field-problem"></p>'
   const body = options.loggedIn
     ? "<p>You are logged in as the developer.</p>"
-    : `<form id="login" class="lc-sign-in">
+    : `<form id="login" class="login-form">
       <div class="lc-field">
         <label class="lc-field-label" for="user">Name</label>
         <input id="user" class="lc-input" name="user" value="${COCKPIT_USER}" autocomplete="username" />
@@ -217,18 +218,21 @@ export function renderCockpitLoginPage(options: {
     </form>
     ${message}`
   const faviconUri = buildBrandFaviconDataUri("reqcoon", "boxed")
-  const lockupSvg = buildBrandLockupSvg("reqcoon")
-  const heading = lockupSvg
-    ? `<h1 class="login-brand" aria-label="Reqcoon">${lockupSvg}<span class="sr-only">Reqcoon</span></h1>`
-    : `<h1 class="login-brand">Reqcoon</h1>`
+  const darkLockupUri = buildBrandLockupDataUri("reqcoon", "dark")
+  const lightLockupUri = buildBrandLockupDataUri("reqcoon", "light")
+  const heading =
+    darkLockupUri && lightLockupUri
+      ? `<h1 class="lc-sign-in-brand login-brand" aria-label="Reqcoon"><span class="lc-brand-lockup"><img class="lc-brand-lockup-img is-dark" src="${darkLockupUri}" alt="Reqcoon" height="42" /><img class="lc-brand-lockup-img is-light" src="${lightLockupUri}" alt="Reqcoon" height="42" /></span><span class="sr-only">Reqcoon</span></h1>`
+      : `<h1 class="lc-sign-in-brand login-brand">Reqcoon</h1>`
   return `<!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <link rel="icon" type="image/svg+xml" href="${faviconUri}" />
 <title>Reqcoon — Log in</title>
 <style>
+${buildFontFacesCss(true)}
 ${TOKENS_CSS}
 ${SHARED_STYLES_CSS}
 body {
@@ -239,14 +243,14 @@ body {
   padding: 24px;
 }
 .login-card { width: min(24rem, 100%); }
-.login-brand { margin: 0 0 18px; display: flex; align-items: center; }
-.login-brand svg { display: block; height: 48px; width: auto; }
+.login-brand { margin: 0; }
+.login-form { display: grid; gap: var(--space-3); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 #message { margin: 14px 0 0; min-height: 1.2em; }
 </style>
 </head>
 <body>
-<main class="lc-card lc-sign-in login-card">
+<main class="lc-card is-roomy lc-sign-in login-card">
 ${heading}
 ${body}
 </main>

@@ -231,13 +231,43 @@ describe("reqcoon session-audit CLI (SRQ-REQ-095)", () => {
         assert.equal(parsed.record.systemVersionId, snapshot.id, "clean post-land checkout binds systemVersionId")
         assert.equal(parsed.record.codeQuality?.[0]?.fileHash.length, 16)
         assert.equal(parsed.record.auditPhases?.[0]?.auditPhase, "observability")
+
+        // Editing a connected UC file on disk (dirty working tree) prevents binding to the committed snapshot.
+        writeFileSync(
+          join(ws, ".specify/use-cases/UC-CLI-001.md"),
+          "# UC-CLI-001 — Greet user politely\n**Required by:** PRQ-CLI-001\n",
+        )
+        const dirtyUc = await captureRun([
+          "session-audit",
+          "--root",
+          ws,
+          "--project",
+          "demo",
+          "--node",
+          "SRQ-CLI-001",
+          "--result",
+          "aligned",
+          "--confidence",
+          "90",
+          "--evidence",
+          "Checked after uncommitted UC edit.",
+          "--dry-run",
+          "--json",
+        ])
+        assert.equal(dirtyUc.code, 0, dirtyUc.stderr)
+        const dirtyUcJson = JSON.parse(dirtyUc.stdout) as { record: { systemVersionId?: string } }
+        assert.equal(
+          dirtyUcJson.record.systemVersionId,
+          undefined,
+          "uncommitted connected UC edit must not bind to the committed systemVersionId",
+        )
       } finally {
         rmSync(ws, { recursive: true, force: true })
       }
     })
   })
 
-  it("refuses forged nodes, fabricated citations, path traversal, and unauthorized clients loudly", async () => {
+  it("refuses forged nodes, caller systemVersionId, fabricated citations, path traversal, and unauthorized clients loudly", async () => {
     await withNoRemoteRecords(async () => {
       const ws = makeWorkspace()
       try {
@@ -256,6 +286,41 @@ describe("reqcoon session-audit CLI (SRQ-REQ-095)", () => {
         const forged = await captureRun(["session-audit", "--root", ws, "--input", forgedPath])
         assert.equal(forged.code, 2)
         assert.match(forged.stderr, /Field "nodes" cannot be supplied/)
+
+        // Caller-supplied --system-version CLI flag is refused
+        const flagVersion = await captureRun([
+          "session-audit",
+          "--root",
+          ws,
+          "--node",
+          "SRQ-CLI-001",
+          "--result",
+          "aligned",
+          "--confidence",
+          "90",
+          "--evidence",
+          "Attempted version override.",
+          "--system-version",
+          "system-version:forged",
+        ])
+        assert.equal(flagVersion.code, 2)
+        assert.match(flagVersion.stderr, /--system-version/)
+
+        // Caller-supplied systemVersionId in --input JSON is refused
+        const inputVersionPath = join(ws, "input-version.json")
+        writeFileSync(
+          inputVersionPath,
+          JSON.stringify({
+            node: "SRQ-CLI-001",
+            systemVersionId: "system-version:forged",
+            result: "aligned",
+            confidence: 90,
+            evidence: "Attempted JSON version override.",
+          }),
+        )
+        const inputVersion = await captureRun(["session-audit", "--root", ws, "--input", inputVersionPath])
+        assert.equal(inputVersion.code, 2)
+        assert.match(inputVersion.stderr, /Field "systemVersionId" cannot be supplied/)
 
         // Fabricated line citation
         const badQuotePath = join(ws, "bad-quote.json")

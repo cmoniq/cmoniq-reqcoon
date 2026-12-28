@@ -25,6 +25,7 @@ COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist/src ./dist/src
 COPY design-system ./design-system
+COPY assets ./assets
 
 ARG VERSION=0.0.0
 ARG REVISION=unknown

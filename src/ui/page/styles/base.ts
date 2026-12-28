@@ -13,8 +13,13 @@ export const BASE_CSS = `
  */
 export const REQFLECT_CSS = `
   reqflect-srq { display: contents; }
-  #projectStrip:has(> .reqflect-chip) { padding-top: 40px; }
-  #rizzRulesBar:has(> .reqflect-chip) { padding-top: 34px; }
-  #floatingWindowsLayer:not(:has(.float-win)) > .reqflect-chip.reqflect-pinned { display: none; }
-  #floatingWindowsLayer > .reqflect-chip.reqflect-pinned { top: auto; bottom: 12px; left: 12px; }
+  #projectStrip:has(> :is(.lc-overlay-chip, .reqflect-chip)) { padding-top: 44px; }
+  #rizzRulesBar:has(> :is(.lc-overlay-chip, .reqflect-chip)) { padding-top: 40px; }
+  #floatingWindowsLayer:not(:has(.float-win)) > :is(.lc-overlay-chip, .reqflect-chip).reqflect-pinned { display: none; }
+  #floatingWindowsLayer > :is(.lc-overlay-chip, .reqflect-chip).reqflect-pinned { top: auto; bottom: 12px; left: 12px; pointer-events: auto; }
+  #graphViewport > :is(.lc-overlay-chip, .reqflect-chip).reqflect-pinned { top: 8px; left: 8px; z-index: 45; }
+  @media (max-width: 880px) {
+    #graphViewport > :is(.lc-overlay-chip, .reqflect-chip).reqflect-pinned { top: 52px; left: 8px; }
+    #graphViewport:has(> :is(.lc-overlay-chip, .reqflect-chip)) .canvas-header { padding-top: 52px; }
+  }
 `

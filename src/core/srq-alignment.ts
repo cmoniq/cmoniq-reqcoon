@@ -101,15 +101,20 @@ export function evaluateSrq(input: SrqEvaluationInput): SrqEvaluation {
   // Layer 2: the semantic audit, as the service holds it. It speaks about the files it
   // looked at, so an audit of yesterday says nothing about the code of today — the
   // hashes decide whether the verdict still applies.
-  const semanticAudit = auditState(records, raw.id, {
-    srqHash,
-    wording: raw.requirement,
-    termsHash: hashSrqTerms(raw.terms),
-    impl: implHashed.entries,
-    tests: testHashed.entries,
-    docs: docHashed.entries,
-    references: referenceHashed.entries,
-  })
+  const semanticAudit = auditState(
+    records,
+    raw.id,
+    {
+      srqHash,
+      wording: raw.requirement,
+      termsHash: hashSrqTerms(raw.terms),
+      impl: implHashed.entries,
+      tests: testHashed.entries,
+      docs: docHashed.entries,
+      references: referenceHashed.entries,
+    },
+    manifest.id,
+  )
   const layer2Aligned = semanticAudit?.matchesCurrentHashes === true && semanticAudit.verdict === "aligned"
   const layer2Drifted = semanticAudit?.matchesCurrentHashes === true && semanticAudit.verdict === "drifted"
 
@@ -141,13 +146,19 @@ export function evaluateSrq(input: SrqEvaluationInput): SrqEvaluation {
   // The two reviews of this requirement, as the service holds them. The service is the
   // only place a review lives; without it the state is "unavailable", never "unreviewed"
   // — a service that cannot answer must not look like an empty one.
-  const alignmentReview = alignmentReviewState(records, raw.id, {
-    srqHash,
-    implHash: implHashed.combinedHash,
-    testHash: testHashed.combinedHash,
-    docHash: docHashed.combinedHash,
-  }, semanticAudit)
-  const requirementReview = requirementReviewView(records, raw.id, srqHash)
+  const alignmentReview = alignmentReviewState(
+    records,
+    raw.id,
+    {
+      srqHash,
+      implHash: implHashed.combinedHash,
+      testHash: testHashed.combinedHash,
+      docHash: docHashed.combinedHash,
+    },
+    semanticAudit,
+    manifest.id,
+  )
+  const requirementReview = requirementReviewView(records, raw.id, srqHash, manifest.id)
 
   const staleReasons: string[] = []
   let unalignedChangeIncident = false

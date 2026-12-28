@@ -140,23 +140,37 @@ export function buildBrandFaviconDataUri(
 }
 
 /**
- * Loads the standalone vector-path cardstock lockup SVG from `brand-marks/lockups/<slug>.svg`
- * (or returns empty string if unavailable outside the monorepo).
+ * Loads the transparent theme-paired vector lockup SVG from
+ * `brand-marks/lockups/{dark,light}/<slug>.svg` (falling back to the legacy
+ * `brand-marks/lockups/<slug>.svg` or empty string if unavailable outside the monorepo).
  */
-export function buildBrandLockupSvg(slug = "reqcoon"): string {
-  const existing = cachedLockups.get(slug)
+export function buildBrandLockupSvg(slug = "reqcoon", theme: "dark" | "light" = "dark"): string {
+  const key = `${theme}:${slug}`
+  const existing = cachedLockups.get(key)
   if (existing !== undefined) return existing
 
   let svg = ""
   const root = findBrandMarksRootDir()
   if (root) {
-    const filePath = join(root, "lockups", `${slug}.svg`)
-    if (existsSync(filePath)) {
-      svg = readFileSync(filePath, "utf8").trim()
+    const themedPath = join(root, "lockups", theme, `${slug}.svg`)
+    const fallbackPath = join(root, "lockups", `${slug}.svg`)
+    if (existsSync(themedPath)) {
+      svg = readFileSync(themedPath, "utf8").trim()
+    } else if (existsSync(fallbackPath)) {
+      svg = readFileSync(fallbackPath, "utf8").trim()
     }
   }
-  cachedLockups.set(slug, svg)
+  cachedLockups.set(key, svg)
   return svg
+}
+
+/**
+ * Returns a `data:image/svg+xml` URI for the transparent theme-paired lockup SVG,
+ * or empty string when unavailable outside the monorepo.
+ */
+export function buildBrandLockupDataUri(slug = "reqcoon", theme: "dark" | "light" = "dark"): string {
+  const svg = buildBrandLockupSvg(slug, theme)
+  return svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : ""
 }
 
 /**

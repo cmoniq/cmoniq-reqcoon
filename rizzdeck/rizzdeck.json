@@ -6,9 +6,9 @@
     {
       "id": "req-house-style",
       "license": "Apache-2.0",
-      "title": "Simon's House Style for Requirements",
+      "title": "Requirements House Style",
       "description": {
-        "base": "How Simon wants his requirements written and brought to approval - few rows, no rows for principles or the obvious, combined rows, no decision and no other row named in a row, outcome-level VIS, PRQs and epics, rows that name a capability and not its caller, the simplest mechanism, a proposed adjustment when a detail makes the code disproportionately hard, his wording kept, and the draft-and-approve loop. Use whenever a VIS, PRQ, epic, use case or SRQ is written or reviewed for Simon; where it differs from general requirement practice, it wins."
+        "base": "House style for writing requirements and bringing them to approval - few rows, no rows for principles or the obvious, combined rows, no decision and no other row named in a row, outcome-level VIS, PRQs and epics, rows that name a capability and not its caller, the simplest mechanism, a proposed adjustment when a detail makes the code disproportionately hard, the developer's wording kept, and the draft-and-approve loop. Use whenever a VIS, PRQ, epic, use case or SRQ is written or reviewed; where it differs from general requirement practice, it wins."
       },
       "rizzplay": {
         "always": false,
@@ -25,7 +25,7 @@
           }
         ],
         "forms": {
-          "brief": "Write Simon's requirements his way: fewer and combined rows, every row standing alone without a decision or another row named, the exact name repeated instead of any pronoun, the full draft shown for approval before anything enters .specify/.",
+          "brief": "Write requirements in house style: fewer and combined rows, every row standing alone without a decision or another row named, the exact name repeated instead of any pronoun, the full draft shown for approval before anything enters .specify/.",
           "nudge": "Requirements: fewer rows, no pronouns, draft and approve first."
         }
       },

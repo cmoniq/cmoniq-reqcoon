@@ -117,7 +117,7 @@ export const PROJECTS_DRAWER_FLAVORS: ProjectFlavorEntry[] = [
         </div>
         <div data-part="reqcoon.project-instructions" class="strip-rizz" style="padding:6px 4px 2px;">
           <div class="strip-rizz-head"><span class="lc-group-label strip-rizz-title"><span class="lc-diamond-pip rizz-badge-dot"></span>Instructions</span></div>
-          <div class="strip-rizz-scopes"><span class="lc-meta-chip strip-rizz-pill"><strong>develop</strong> rules · 2 sk</span></div>
+          <div class="strip-rizz-scopes"><span class="lc-meta-chip strip-rizz-pill"><strong>develop</strong><span>rules · 2 sk</span></span></div>
         </div>
       </div>`,
   },
@@ -144,13 +144,13 @@ export const PROJECTS_DRAWER_FLAVORS: ProjectFlavorEntry[] = [
     explanation:
       "Shows which always-on rules, skills, and craft domains govern this project. Click any domain chip to open its detailed rules window.",
     anchor: ".strip-rizz",
-    renderMiniSpecimen: () => `<span class="lc-meta-chip strip-rizz-pill"><strong>develop</strong> 2 sk</span>`,
+    renderMiniSpecimen: () => `<span class="lc-meta-chip strip-rizz-pill"><strong>develop</strong><span>2 sk</span></span>`,
     renderSpecimen: () => `
       <div class="strip-rizz" style="width:100%;max-width:250px;margin:0 auto;padding-top:8px;">
         <div class="strip-rizz-head"><span class="lc-group-label strip-rizz-title"><span class="lc-diamond-pip rizz-badge-dot"></span>Instructions</span></div>
         <div class="strip-rizz-scopes">
-          <span class="lc-meta-chip strip-rizz-pill"><strong>develop</strong> rules · 2 sk</span>
-          <span class="lc-meta-chip strip-rizz-pill"><strong>use</strong> 1 sk</span>
+          <span class="lc-meta-chip strip-rizz-pill"><strong>develop</strong><span>rules · 2 sk</span></span>
+          <span class="lc-meta-chip strip-rizz-pill"><strong>use</strong><span>1 sk</span></span>
         </div>
       </div>`,
   },

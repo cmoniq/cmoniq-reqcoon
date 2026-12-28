@@ -1,4 +1,5 @@
 import type { WorkspaceAlignmentReport } from "../core/types.js"
+import { buildFontFacesCss } from "./fonts.js"
 import { INFO_GALLERY_CSS } from "./info-gallery.js"
 import { buildBrandFaviconDataUri } from "./page/brand-marks.js"
 import { pageMarkup } from "./page/markup.js"
@@ -54,16 +55,14 @@ export function renderCockpitHtml(
   const zones = opts?.reqflect?.zones ?? {}
 
   return `<!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <link rel="icon" type="image/svg+xml" href="${buildBrandFaviconDataUri("reqcoon", "boxed")}" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;700&family=Lexend:wght@400;500;600;700&family=Space+Grotesk:wght@700&display=swap" />
 <title>Reqcoon</title>
 <style>
+${buildFontFacesCss(liveMode)}
 ${pageStyles(INFO_GALLERY_CSS, Object.keys(zones).length > 0)}</style>
 </head>
 <body>

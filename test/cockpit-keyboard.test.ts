@@ -44,7 +44,7 @@ test("the keyboard reaches everything: a window takes the focus and the camera f
     // its content and the stage asks for a definite height, because a
     // percentage height does not resolve against a min-height in Chromium.
     assert.match(html, /\.left-col \{ height: auto; min-height: 0; \}/)
-    assert.match(html, /\.stage-body \{ flex: 1 0 auto; height: 58vh; min-height: 320px; \}/)
+    assert.match(html, /\.stage-body \{ flex: 1 0 auto; height: calc\(100dvh - var\(--top-bar-h, 52px\)\); min-height: 320px; \}/)
 
     // The client script still compiles: a stray backtick would kill the page.
     assert.doesNotThrow(() => new vm.Script(script))

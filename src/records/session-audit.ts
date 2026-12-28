@@ -1,9 +1,21 @@
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { isAbsolute, relative, resolve } from "node:path"
-import { sha256Content } from "../core/hash.js"
+import { hashNodeContent, sha256Content } from "../core/hash.js"
 import type { SystemAlignmentReport } from "../core/types.js"
+import {
+  GitReadError,
+  readFileAtCommit,
+  readTextAtCommit,
+  resolveCommitSha,
+  resolveRepositoryRoot,
+} from "./git.js"
 import { expectedRecordId, RECORDS_SCHEMA_VERSION } from "./model.js"
-import type { RecordsAuditDifference, RecordsSessionAuditRecord } from "./model.js"
+import type {
+  RecordsAuditDifference,
+  RecordsAuditNode,
+  RecordsSessionAuditRecord,
+  RecordsSystemVersionRecord,
+} from "./model.js"
 import type {
   RecordsAgenticRequirementReview,
   RecordsAuditPhaseReview,
@@ -11,8 +23,8 @@ import type {
 } from "./review-model.js"
 import {
   collectAuditChainNodes,
+  findChainArtefactFile,
   resolveAuditStartNode,
-  resolveMatchingSystemVersionId,
 } from "./session-audit-nodes.js"
 import { validateRecordsRecord } from "./validation.js"
 import type { WorkspaceRecords } from "./workspace-records.js"
@@ -20,7 +32,6 @@ import type { WorkspaceRecords } from "./workspace-records.js"
 export {
   collectAuditChainNodes,
   resolveAuditStartNode,
-  resolveMatchingSystemVersionId,
   type AuditStartNodeKind,
   type ResolvedAuditStartNode,
 } from "./session-audit-nodes.js"
@@ -132,6 +143,156 @@ function verifyAuditPhaseReviews(
   return reviews
 }
 
+interface VersionGitContext {
+  readonly repoRoot: string
+  readonly commit: string
+}
+
+type VersionBindingCheck = { readonly ok: true } | { readonly ok: false; readonly reason: string }
+
+function resolveVersionGitContext(
+  system: SystemAlignmentReport,
+  version: RecordsSystemVersionRecord,
+): VersionGitContext | undefined {
+  try {
+    const repoRoot = resolveRepositoryRoot(system.rootDir)
+    const headSha = resolveCommitSha(system.rootDir, "HEAD")
+    if (version.commits.some((entry) => entry.commit === headSha)) {
+      return { repoRoot, commit: headSha }
+    }
+    for (const entry of version.commits) {
+      try {
+        return { repoRoot, commit: resolveCommitSha(system.rootDir, entry.commit) }
+      } catch (err) {
+        if (!(err instanceof GitReadError)) throw err
+      }
+    }
+    return undefined
+  } catch (err) {
+    if (err instanceof GitReadError) return undefined
+    throw err
+  }
+}
+
+function committedNodeHash(
+  system: SystemAlignmentReport,
+  nodeId: string,
+  relFile: string,
+  gitCtx: VersionGitContext,
+): string | undefined {
+  const repoRel = relative(gitCtx.repoRoot, resolve(system.rootDir, relFile)).replace(/\\/g, "/")
+  if (repoRel === "" || repoRel.startsWith("../") || repoRel === "..") return undefined
+  try {
+    if (nodeId.startsWith("VIS-") || nodeId.startsWith("PRQ-")) {
+      return hashNodeContent(readTextAtCommit(gitCtx.repoRoot, gitCtx.commit, repoRel))
+    }
+    return sha256Content(readFileAtCommit(gitCtx.repoRoot, gitCtx.commit, repoRel))
+  } catch (err) {
+    if (err instanceof GitReadError) return undefined
+    throw err
+  }
+}
+
+function versionMatchesAuditedNodes(
+  version: RecordsSystemVersionRecord,
+  system: SystemAlignmentReport,
+  nodes: readonly RecordsAuditNode[],
+  requireGitForNonSnapshotted: boolean,
+): VersionBindingCheck {
+  const snapshotNodes = version.snapshot?.nodes
+  if (!snapshotNodes || snapshotNodes.length === 0) {
+    return { ok: false, reason: "version snapshot holds no nodes" }
+  }
+  const byId = new Map(snapshotNodes.map((n) => [n.id, n]))
+  let gitResolved = false
+  let gitCtx: VersionGitContext | undefined
+  let matchedAny = false
+
+  for (const node of nodes) {
+    const exact = byId.get(node.id)
+    if (exact) {
+      if (exact.hash !== node.hash) {
+        return { ok: false, reason: `node "${node.id}" hash does not match stored snapshot` }
+      }
+      matchedAny = true
+      continue
+    }
+    if (node.kind === "requirement") {
+      if (node.id.startsWith("SRQ-")) {
+        return { ok: false, reason: `node "${node.id}" is absent from stored snapshot` }
+      }
+      const relFile = findChainArtefactFile(system, node.id)
+      if (!relFile) return { ok: false, reason: `connected node "${node.id}" has no source file` }
+      if (!gitResolved) {
+        gitCtx = resolveVersionGitContext(system, version)
+        gitResolved = true
+      }
+      if (gitCtx) {
+        if (committedNodeHash(system, node.id, relFile, gitCtx) !== node.hash) {
+          return { ok: false, reason: `connected node "${node.id}" on disk does not match committed version` }
+        }
+        continue
+      }
+      const isNonSnapshottedChain = node.id.startsWith("UC-") || node.id.startsWith("EPI-")
+      if (!isNonSnapshottedChain || requireGitForNonSnapshotted) {
+        return { ok: false, reason: `node "${node.id}" is absent from stored snapshot` }
+      }
+      continue
+    }
+    const suffix = `/${node.id}`
+    const suffixMatches = snapshotNodes.filter((n) => n.id.endsWith(suffix))
+    if (suffixMatches.length !== 1 || suffixMatches[0]!.hash !== node.hash) {
+      return { ok: false, reason: `file node "${node.id}" does not match stored snapshot` }
+    }
+    matchedAny = true
+  }
+  return matchedAny ? { ok: true } : { ok: false, reason: "no audited nodes matched stored snapshot" }
+}
+
+/**
+ * Bind `systemVersionId` automatically only when the checkout matches a stored system
+ * version AND every snapshotted and committed chain node matches that version.
+ */
+export function resolveMatchingSystemVersionId(
+  records: WorkspaceRecords | undefined,
+  system: SystemAlignmentReport,
+  nodes: readonly RecordsAuditNode[],
+): string | undefined {
+  if (!records?.available || system.systemVersion?.matchesCheckout !== true) return undefined
+  const version = records.systemVersions.find(
+    (entry) => entry.id === system.systemVersion?.id && entry.system === system.id,
+  )
+  if (!version) return undefined
+  return versionMatchesAuditedNodes(version, system, nodes, true).ok ? version.id : undefined
+}
+
+function validateSystemVersionBinding(
+  records: WorkspaceRecords | undefined,
+  system: SystemAlignmentReport,
+  nodes: readonly RecordsAuditNode[],
+  systemVersionId: string,
+): VersionBindingCheck {
+  const version = records?.available
+    ? records.systemVersions.find((entry) => entry.id === systemVersionId)
+    : undefined
+  if (!version) {
+    return {
+      ok: false,
+      reason: `systemVersionId "${systemVersionId}" was not found in stored system versions for project "${system.id}".`,
+    }
+  }
+  if (version.system !== system.id) {
+    return {
+      ok: false,
+      reason: `systemVersionId "${systemVersionId}" belongs to project "${version.system}", not "${system.id}".`,
+    }
+  }
+  const match = versionMatchesAuditedNodes(version, system, nodes, false)
+  return match.ok
+    ? { ok: true }
+    : { ok: false, reason: `systemVersionId "${systemVersionId}" does not match the audited nodes (${match.reason}).` }
+}
+
 /** Build and validate a deterministic, content-addressed `session-audit` record. */
 export function buildSessionAuditRecord(input: SessionAuditBuildInput): RecordsSessionAuditRecord {
   const start = resolveAuditStartNode(input.system, input.startNode)
@@ -147,8 +308,21 @@ export function buildSessionAuditRecord(input: SessionAuditBuildInput): RecordsS
   const auditPhases = input.auditPhases
     ? verifyAuditPhaseReviews(input.system.rootDir, input.auditPhases)
     : undefined
-  const systemVersionId =
-    input.systemVersionId ?? resolveMatchingSystemVersionId(input.records, input.system, nodes)
+  let systemVersionId: string | undefined
+  if (input.systemVersionId !== undefined) {
+    const binding = validateSystemVersionBinding(
+      input.records,
+      input.system,
+      nodes,
+      input.systemVersionId,
+    )
+    if (!binding.ok) {
+      throw new SessionAuditError(binding.reason)
+    }
+    systemVersionId = input.systemVersionId
+  } else {
+    systemVersionId = resolveMatchingSystemVersionId(input.records, input.system, nodes)
+  }
 
   const content = {
     schemaVersion: RECORDS_SCHEMA_VERSION,

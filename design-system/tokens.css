@@ -305,8 +305,8 @@
 
 :root,
 :root[data-theme="dark"] {
-  --paper-mine: #B5ACE2;
-  --paper-friend: #E6DDC9;
+  --paper-mine: #E2DDFC;
+  --paper-friend: #FBF7EE;
   --paper-line: #0B0A09;
   --room-ink: #12110E;
   --room-edge: #544E44;
@@ -316,8 +316,8 @@
 }
 
 :root[data-theme="light"] {
-  --paper-mine: #CFC9F1;
-  --paper-friend: #FFFDF6;
+  --paper-mine: #EAE6FD;
+  --paper-friend: #FFFFFF;
   --paper-line: #23201B;
   --room-ink: #26231F;
   --room-edge: #23201B;

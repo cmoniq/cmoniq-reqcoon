@@ -30,6 +30,15 @@ test("Topology Cockpit server serves HTML, exposes live JSON report, enforces CS
     const html = await (await fetch(`${server.url}/`)).text()
     assert.match(html, /Reqcoon/)
     assert.match(html, /SRQ-DEM-001/)
+    assert.doesNotMatch(html, /fonts\.googleapis\.com|fonts\.gstatic\.com/)
+
+    // Self-hosted SIL OFL fonts serve locally over loopback with zero external CDN fetches.
+    const fontRes = await fetch(`${server.url}/fonts/lexend.woff2`)
+    assert.equal(fontRes.status, 200)
+    assert.equal(fontRes.headers.get("content-type"), "font/woff2")
+    assert.ok((await fontRes.arrayBuffer()).byteLength > 1024)
+    const missingFont = await fetch(`${server.url}/fonts/unknown.woff2`)
+    assert.equal(missingFont.status, 404)
 
     const rep1 = (await (await fetch(`${server.url}/api/report`)).json()) as ReturnType<typeof evaluateWorkspace>
     assert.equal(rep1.systems[0]!.srqs[0]!.alignmentState, "stale")

@@ -1,14 +1,14 @@
 ---
 name: "req-house-style"
-description: "How Simon wants his requirements written and brought to approval - few rows, no rows for principles or the obvious, combined rows, no decision and no other row named in a row, outcome-level VIS, PRQs and epics, rows that name a capability and not its caller, the simplest mechanism, a proposed adjustment when a detail makes the code disproportionately hard, his wording kept, and the draft-and-approve loop. Use whenever a VIS, PRQ, epic, use case or SRQ is written or reviewed for Simon; where it differs from general requirement practice, it wins."
+description: "House style for writing requirements and bringing them to approval - few rows, no rows for principles or the obvious, combined rows, no decision and no other row named in a row, outcome-level VIS, PRQs and epics, rows that name a capability and not its caller, the simplest mechanism, a proposed adjustment when a detail makes the code disproportionately hard, the developer's wording kept, and the draft-and-approve loop. Use whenever a VIS, PRQ, epic, use case or SRQ is written or reviewed; where it differs from general requirement practice, it wins."
 license: "Apache-2.0"
 ---
 
-# Simon's House Style for Requirements
+# Requirements House Style
 
 ## Intro
 
-Simon's own rules for requirements (PRQ, epic, use case and SRQ). Where they differ from general
+House rules for requirements (PRQ, epic, use case and SRQ). Where they differ from general
 requirement practice (INCOSE, EARS, ISO 29148), these rules win.
 
 ## 1. Fewer rows
@@ -17,7 +17,7 @@ A row costs upkeep: a state in reqcoon, a test, an audit, a line in every review
 it says something that a developer would otherwise get wrong. There is no row for:
 
 - **A development principle**, a behaviour that every tool must have anyway, such as handling a failed model
-  call gracefully. Do not move it to a shared intent or into the conventions either, unless Simon asks.
+  call gracefully. Do not move it to a shared intent or into the conventions either, unless the developer asks.
 - **The obvious**: "reqoncile shall show a node as not audited until an audit of that node succeeds".
 - **A feature that is taken away**: the code change belongs in the plan.
 - **A general failure case of a tool**: "IF quotapus gives no answer, THEN reqoncile shall report the node as
@@ -40,7 +40,7 @@ Name classes consistently across a set:
 
 - **Open class (new members may come):** name the class (*"every supported language"*) and explain members in the Terms table.
 - **Subset of a class:** name the exact items (*"FEAT, CHANGE, CLEAN or FIX"*, exact folders/files).
-- **Closed class (high confidence members won't change):** name every member (*"every skill file and the rizzplay"*). Simon may decide otherwise.
+- **Closed class (high confidence members won't change):** name every member (*"every skill file and the rizzplay"*). The developer may decide otherwise.
 
 A combined row still keeps one subject, one main verb, and one response; never combine obligations that lack a shared rule.
 
@@ -65,22 +65,22 @@ below the table) stay.
 - Write "WHEN quotapus is asked for X, quotapus shall answer with Y": the system and its answer are the subject.
   Who asks belongs in the reasons, not in the row.
 - Do not add the opposite restriction either ("only tools may ask"). A restriction is a row of its own and needs
-  a reason that Simon gave.
+  a reason that the developer gave.
 
 ## 5. The simplest mechanism that holds today
 
 - Before you put a mechanism into a row (tokens, prices, budgets, a second process), ask what it protects today
   and what the simpler form loses.
-- When Simon defers a concern, record it as a deferred task (chain `deferred`, status `blocked`) and as a
+- When the developer defers a concern, record it as a deferred task (chain `deferred`, status `blocked`) and as a
   "Deferred" line in the scope of the PRQ. Do not keep a weaker row "for later".
-- Offer an option that costs effort as a row marked *(optional)* with a short estimate of the effort. Simon
+- Offer an option that costs effort as a row marked *(optional)* with a short estimate of the effort. The developer
   decides in or out.
 - **When a detail of a requirement makes the implementation disproportionately hard, propose an adjustment to
   the requirement instead of forging ahead with complex code.** This applies when the difficulty comes from an
   arbitrary constraint (a naming convention, a format, a timing), not from the problem itself. Explain why the
   adjustment clearly simplifies the implementation and hardly alters the requirement, and state any
   trade-off. Example: a shell cannot export a variable named
-  `cmon-trace`, so propose `cmon_trace` for the environment variable. When in doubt, ask Simon first.
+  `cmon-trace`, so propose `cmon_trace` for the environment variable. When in doubt, ask the developer first.
 
 ## 6. Wording
 
@@ -92,28 +92,28 @@ below the table) stay.
   ✅ *"… and WHILE reqcoon is not registered in the registry of Cmoniq tools"*
 - **Tool names are lowercase** (quotapus, reqcoon), also at the start of a
   sentence.
-- **Simon's own words stay verbatim** in quotes and rationale, spelling included. When Simon's wording becomes the
+- **The developer's own words stay verbatim** in quotes and rationale, spelling included. When the developer's wording becomes the
   text of a requirement, correct only the spelling and say that you did.
 - **Neutral pronouns.** The developer is "the developer", never "he" or "his".
 - **Plain words and shared ontology.** Prefer "the room left" to "quota headroom". Record every shared domain term or ambiguous word in `.reqcoon/ontology.json` (`reqcoon ontology
   --check`) instead of a separate glossary; a term that is local to one document stays in the terms table of
   its page.
-- **The rows say what Simon wants, also when it is not built.** A new row is `open`; its verification says
+- **The rows say what the developer wants, also when it is not built.** A new row is `open`; its verification says
   "Test — still to be written" and what happens today.
 
 ## 7. The draft-and-approve loop
 
-1. Write the draft in `06_agents_working_directory/process-review/drafts/<topic>-requirements-v<N>.md`,
+1. Write the draft in a scratch or review draft path (e.g. `process-review/drafts/<topic>-requirements-v<N>.md`),
    marked **Not approved**. Nothing goes into `.specify/` before approval.
-2. Check every row before Simon sees it: one obligation, verifiable, the actor named, no vague
+2. Check every row before the developer sees it: one obligation, verifiable, the actor named, no vague
    word, no escape clause, no pronoun, and every rule of this skill.
-3. Show **the full set in the reply**, not a summary: Simon reads and approves in the terminal. Number every
+3. Show **the full set in the reply**, not a summary: the developer reads and approves in the terminal. Number every
    row; after a rework add a column *Was* that maps each new row to the old ones.
-4. Put the open questions last, numbered, each with your recommendation, so that Simon can answer
+4. Put the open questions last, numbered, each with your recommendation, so that the developer can answer
    "1. in! 2. leave it unwritten 3. approve!".
-5. Apply Simon's answers in a new version (v<N+1>) and quote the answer at the top of it for each change.
+5. Apply the developer's answers in a new version (v<N+1>) and quote the answer at the top of it for each change.
 6. After the approval, write the rows exactly as approved, through a worktree, with the page marked
-   `draft_state: ai-generated` until Simon has reviewed the page itself. Apply a correction from the approval
+   `draft_state: ai-generated` until the developer has reviewed the page itself. Apply a correction from the approval
    before writing; the rest is not reworded.
 
 > [!WARNING]

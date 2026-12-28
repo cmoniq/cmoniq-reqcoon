@@ -48,7 +48,7 @@ function syncTopBarHeight() {
   const vp = document.getElementById("graphViewport");
   let dragging = false, moved = false, sx = 0, sy = 0, ox = 0, oy = 0;
   vp.addEventListener("mousedown", (e) => {
-    if (e.target.closest(".canvas-lockup-host, .canvas-filters-toggle-row button, .canvas-filters .chip, .tier-col-head, .cam-hud, .cam-dir-guide, .reqflect-chip, .reqflect-popover")) return;
+    if (e.target.closest(".canvas-lockup-host, .canvas-filters-toggle-row button, .canvas-filters .chip, .tier-col-head, .cam-hud, .cam-dir-guide, .lc-overlay-chip, .reqflect-chip, .reqflect-popover, .reqflect-popover-layout")) return;
     if (e.target.closest(".node-open, .full-graph-btn")) return;
     if (cam.scale <= 1.05 && e.target.closest(".node-card")) return;
     stopCameraAnim();
@@ -74,7 +74,7 @@ function syncTopBarHeight() {
   });
   vp.addEventListener("click", (e) => {
     if (moved) return;
-    if (e.target.closest(".canvas-lockup-host, .canvas-filters-toggle-row button, .canvas-filters .chip, .tier-col-head, .cam-hud, .cam-dir-guide, .reqflect-chip, .reqflect-popover")) return;
+    if (e.target.closest(".canvas-lockup-host, .canvas-filters-toggle-row button, .canvas-filters .chip, .tier-col-head, .cam-hud, .cam-dir-guide, .lc-overlay-chip, .reqflect-chip, .reqflect-popover, .reqflect-popover-layout")) return;
     if (!e.target.closest(".node-card, .node-open, .full-graph-btn") && selectedNode) {
       const prevAnchor = lastGraphModel && lastGraphModel.nodes.get(selectedNode.graphKey);
       clickAnchorPos = prevAnchor ? { key: selectedNode.graphKey, x: prevAnchor.x, y: prevAnchor.y } : null;

@@ -25,6 +25,10 @@ const WORKER_FILE_NAME = "reqcoon-landing-audits.worker.json"
 const STATE_LOCK_STALE_MS = 10_000
 const STATE_LOCK_RETRY_MS = 15
 const STATE_LOCK_MAX_ATTEMPTS = 250
+/** Hard outer cap (ms) on one `records-cli test` subprocess so a wedged suite cannot stall the queue. */
+const TEST_RECORD_SUBPROCESS_TIMEOUT_MS = 10 * 60 * 1000
+/** Hard outer cap (ms) on one `reqoncile plan-audits` subprocess so a wedged planner cannot stall the queue. */
+const PLAN_AUDITS_SUBPROCESS_TIMEOUT_MS = 10 * 60 * 1000
 
 export interface LandingAuditJob {
   readonly from: string
@@ -228,7 +232,12 @@ export function drainLandingAuditQueue(stateDir: string): void {
             "--commit",
             job.to,
           ],
-          { cwd: job.workspaceRoot, stdio: "ignore" },
+          {
+            cwd: job.workspaceRoot,
+            stdio: "ignore",
+            timeout: TEST_RECORD_SUBPROCESS_TIMEOUT_MS,
+            killSignal: "SIGKILL",
+          },
         )
       }
       if (job.runAudits !== false) {
@@ -249,7 +258,12 @@ export function drainLandingAuditQueue(stateDir: string): void {
                 job.workspaceRoot,
                 "--plan-batch",
               ],
-              { cwd: job.workspaceRoot, stdio: "ignore" },
+              {
+                cwd: job.workspaceRoot,
+                stdio: "ignore",
+                timeout: PLAN_AUDITS_SUBPROCESS_TIMEOUT_MS,
+                killSignal: "SIGKILL",
+              },
             )
           }
         } else {
@@ -266,7 +280,12 @@ export function drainLandingAuditQueue(stateDir: string): void {
               job.workspaceRoot,
               "--plan-batch",
             ],
-            { cwd: job.workspaceRoot, stdio: "ignore" },
+            {
+              cwd: job.workspaceRoot,
+              stdio: "ignore",
+              timeout: PLAN_AUDITS_SUBPROCESS_TIMEOUT_MS,
+              killSignal: "SIGKILL",
+            },
           )
         }
       }

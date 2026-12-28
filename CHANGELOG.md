@@ -2,6 +2,23 @@
 
 All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
+## 0.9.2 - 2026-12-28
+
+### fixed
+
+- enforce strict systemVersionId validation and committed UC/EPI chain checks (SRQ-REQ-095)
+- fix 375px reqflect/HUD/Filters collisions, self-host fonts, and default to Dark (SRQ-REQ-032, SRQ-HRN-109)
+- center Projects drawer cleanly inside viewport and enforce 44px pull-tab on narrow screens (SRQ-REQ-032, SRQ-HRN-109)
+- filter Cockpit semantic audits and reviews by project (SRQ-REQ-008, SRQ-REQ-095)
+- prevent session-audit stand-ins from masking current automated audit-reports (SRQ-REQ-008, SRQ-REQ-095)
+- kill test process group on timeout and bound landing-audits worker subprocesses (SRQ-REQ-057, SRQ-REQ-080, SRQ-HRN-111)
+- remove personal name and private path from CLI help and req-house-style rizzdeck (UC-REQ-001)
+
+### Documentation
+
+- document session-audit tables, local SQLite/outbox contract, and snapshot node kinds (SRQ-REQ-095, SRQ-REQ-080, SRQ-REQ-064)
+- document current audit-report precedence in records-service.md (SRQ-REQ-008, SRQ-REQ-095)
+
 ## 0.9.1 - 2026-12-27
 
 ### Fixed

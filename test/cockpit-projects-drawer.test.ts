@@ -16,9 +16,12 @@ test("the projects drawer hangs from the top edge and docks the rizzstructions r
   try {
     const html = renderCockpitHtml(evaluateWorkspace(dir))
 
-    // The drawer is centred and spans wide so every project plaque and brand mark stays readable.
+    // The drawer is centred via inset/auto-margin without fighting .lc-drawer-shell.edge-top transforms,
+    // and enforces >= 44px pull-tab touch height below 880px.
     assert.match(html, /id="projectsDrawer"/)
     assert.match(html, /min\(96vw, 1560px\)/)
+    assert.match(html, /\.projects-drawer-shell \{[^}]*left: 0; right: 0; margin-inline: auto;/)
+    assert.match(html, /\.lc-drawer-shell\.edge-top \.projects-tab \{[^}]*min-height: 44px;/)
     assert.match(html, /id="drawerBackdrop"/)
     assert.match(html, /id="projectsDrawerBtn"[^>]*aria-expanded="false"/)
 

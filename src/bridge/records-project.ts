@@ -265,7 +265,7 @@ function requirementStates(
         .map((link) => byId.get(link))
         .filter((linked): linked is RecordsSnapshotNode => linked !== undefined)
         .map((linked) => ({ path: linked.id, kind: linked.kind, hash: linked.hash }))
-      const audit = newestAudit(audits, node.id)
+      const audit = newestAudit(audits, node.id, { node, byId, systemVersions })
       const review = newestReview(reviews, node.id)
       return {
         id: node.id,

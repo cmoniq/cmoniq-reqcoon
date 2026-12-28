@@ -8,7 +8,7 @@ export function renderShellCss(galleryCss: string): string {
   .top-bar { position: relative; z-index: 90; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "left right"; }
   .top-zone { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
   .top-zone-left { grid-area: left; justify-content: flex-start; flex-wrap: wrap; }
-  .top-zone-right { grid-area: right; justify-self: end; }
+  .top-zone-right { grid-area: right; justify-self: end; flex-wrap: wrap; max-width: 100%; }
   .brand-cluster { display: inline-flex; align-items: center; gap: var(--space-3); flex: 0 0 auto; }
   .spacer { flex: 1; }
   .top-tools { position: relative; display: flex; align-items: center; gap: var(--space-2); flex: 0 0 auto; flex-wrap: wrap; }
@@ -29,7 +29,7 @@ export function renderShellCss(galleryCss: string): string {
   .file-mode-bar { display: flex; gap: var(--space-1); align-items: center; flex-wrap: wrap; }
   .filters-foot { display: flex; justify-content: flex-end; padding-top: var(--space-2); }
   .filters-foot .chip[hidden], .chip[hidden] { display: none; }
-  .ext-bar { display: flex; align-items: center; gap: var(--space-2); }
+  .ext-bar { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
   .ext-bar[hidden] { display: none; }
 ${galleryCss}
   .left-col { display: flex; flex-direction: column; flex: 1 1 auto; height: 100%; min-width: 0; min-height: 0; }

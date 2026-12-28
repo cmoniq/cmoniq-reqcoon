@@ -4,6 +4,7 @@ import type {
   RecordsHumanRequirementReviewRecord,
 } from "../records/review-model.js"
 import { allSemanticAudits, type WorkspaceRecords } from "../records/workspace-records.js"
+import { projectAudits, selectSemanticAudit } from "./audit-freshness.js"
 import { combineFileHashes, hashArtefactText } from "./hash.js"
 import { humanAlignmentReviewState, type RequirementAudit } from "./records-state.js"
 import type { FileHashEntry, HumanReviewRecord, HumanReviewStatus } from "./types.js"
@@ -105,12 +106,13 @@ export function requirementReviewView(
   records: WorkspaceRecords | undefined,
   targetId: string,
   currentHash: string,
+  project?: string,
 ): RequirementReviewView {
   if (!records?.available) {
     return { human: "unavailable", agentic: "unaudited", state: "unavailable", stale: false }
   }
-  const human = humanRequirementReviewState(records, targetId)
-  const agentic = agenticRequirementReviewState(records, targetId)
+  const human = humanRequirementReviewState(records, targetId, project)
+  const agentic = agenticRequirementReviewState(records, targetId, currentHash, project)
   const state: RequirementReviewState =
     human.status === "accepted" || human.status === "disputed"
       ? human.status
@@ -131,8 +133,9 @@ export function requirementReviewView(
 function humanRequirementReviewState(
   records: WorkspaceRecords,
   targetId: string,
+  project?: string,
 ): { status: RequirementReviewStatus; review?: RequirementReviewRecord } {
-  const record = newestRequirementReview(records.requirementReviews, targetId)
+  const record = newestRequirementReview(records.requirementReviews, targetId, project)
   if (!record) return { status: "unreviewed" }
   const review: RequirementReviewRecord = {
     status: record.status,
@@ -153,18 +156,20 @@ function humanRequirementReviewState(
 function agenticRequirementReviewState(
   records: WorkspaceRecords,
   targetId: string,
+  currentHash: string,
+  project?: string,
 ): { status: AgenticRequirementReviewStatus; review?: RecordsAgenticRequirementReview } {
-  let newest: RecordsAgenticRequirementReview | undefined
-  let newestAt = ""
-  for (const report of allSemanticAudits(records)) {
-    if (!report.requirementReview) continue
-    if (!coversTarget(report, targetId)) continue
-    if (newestAt && report.auditedAt <= newestAt) continue
-    newest = report.requirementReview
-    newestAt = report.auditedAt
-  }
-  if (!newest) return { status: "unaudited" }
-  return { status: newest.verdict, review: newest }
+  const audits =
+    project !== undefined
+      ? projectAudits(records, project, new Set([targetId]))
+      : allSemanticAudits(records)
+  const selected = selectSemanticAudit(
+    audits,
+    (report) => report.requirementReview !== undefined && coversTarget(report, targetId),
+    (report) => report.nodes.some((node) => node.id === targetId && node.hash === currentHash),
+  )?.requirementReview
+  if (!selected) return { status: "unaudited" }
+  return { status: selected.verdict, review: selected }
 }
 
 /** Inputs for judging whether a human alignment review is outdated (SRQ-REQ-045). */
@@ -225,13 +230,18 @@ export function alignmentReviewState(
   srqId: string,
   current: { srqHash: string; implHash: string; testHash: string; docHash: string },
   audit: RequirementAudit | undefined,
+  project?: string,
 ): AlignmentReviewView {
-  const human = humanAlignmentReviewState(records, srqId)
+  const human = humanAlignmentReviewState(records, srqId, project)
   const stale = human.review
     ? isHumanAlignmentReviewOutdated({
         review: human.review,
         current,
-        audits: records ? allSemanticAudits(records) : [],
+        audits: records
+          ? project !== undefined
+            ? projectAudits(records, project, new Set([srqId]))
+            : allSemanticAudits(records)
+          : [],
         srqId,
       })
     : false
@@ -264,8 +274,9 @@ export function artefactRequirementReview(
   targetId: string,
   rootDir: string,
   file: string,
+  project?: string,
 ): RequirementReviewView {
-  return requirementReviewView(records, targetId, hashArtefactText(rootDir, file))
+  return requirementReviewView(records, targetId, hashArtefactText(rootDir, file), project)
 }
 
 /**
@@ -277,10 +288,12 @@ export function artefactRequirementReview(
 function newestRequirementReview(
   reviews: readonly RecordsHumanRequirementReviewRecord[],
   targetId: string,
+  project?: string,
 ): RecordsHumanRequirementReviewRecord | undefined {
   let newest: RecordsHumanRequirementReviewRecord | undefined
   for (const review of reviews) {
     if (review.srq !== targetId) continue
+    if (project !== undefined && review.system !== project) continue
     if (!newest || review.reviewedAt >= newest.reviewedAt) newest = review
   }
   return newest

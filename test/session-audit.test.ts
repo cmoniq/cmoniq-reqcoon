@@ -285,6 +285,7 @@ describe("session-audit record model, storage, and stand-in semantics (SRQ-REQ-0
     try {
       const baseReport = evaluateSystem(fx.manifest, fx.dir)
       const srq = baseReport.srqs[0]!
+      const prq = baseReport.prqs[0]!
       const versionBase = {
         schemaVersion: RECORDS_SCHEMA_VERSION,
         kind: "system-version" as const,
@@ -293,6 +294,7 @@ describe("session-audit record model, storage, and stand-in semantics (SRQ-REQ-0
         committedAt: "2026-12-27T17:00:00.000Z",
         snapshot: {
           nodes: [
+            { id: "PRQ-ALP-001", kind: "prq", hash: prq.contentHash },
             {
               id: "SRQ-ALP-001",
               kind: "requirement",
@@ -318,6 +320,7 @@ describe("session-audit record model, storage, and stand-in semantics (SRQ-REQ-0
         auditor: "antigravity",
         auditedAt: "2026-12-27T18:10:00.000Z",
         systemVersionId: version.id,
+        records: { ...emptyRecords(), systemVersions: [version] },
       })
       const records = { ...emptyRecords(), systemVersions: [version], sessionAudits: [sessionAudit] }
       const bridgeOpts = { workspaceRoot: fx.dir, records, allowProjects: ["alpha"] }
@@ -341,6 +344,296 @@ describe("session-audit record model, storage, and stand-in semantics (SRQ-REQ-0
       assert.equal(view.sessionAudits.length, 1)
       assert.ok(!view.missing.includes("no audit report for SRQ-ALP-001"))
       assert.match(renderVersionView(view), /session audits \(1\):/)
+    } finally {
+      rmSync(fx.dir, { recursive: true, force: true })
+    }
+  })
+
+  it("never lets a newer session-audit mask a current automated audit-report on unchanged artefacts (SRQ-REQ-008, SRQ-REQ-095)", () => {
+    const fx = setupFixture()
+    try {
+      const baseReport = evaluateSystem(fx.manifest, fx.dir)
+      const srq = baseReport.srqs[0]!
+      const prq = baseReport.prqs[0]!
+      const versionBase = {
+        schemaVersion: RECORDS_SCHEMA_VERSION,
+        kind: "system-version" as const,
+        system: "alpha",
+        commits: [{ repository: "the project", commit: "b".repeat(40) }],
+        committedAt: "2026-12-27T21:00:00.000Z",
+        snapshot: {
+          nodes: [
+            { id: "PRQ-ALP-001", kind: "prq", hash: prq.contentHash },
+            {
+              id: "SRQ-ALP-001",
+              kind: "requirement",
+              hash: srq.srqHash,
+              text: srq.requirement,
+              links: ["src/core.ts", "test/core.test.ts", "docs/guide.md"],
+            },
+            { id: "src/core.ts", kind: "implementation", hash: srq.impl[0]!.sha256! },
+            { id: "test/core.test.ts", kind: "test", hash: srq.tests[0]!.sha256! },
+            { id: "docs/guide.md", kind: "document", hash: srq.docs[0]!.sha256! },
+          ],
+        },
+      }
+      const version: RecordsSystemVersionRecord = { ...versionBase, id: expectedRecordId(versionBase) }
+
+      const currentDriftedAudit = auditReportFor(srq, {
+        system: "alpha",
+        result: "drifted",
+        auditedAt: "2026-12-27T21:06:07.776Z",
+        auditor: "reqoncile",
+        evidence: "Automated reqoncile found a real gap.",
+        systemVersionId: version.id,
+      })
+      const newerAlignedStandIn = buildSessionAuditRecord({
+        system: baseReport,
+        startNode: "SRQ-ALP-001",
+        result: "aligned",
+        confidence: 98,
+        evidence: "Session stand-in recorded 47s later against identical hashes.",
+        differences: [],
+        auditor: "antigravity",
+        auditedAt: "2026-12-27T21:06:54.775Z",
+        systemVersionId: version.id,
+        records: { ...emptyRecords(), systemVersions: [version] },
+      })
+
+      const maskedAttempt = {
+        ...emptyRecords(),
+        systemVersions: [version],
+        auditReports: [currentDriftedAudit],
+        sessionAudits: [newerAlignedStandIn],
+      }
+
+      // 1. reqcoon report / Cockpit keeps the current automated audit-report (drifted).
+      const evaluated = evaluateSystem(fx.manifest, fx.dir, undefined, maskedAttempt)
+      assert.equal(evaluated.srqs[0]?.alignmentState, "drifted")
+      assert.equal(evaluated.srqs[0]?.semanticAudit?.kind, "audit-report")
+      assert.equal(evaluated.srqs[0]?.semanticAudit?.verdict, "drifted")
+
+      // 2. MCP bridge (show, check_drift, list_gaps, project_summary) also keeps the current audit-report.
+      const bridgeOpts = { workspaceRoot: fx.dir, records: maskedAttempt, allowProjects: ["alpha"] }
+      const shown = reqcoonShow(bridgeOpts, { ids: ["SRQ-ALP-001"], project: "alpha" })
+      assert.equal(shown.requirements[0]?.state, "drifted")
+      assert.equal(shown.requirements[0]?.outdated, false)
+      assert.equal(reqcoonCheckDrift(bridgeOpts, ["alpha"]).overallState, "drifted")
+      assert.equal(reqcoonListGaps(bridgeOpts, { project: "alpha", filter: "drifted" }).totalGaps, 1)
+      assert.equal(reqcoonProjectSummary(bridgeOpts, "alpha").projects[0]?.drifted, 1)
+
+      // 3. A newer current automated audit-report still supersedes the older automated audit-report.
+      const newerAlignedAudit = auditReportFor(srq, {
+        system: "alpha",
+        result: "aligned",
+        auditedAt: "2026-12-27T21:15:00.000Z",
+        auditor: "reqoncile",
+        evidence: "Fresh automated reqoncile confirmed aligned.",
+        systemVersionId: version.id,
+      })
+      const withNewerAuto = { ...maskedAttempt, auditReports: [currentDriftedAudit, newerAlignedAudit] }
+      assert.equal(evaluateSystem(fx.manifest, fx.dir, undefined, withNewerAuto).srqs[0]?.alignmentState, "aligned")
+      assert.equal(evaluateSystem(fx.manifest, fx.dir, undefined, withNewerAuto).srqs[0]?.semanticAudit?.kind, "audit-report")
+      assert.equal(
+        reqcoonShow({ workspaceRoot: fx.dir, records: withNewerAuto, allowProjects: ["alpha"] }, { ids: ["SRQ-ALP-001"], project: "alpha" })
+          .requirements[0]?.state,
+        "aligned",
+      )
+
+      // 4. After an artefact changes (making the older automated audit-report outdated), a newer
+      //    session-audit covering the new hashes legitimately takes over as Layer 2 stand-in.
+      writeFileSync(join(fx.dir, "src/core.ts"), "export const version = 2\nexport function run() { return version }\n")
+      const afterEditReport = evaluateSystem(fx.manifest, fx.dir)
+      const editedSrq = afterEditReport.srqs[0]!
+      const v2Base = {
+        ...versionBase,
+        commits: [{ repository: "the project", commit: "c".repeat(40) }],
+        committedAt: "2026-12-27T21:20:00.000Z",
+        snapshot: {
+          nodes: [
+            { id: "PRQ-ALP-001", kind: "prq", hash: afterEditReport.prqs[0]!.contentHash },
+            {
+              id: "SRQ-ALP-001",
+              kind: "requirement",
+              hash: editedSrq.srqHash,
+              text: editedSrq.requirement,
+              links: ["src/core.ts", "test/core.test.ts", "docs/guide.md"],
+            },
+            { id: "src/core.ts", kind: "implementation", hash: editedSrq.impl[0]!.sha256! },
+            { id: "test/core.test.ts", kind: "test", hash: editedSrq.tests[0]!.sha256! },
+            { id: "docs/guide.md", kind: "document", hash: editedSrq.docs[0]!.sha256! },
+          ],
+        },
+      }
+      const v2: RecordsSystemVersionRecord = { ...v2Base, id: expectedRecordId(v2Base) }
+      const postEditStandIn = buildSessionAuditRecord({
+        system: afterEditReport,
+        startNode: "SRQ-ALP-001",
+        result: "aligned",
+        confidence: 95,
+        evidence: "Verified edited core.ts aligns with SRQ-ALP-001.",
+        differences: [],
+        auditor: "antigravity",
+        auditedAt: "2026-12-27T21:21:00.000Z",
+        systemVersionId: v2.id,
+        records: { ...emptyRecords(), systemVersions: [version, v2] },
+      })
+      const afterEditRecords = {
+        ...emptyRecords(),
+        systemVersions: [version, v2],
+        auditReports: [currentDriftedAudit],
+        sessionAudits: [postEditStandIn],
+      }
+      const afterEditEval = evaluateSystem(fx.manifest, fx.dir, undefined, afterEditRecords)
+      assert.equal(afterEditEval.srqs[0]?.alignmentState, "aligned")
+      assert.equal(afterEditEval.srqs[0]?.semanticAudit?.kind, "session-audit")
+      assert.equal(afterEditEval.srqs[0]?.semanticAudit?.matchesCurrentHashes, true)
+
+      const shownV2 = reqcoonShow(
+        { workspaceRoot: fx.dir, records: afterEditRecords, allowProjects: ["alpha"] },
+        { ids: ["SRQ-ALP-001"], project: "alpha" },
+      )
+      assert.equal(shownV2.requirements[0]?.state, "aligned")
+      assert.equal(shownV2.requirements[0]?.outdated, false)
+    } finally {
+      rmSync(fx.dir, { recursive: true, force: true })
+    }
+  })
+
+  it("refuses programmatic systemVersionId that is unknown, foreign, or mismatched against audited nodes (SRQ-REQ-095)", () => {
+    const fx = setupFixture()
+    try {
+      const baseReport = evaluateSystem(fx.manifest, fx.dir)
+      const srq = baseReport.srqs[0]!
+      const prq = baseReport.prqs[0]!
+
+      const foreignBase = {
+        schemaVersion: RECORDS_SCHEMA_VERSION,
+        kind: "system-version" as const,
+        system: "beta",
+        commits: [{ repository: "the project", commit: "d".repeat(40) }],
+        committedAt: "2026-12-27T22:00:00.000Z",
+        snapshot: {
+          nodes: [
+            { id: "PRQ-ALP-001", kind: "prq", hash: prq.contentHash },
+            { id: "SRQ-ALP-001", kind: "requirement", hash: srq.srqHash },
+            { id: "src/core.ts", kind: "implementation", hash: srq.impl[0]!.sha256! },
+            { id: "test/core.test.ts", kind: "test", hash: srq.tests[0]!.sha256! },
+            { id: "docs/guide.md", kind: "document", hash: srq.docs[0]!.sha256! },
+          ],
+        },
+      }
+      const foreignVersion: RecordsSystemVersionRecord = { ...foreignBase, id: expectedRecordId(foreignBase) }
+
+      const mismatchedFileBase = {
+        ...foreignBase,
+        system: "alpha",
+        commits: [{ repository: "the project", commit: "e".repeat(40) }],
+        snapshot: {
+          nodes: [
+            { id: "PRQ-ALP-001", kind: "prq", hash: prq.contentHash },
+            { id: "SRQ-ALP-001", kind: "requirement", hash: srq.srqHash },
+            { id: "src/core.ts", kind: "implementation", hash: "0".repeat(16) },
+            { id: "test/core.test.ts", kind: "test", hash: srq.tests[0]!.sha256! },
+            { id: "docs/guide.md", kind: "document", hash: srq.docs[0]!.sha256! },
+          ],
+        },
+      }
+      const mismatchedFileVersion: RecordsSystemVersionRecord = {
+        ...mismatchedFileBase,
+        id: expectedRecordId(mismatchedFileBase),
+      }
+
+      const missingPrqBase = {
+        ...foreignBase,
+        system: "alpha",
+        commits: [{ repository: "the project", commit: "f".repeat(40) }],
+        snapshot: {
+          nodes: [
+            { id: "SRQ-ALP-001", kind: "requirement", hash: srq.srqHash },
+            { id: "src/core.ts", kind: "implementation", hash: srq.impl[0]!.sha256! },
+            { id: "test/core.test.ts", kind: "test", hash: srq.tests[0]!.sha256! },
+            { id: "docs/guide.md", kind: "document", hash: srq.docs[0]!.sha256! },
+          ],
+        },
+      }
+      const missingPrqVersion: RecordsSystemVersionRecord = {
+        ...missingPrqBase,
+        id: expectedRecordId(missingPrqBase),
+      }
+
+      const records = {
+        ...emptyRecords(),
+        systemVersions: [foreignVersion, mismatchedFileVersion, missingPrqVersion],
+      }
+
+      // 1. Unknown systemVersionId (or missing records) is refused.
+      assert.throws(
+        () =>
+          buildSessionAuditRecord({
+            system: baseReport,
+            startNode: "SRQ-ALP-001",
+            result: "aligned",
+            confidence: 95,
+            evidence: "Checked.",
+            differences: [],
+            auditor: "antigravity",
+            systemVersionId: "system-version:unknown",
+            records,
+          }),
+        /systemVersionId.*not found/i,
+      )
+
+      // 2. Foreign project systemVersionId is refused.
+      assert.throws(
+        () =>
+          buildSessionAuditRecord({
+            system: baseReport,
+            startNode: "SRQ-ALP-001",
+            result: "aligned",
+            confidence: 95,
+            evidence: "Checked.",
+            differences: [],
+            auditor: "antigravity",
+            systemVersionId: foreignVersion.id,
+            records,
+          }),
+        /belongs to project "beta"/i,
+      )
+
+      // 3. Mismatched node hash in snapshot is refused.
+      assert.throws(
+        () =>
+          buildSessionAuditRecord({
+            system: baseReport,
+            startNode: "SRQ-ALP-001",
+            result: "aligned",
+            confidence: 95,
+            evidence: "Checked.",
+            differences: [],
+            auditor: "antigravity",
+            systemVersionId: mismatchedFileVersion.id,
+            records,
+          }),
+        /does not match/i,
+      )
+
+      // 4. Snapshot missing connected PRQ node is refused.
+      assert.throws(
+        () =>
+          buildSessionAuditRecord({
+            system: baseReport,
+            startNode: "SRQ-ALP-001",
+            result: "aligned",
+            confidence: 95,
+            evidence: "Checked.",
+            differences: [],
+            auditor: "antigravity",
+            systemVersionId: missingPrqVersion.id,
+            records,
+          }),
+        /does not match/i,
+      )
     } finally {
       rmSync(fx.dir, { recursive: true, force: true })
     }

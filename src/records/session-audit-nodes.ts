@@ -7,8 +7,7 @@ import type {
   EvaluatedVisionNode,
   SystemAlignmentReport,
 } from "../core/types.js"
-import type { RecordsAuditNode, RecordsSystemVersionRecord } from "./model.js"
-import type { WorkspaceRecords } from "./workspace-records.js"
+import type { RecordsAuditNode } from "./model.js"
 
 /**
  * Deterministic chain-node resolution and disk hashing for `session-audit` records (SRQ-REQ-095).
@@ -156,8 +155,9 @@ export function collectAuditChainNodes(
     seenReq.add(id)
     reqNodes.push({ id, kind: "requirement", hash })
   }
-  const addArtefact = (id: string, file: string): void => {
-    const hash = file ? hashArtefactText(system.rootDir, file) || MISSING_NODE_HASH : MISSING_NODE_HASH
+  const addArtefact = (id: string, file: string, contentHash?: string): void => {
+    const hash =
+      contentHash || (file ? hashArtefactText(system.rootDir, file) || MISSING_NODE_HASH : MISSING_NODE_HASH)
     addReq(id, hash)
   }
   const addFile = (path: string, kind: "implementation" | "test" | "document" | "reference", hash: string): void => {
@@ -167,7 +167,7 @@ export function collectAuditChainNodes(
   }
   const addVisions = (prq: EvaluatedPrqNode | undefined): void => {
     if (!prq) return
-    for (const vis of visionsAbovePrq(system, prq)) addArtefact(vis.id, vis.file)
+    for (const vis of visionsAbovePrq(system, prq)) addArtefact(vis.id, vis.file, vis.contentHash)
   }
   const addSrqWithFiles = (srq: EvaluatedSrqNode): void => {
     addReq(srq.id, srq.srqHash)
@@ -181,7 +181,7 @@ export function collectAuditChainNodes(
     }
   }
   const collectPrq = (prq: EvaluatedPrqNode): void => {
-    addArtefact(prq.id, prq.file)
+    addArtefact(prq.id, prq.file, prq.contentHash)
     for (const epic of prq.epics) {
       addArtefact(epic.id, epic.file)
       for (const uc of epic.ucs) collectUc(uc)
@@ -214,7 +214,7 @@ export function collectAuditChainNodes(
       const found = findUc(system, ucId)
       if (!found) continue
       addVisions(found.prq)
-      if (found.prq) addArtefact(found.prq.id, found.prq.file)
+      if (found.prq) addArtefact(found.prq.id, found.prq.file, found.prq.contentHash)
       if (found.epic) addArtefact(found.epic.id, found.epic.file)
       addArtefact(found.uc.id, found.uc.file)
     }
@@ -223,20 +223,20 @@ export function collectAuditChainNodes(
     const found = findUc(system, start.id)
     if (!found) throw new Error(`Unknown use case "${start.id}" in "${system.id}".`)
     addVisions(found.prq)
-    if (found.prq) addArtefact(found.prq.id, found.prq.file)
+    if (found.prq) addArtefact(found.prq.id, found.prq.file, found.prq.contentHash)
     if (found.epic) addArtefact(found.epic.id, found.epic.file)
     collectUc(found.uc)
   } else if (start.kind === "epic") {
     const found = findEpic(system, start.id)
     if (!found) throw new Error(`Unknown epic "${start.id}" in "${system.id}".`)
     addVisions(found.prq)
-    addArtefact(found.prq.id, found.prq.file)
+    addArtefact(found.prq.id, found.prq.file, found.prq.contentHash)
     addArtefact(found.epic.id, found.epic.file)
     for (const uc of found.epic.ucs) collectUc(uc)
   } else if (start.kind === "vision") {
     const vision = findVision(system, start.id)
     if (!vision) throw new Error(`Unknown vision "${start.id}" in "${system.id}".`)
-    addArtefact(vision.id, vision.file)
+    addArtefact(vision.id, vision.file, vision.contentHash)
     const childPrqs = system.prqs.filter(
       (prq) => (prq.visions ?? []).includes(vision.id) || vision.prqs.some((child) => child.id === prq.id),
     )
@@ -251,39 +251,14 @@ export function collectAuditChainNodes(
   return [...reqNodes, ...fileNodes]
 }
 
-/**
- * Bind `systemVersionId` automatically only when the checkout matches a stored system
- * version AND every snapshotted audited node matches that snapshot's recorded hash.
- */
-export function resolveMatchingSystemVersionId(
-  records: WorkspaceRecords | undefined,
+/** Resolve the project-relative source file of a VIS, PRQ, EPI, or UC chain node. */
+export function findChainArtefactFile(
   system: SystemAlignmentReport,
-  nodes: readonly RecordsAuditNode[],
+  nodeId: string,
 ): string | undefined {
-  if (!records?.available || system.systemVersion?.matchesCheckout !== true) return undefined
-  const version: RecordsSystemVersionRecord | undefined = records.systemVersions.find(
-    (entry) => entry.id === system.systemVersion?.id,
-  )
-  const snapshotNodes = version?.snapshot?.nodes
-  if (!version || !snapshotNodes || snapshotNodes.length === 0) return undefined
-  const byId = new Map(snapshotNodes.map((n) => [n.id, n]))
-  let matchedAny = false
-  for (const node of nodes) {
-    const exact = byId.get(node.id)
-    if (exact) {
-      if (exact.hash !== node.hash) return undefined
-      matchedAny = true
-      continue
-    }
-    if (node.kind === "requirement") {
-      // System-version snapshots carry SRQ, PRQ, and VIS nodes (not UC/EPI ancestors).
-      if (node.id.startsWith("SRQ-")) return undefined
-      continue
-    }
-    const suffix = `/${node.id}`
-    const suffixMatches = snapshotNodes.filter((n) => n.id.endsWith(suffix))
-    if (suffixMatches.length !== 1 || suffixMatches[0]!.hash !== node.hash) return undefined
-    matchedAny = true
-  }
-  return matchedAny ? version.id : undefined
+  if (nodeId.startsWith("VIS-")) return findVision(system, nodeId)?.file
+  if (nodeId.startsWith("PRQ-")) return findPrq(system, nodeId)?.file
+  if (nodeId.startsWith("EPI-")) return findEpic(system, nodeId)?.epic.file
+  if (nodeId.startsWith("UC-")) return findUc(system, nodeId)?.uc.file
+  return undefined
 }

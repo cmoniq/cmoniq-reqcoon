@@ -50,10 +50,9 @@ const ALLOWED_INPUT_KEYS = new Set([
   "model",
   "sessionId",
   "requestId",
-  "systemVersionId",
 ])
 
-const FORBIDDEN_INPUT_KEYS = new Set(["id", "kind", "nodes", "schemaVersion"])
+const FORBIDDEN_INPUT_KEYS = new Set(["id", "kind", "nodes", "schemaVersion", "systemVersionId"])
 
 interface RawSessionAuditInput {
   readonly project?: string
@@ -74,7 +73,6 @@ interface RawSessionAuditInput {
   readonly model?: string
   readonly sessionId?: string
   readonly requestId?: string
-  readonly systemVersionId?: string
 }
 
 function refusal(cause: string, wayOut: string): string {
@@ -196,6 +194,14 @@ export async function runSessionAuditCommand(
     "Run: reqcoon session-audit --node <ID|path> --result <aligned|drifted> --confidence <0-100> --evidence <text> [--project <id>] [--input <file.json|->] [--dry-run] [--json]"
 
   try {
+    if (
+      rest.includes("--system-version") ||
+      rest.some((arg) => arg.startsWith("--system-version="))
+    ) {
+      throw new SessionAuditError(
+        'Flag "--system-version" is not accepted; reqcoon derives systemVersionId deterministically from matching stored snapshots.',
+      )
+    }
     const payload = readInputPayload(readFlag(rest, "--input"))
     const nodeId = readFlag(rest, "--node") ?? payload.node ?? payload.startNode
     if (!nodeId) {
@@ -227,7 +233,6 @@ export async function runSessionAuditCommand(
     const model = readFlag(rest, "--model") ?? payload.model
     const sessionId = readFlag(rest, "--session") ?? payload.sessionId
     const requestId = readFlag(rest, "--request") ?? payload.requestId
-    const systemVersionId = readFlag(rest, "--system-version") ?? payload.systemVersionId
 
     const records = await readRecordsAs(clientId, { workspaceRoot: root })
     const system = resolveTargetSystem(root, projectId, nodeId, records)
@@ -246,7 +251,6 @@ export async function runSessionAuditCommand(
       ...(model ? { model } : {}),
       ...(sessionId ? { sessionId } : {}),
       ...(requestId ? { requestId } : {}),
-      ...(systemVersionId ? { systemVersionId } : {}),
       records,
     })
 

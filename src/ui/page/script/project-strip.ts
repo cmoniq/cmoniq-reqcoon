@@ -34,12 +34,12 @@ export const SCRIPT_PROJECT_STRIP = `function renderProjectStrip() {
       if (set.develop) {
         const sc = (set.develop.skills ? set.develop.skills.length : 0);
         const ci = set.develop.instructionCount || 0;
-        scopeBadges.push(\`<span class="lc-meta-chip strip-rizz-pill"><strong>develop</strong> \${set.develop.rulesExists ? "rules" : ""}\${set.develop.rulesExists && (sc || ci) ? " · " : ""}\${sc ? sc + " sk" : ""}\${sc && ci ? " · " : ""}\${ci ? ci + " cond" : ""}</span>\`);
+        scopeBadges.push(\`<span class="lc-meta-chip strip-rizz-pill"><strong>develop</strong><span>\${set.develop.rulesExists ? "rules" : ""}\${set.develop.rulesExists && (sc || ci) ? " · " : ""}\${sc ? sc + " sk" : ""}\${sc && ci ? " · " : ""}\${ci ? ci + " cond" : ""}</span></span>\`);
       }
       if (set.use) {
         const sc = (set.use.skills ? set.use.skills.length : 0);
         const ci = set.use.instructionCount || 0;
-        scopeBadges.push(\`<span class="lc-meta-chip strip-rizz-pill"><strong>use</strong> \${sc ? sc + " sk" : ""}\${sc && ci ? " · " : ""}\${ci ? ci + " cond" : ""}</span>\`);
+        scopeBadges.push(\`<span class="lc-meta-chip strip-rizz-pill"><strong>use</strong><span>\${sc ? sc + " sk" : ""}\${sc && ci ? " · " : ""}\${ci ? ci + " cond" : ""}</span></span>\`);
       }
       const domChips = (set.domains || []).map(d =>
         \`<button type="button" class="lc-item-chip is-compact strip-rizz-chip" data-strip-domain="\${esc(d)}">\${esc(d)}</button>\`

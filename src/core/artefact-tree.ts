@@ -111,7 +111,7 @@ export function buildArtefactTree(input: ArtefactTreeInput): ArtefactTree {
       srqs,
       references,
       rollup: rollupFromSrqs(srqs),
-      requirementReview: artefactRequirementReview(records, ucId, manifest.rootDir, uc.file),
+      requirementReview: artefactRequirementReview(records, ucId, manifest.rootDir, uc.file, manifest.id),
       ...(ucWip.length ? { activeRequests: ucWip } : {}),
       textHash: uc.textHash,
     })
@@ -147,7 +147,7 @@ export function buildArtefactTree(input: ArtefactTreeInput): ArtefactTree {
         ucs: members,
         references: epiReferences,
         rollup: rollupFromSrqs(epiSrqs),
-        requirementReview: artefactRequirementReview(records, epiId, manifest.rootDir, epi.file),
+        requirementReview: artefactRequirementReview(records, epiId, manifest.rootDir, epi.file, manifest.id),
       })
     }
 
@@ -169,7 +169,7 @@ export function buildArtefactTree(input: ArtefactTreeInput): ArtefactTree {
       directUcs,
       references: prqReferences,
       rollup: rollupFromSrqs(prqSrqs),
-      requirementReview: artefactRequirementReview(records, prqId, manifest.rootDir, prq.file),
+      requirementReview: artefactRequirementReview(records, prqId, manifest.rootDir, prq.file, manifest.id),
       ...(prqWip.length ? { activeRequests: prqWip } : {}),
       contentHash: prq.contentHash,
       textHash: prq.textHash,

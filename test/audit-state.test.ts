@@ -19,7 +19,14 @@ import {
 } from "../src/index.js"
 import { joinSnapshotRequirementText } from "../src/core/requirement-text.js"
 import { extractTermsSection } from "../src/core/srq-terms.js"
-import { auditReportFor, emptyRecords, recordsWithAudits, unavailableRecords } from "./records-helper.js"
+import {
+  alignmentReviewRecord,
+  auditReportFor,
+  emptyRecords,
+  recordsWithAudits,
+  requirementReviewRecord,
+  unavailableRecords,
+} from "./records-helper.js"
 
 /**
  * The audits of the service, as the Cockpit reads them.
@@ -533,6 +540,188 @@ test("Cockpit audit freshness marks audits outdated on changed wording, changed 
     assert.ok(afterFile.staleReasons.some((r) => r.includes("(IMPL)")))
     assert.equal(afterFile.unalignedChangeIncident, true)
     assert.equal(afterFile.alignmentState, "stale")
+  } finally {
+    rmSync(fx.dir, { recursive: true, force: true })
+  }
+})
+
+test("a current automated audit-report takes precedence over a newer session-audit stand-in on unchanged artefacts (TST-REQ-008)", () => {
+  const fx = setupFixture()
+  try {
+    const baseReport = evaluateSystem(fx.manifest, fx.dir)
+    const srq = baseReport.srqs[0]!
+    const currentAudit = auditReportFor(srq, {
+      system: fx.manifest.id,
+      result: "drifted",
+      auditedAt: "2026-12-27T10:00:00.000Z",
+      auditor: "reqoncile-test",
+      evidence: "automated drift on current hashes",
+    })
+    const standInBase = {
+      schemaVersion: RECORDS_SCHEMA_VERSION,
+      kind: "session-audit" as const,
+      system: fx.manifest.id,
+      startNode: srq.id,
+      auditedAt: "2026-12-27T10:01:00.000Z",
+      auditor: "antigravity",
+      result: "aligned" as const,
+      confidence: 97,
+      evidence: "session stand-in on identical hashes",
+      differences: [],
+      nodes: currentAudit.nodes,
+    }
+    const newerStandIn = { ...standInBase, id: expectedRecordId(standInBase) }
+
+    const records = {
+      ...emptyRecords(),
+      auditReports: [currentAudit],
+      sessionAudits: [newerStandIn],
+    }
+    const evaluated = evaluateSystem(fx.manifest, fx.dir, undefined, records)
+    const node = evaluated.srqs[0]!
+    assert.equal(node.alignmentState, "drifted")
+    assert.equal(node.semanticAudit?.kind, "audit-report")
+    assert.equal(node.semanticAudit?.agent, "reqoncile-test")
+    assert.equal(node.semanticAudit?.matchesCurrentHashes, true)
+  } finally {
+    rmSync(fx.dir, { recursive: true, force: true })
+  }
+})
+
+test("Cockpit isolates semantic audits and reviews by project while preserving orphan-version fallback (TST-REQ-008)", () => {
+  const fx = setupFixture()
+  try {
+    const baseline = evaluateSystem(fx.manifest, fx.dir).srqs[0]!
+    const alphaV1 = snapshotVersionFor({
+      system: fx.manifest.id,
+      commitHex: "4".repeat(40),
+      srqId: baseline.id,
+      hash: baseline.srqHash,
+      text: joinSnapshotRequirementText(baseline.requirement, baseline.verification),
+    })
+    const foreignV1 = snapshotVersionFor({
+      system: "beta",
+      commitHex: "5".repeat(40),
+      srqId: baseline.id,
+      hash: baseline.srqHash,
+      text: joinSnapshotRequirementText(baseline.requirement, baseline.verification),
+    })
+
+    const foreignAuditReport = auditReportFor(baseline, {
+      system: "beta",
+      systemVersionId: foreignV1.id,
+      result: "drifted",
+      auditedAt: "2026-12-27T12:00:00.000Z",
+      auditor: "reqoncile-foreign",
+      evidence: "foreign project drift on colliding SRQ id",
+      requirementReview: {
+        verdict: "flawed",
+        findings: ["foreign wording defect"],
+        confidence: 95,
+        evidence: "foreign review",
+      },
+    })
+    const foreignSessionBase = {
+      schemaVersion: RECORDS_SCHEMA_VERSION,
+      kind: "session-audit" as const,
+      system: "beta",
+      startNode: baseline.id,
+      auditedAt: "2026-12-27T12:05:00.000Z",
+      auditor: "antigravity",
+      result: "aligned" as const,
+      confidence: 92,
+      evidence: "foreign session-audit on colliding SRQ id",
+      differences: [],
+      nodes: foreignAuditReport.nodes,
+      requirementReview: {
+        verdict: "sound" as const,
+        findings: [],
+        confidence: 92,
+        evidence: "foreign session review",
+      },
+    }
+    const foreignSessionAudit = { ...foreignSessionBase, id: expectedRecordId(foreignSessionBase) }
+    const foreignAlignmentReview = alignmentReviewRecord({
+      system: "beta",
+      srq: baseline.id,
+      status: "violated",
+      reviewedAt: "2026-12-27T12:10:00.000Z",
+      srqHash: baseline.srqHash,
+      implHash: baseline.implHash,
+      testHash: baseline.testHash,
+      docHash: baseline.docHash,
+    })
+    const foreignRequirementReview = requirementReviewRecord({
+      system: "beta",
+      srq: baseline.id,
+      status: "disputed",
+      reason: "foreign dispute",
+      reviewedAt: "2026-12-27T12:10:00.000Z",
+      srqHash: baseline.srqHash,
+    })
+
+    // 1. Only foreign records present -> alpha requirement stays never-audited and unreviewed.
+    const foreignOnlyRecords = {
+      ...emptyRecords(),
+      systemVersions: [alphaV1, foreignV1],
+      auditReports: [foreignAuditReport],
+      sessionAudits: [foreignSessionAudit],
+      alignmentReviews: [foreignAlignmentReview],
+      requirementReviews: [foreignRequirementReview],
+    }
+    const foreignOnlyReport = evaluateSystem(fx.manifest, fx.dir, undefined, foreignOnlyRecords)
+    const foreignOnlyNode = foreignOnlyReport.srqs[0]!
+    assert.equal(foreignOnlyNode.semanticAudit, undefined)
+    assert.equal(foreignOnlyNode.alignmentState, "stale")
+    assert.ok(foreignOnlyNode.staleReasons.includes("never audited"))
+    assert.equal(foreignOnlyNode.requirementReview.agentic, "unaudited")
+    assert.equal(foreignOnlyNode.requirementReview.human, "unreviewed")
+    assert.equal(foreignOnlyNode.alignmentReview.human, "unreviewed")
+    assert.equal(foreignOnlyReport.reqoncile?.auditedCount, 0)
+    assert.equal(foreignOnlyReport.reqoncile?.driftedCount, 0)
+    assert.equal(foreignOnlyReport.reqoncile?.lastAuditAt, undefined)
+
+    // 2. Older alpha audit wins over newer foreign audit-report and session-audit.
+    const alphaAudit = auditReportFor(baseline, {
+      system: fx.manifest.id,
+      systemVersionId: alphaV1.id,
+      result: "aligned",
+      auditedAt: "2026-12-27T11:00:00.000Z",
+      auditor: "reqoncile-alpha",
+    })
+    const mixedRecords = {
+      ...foreignOnlyRecords,
+      auditReports: [alphaAudit, foreignAuditReport],
+    }
+    const mixedReport = evaluateSystem(fx.manifest, fx.dir, undefined, mixedRecords)
+    const mixedNode = mixedReport.srqs[0]!
+    assert.equal(mixedNode.alignmentState, "aligned")
+    assert.equal(mixedNode.semanticAudit?.agent, "reqoncile-alpha")
+    assert.equal(mixedNode.semanticAudit?.auditedAt, "2026-12-27T11:00:00.000Z")
+    assert.equal(mixedNode.alignmentReview.human, "unreviewed")
+    assert.equal(mixedNode.requirementReview.human, "unreviewed")
+    assert.equal(mixedReport.reqoncile?.auditedCount, 1)
+    assert.equal(mixedReport.reqoncile?.alignedCount, 1)
+    assert.equal(mixedReport.reqoncile?.lastAuditAt, "2026-12-27T11:00:00.000Z")
+
+    // 3. Orphan-version audit (systemVersionId absent from records.systemVersions) still matches its requirement.
+    const orphanAudit = auditReportFor(baseline, {
+      system: fx.manifest.id,
+      systemVersionId: "system-version:missing-from-server",
+      result: "aligned",
+      auditedAt: "2026-12-27T11:30:00.000Z",
+      auditor: "reqoncile-orphan",
+    })
+    const orphanRecords = {
+      ...emptyRecords(),
+      systemVersions: [alphaV1, foreignV1],
+      auditReports: [orphanAudit],
+    }
+    const orphanReport = evaluateSystem(fx.manifest, fx.dir, undefined, orphanRecords)
+    const orphanNode = orphanReport.srqs[0]!
+    assert.equal(orphanNode.alignmentState, "aligned")
+    assert.equal(orphanNode.semanticAudit?.agent, "reqoncile-orphan")
+    assert.equal(orphanReport.reqoncile?.lastAuditAt, "2026-12-27T11:30:00.000Z")
   } finally {
     rmSync(fx.dir, { recursive: true, force: true })
   }

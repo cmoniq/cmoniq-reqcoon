@@ -5,16 +5,11 @@ interface. The implementation lives in `src/records/` and is verified by `test/r
 
 ## 1. What this is
 
-One service, one database, of its own:
+One remote service backed by one shared database when configured, with workspace-local SQLite and offline outbox support (`UC-REQ-007`, `SRQ-REQ-061`, `SRQ-REQ-064`, `SRQ-REQ-080`, `SRQ-REQ-095`):
 
-- The **service** of reqcoon is the only one that speaks to the **database** of reqcoon.
-  No client gets the login of the database. There is no second store, no sync, no cache for
-  later and no timer.
-- The clients — the Cockpit, the command line, the agents, `reqoncile` and Marvin — reach
-  the records **only through the service**.
-- The database of reqcoon is its own: `reqcoon_records`, in a CouchDB of its own, with a
-  login of its own. It shares nothing with the database of `rattorney` — not the database,
-  not the login, not the code.
+- When a remote records service is configured (`REQCOON_RECORDS_URL`), the **service** of reqcoon is the only process that speaks to the shared **database** of reqcoon (`reqcoon_records`, in a CouchDB of its own, with a login of its own). No client receives the database login, and it shares nothing with the database of `rattorney` — not the database, not the login, not the code.
+- Live shared reads and writes from clients — the Cockpit, the command line, the agents, `reqoncile`, and Marvin — go through the HTTP service. While the configured service cannot be reached, clients continue working against the local snapshot and durable offline outbox (`docs/offline-mode.md`, `SRQ-REQ-064`) and replay queued records automatically once the service returns.
+- When no remote records service is configured (`REQCOON_RECORDS_URL` unset), clients read and write records directly in the workspace's local SQLite store (`.reqcoon/records.db`, `SRQ-REQ-080`), enforcing the same record validation and client write rights.
 
 The records that live there are the ones the plan names: **system versions, release notes,
 audit reports, parallel `session-audit` stand-ins, test reports, human requirement reviews and human alignment reviews**, the
@@ -33,7 +28,7 @@ Every record carries:
 |---|---|
 | `schemaVersion` | the version of the shape of the record (1) |
 | `kind` | which kind of record it is |
-| `id` | the identity of the record — see §2.11 |
+| `id` | the identity of the record — see §2.12 |
 
 The thirteen kinds:
 
@@ -160,8 +155,10 @@ agent or developer (`agents`, `cli`, or `developer`), keeping `audit-report` exc
 **What may change:** nothing. Like `audit-report`, a `session-audit` is immutable and
 content-addressed. Across `reqcoon report`, `reqcoon show`, the read-only MCP bridge,
 system-version views, the Topology Cockpit, and `reqoncile` (`plan-audits`, `audit-changed`,
-`status`), the newest record across `audit-report` and `session-audit` serves as the Layer 2
-semantic audit stand-in while preserving its provenance.
+`status`), a `session-audit` serves as the Layer 2 semantic audit stand-in whenever no
+current automated `audit-report` exists for the requirement, while the newest current
+`audit-report` takes precedence over any `session-audit` stand-in covering unchanged
+artefacts (always preserving audit provenance).
 
 ### 2.4 Test report (`test-report`)
 
@@ -343,6 +340,7 @@ when talking to an older peer.
 | `system-version` | the commits of the repositories | `name` and `releaseTag` may be added once (unique `(system, name)`) |
 | `release-notes` | the whole entry | nothing (a correction is a new entry) |
 | `audit-report` | the whole report | nothing |
+| `session-audit` | the whole record | nothing |
 | `test-report` | the whole report | nothing |
 | `human-requirement-review` | the whole entry | nothing (a new review is a new entry) |
 | `human-alignment-review` | the whole entry | nothing (a new review is a new entry) |
@@ -362,6 +360,7 @@ itself:
 system-version:<sha256 of the canonical form of { system, commits }>
 release-notes:<sha256 of the canonical form of the entry without its id>
 audit-report:<sha256 of the canonical form of the report without its id>
+session-audit:<sha256 of the canonical form of the record without its id>
 test-report:<sha256 of the canonical form of the report without its id>
 human-requirement-review:<sha256 of the canonical form of the entry without its id>
 human-alignment-review:<sha256 of the canonical form of the entry without its id>
@@ -395,7 +394,7 @@ field, so that the sender can correct its own record.
 | the shape | every field of §2 is present and has the type of §2 |
 | the kind | `kind` is one of the thirteen kinds of §2 |
 | the schema | `schemaVersion` is not newer than this package supports (1) |
-| the id | the id is the hash of the content (§2.11) |
+| the id | the id is the hash of the content (§2.12) |
 | the size | the canonical form of the record is not larger than `MAX_RECORD_BYTES` (1 MiB); a benchmark record may be as large as `MAX_BENCHMARK_RECORD_BYTES` (8 MiB) |
 | the enums | `result` is `aligned` or `drifted`; `confidence` is from 0 to 100; `status` of a requirement review is `accepted` or `disputed` and a dispute names its reason; `status` of an alignment review is `fulfilled` or `violated`; `verdict` of an agentic requirement review is `sound` or `flawed`; `kindOfTest` is `unit` or `deployment`; `targetKind` of a proposal is `PRQ`, `EPI`, `UC` or `SRQ`; `status` of a proposal decision is `accepted` or `rejected` and a rejection names its reason |
 | the times | every time is an ISO 8601 timestamp |
@@ -487,7 +486,7 @@ and the reason — never the token of the caller.
 The service applies the rules of §2 in this order:
 
 1. The **checks** of §3. A refused record is not stored.
-2. The **id** of §2.11.
+2. The **id** of §2.12.
 3. The **rules of the kind**:
    - the stored record does not exist → the record is written;
    - the stored record exists and its content is **equal** → the write is **accepted and
@@ -584,12 +583,11 @@ page, and the reader takes it out by its id.
 
 ## 7. When the database cannot be reached
 
-The database is the only place of the records. When it cannot be reached:
+For the HTTP records service process, CouchDB is the sole backing store. When that database cannot be reached:
 
-- every call **fails** with `unavailable` (503);
+- every call to the HTTP service **fails** with `unavailable` (503);
 - the service **never** answers with an empty list, and never with "there is nothing";
-- the service **never** falls back to files — a fallback would be a second store, and the
-  records would then exist in two places with two truths.
+- the HTTP service process **never** falls back to local files on its own — client-side offline resilience (local snapshot plus durable outbox replay) lives explicitly in the client layer (`docs/offline-mode.md`, `SRQ-REQ-064`), while unconfigured workspaces use `.reqcoon/records.db` (`SRQ-REQ-080`).
 
 The command line shows the records as **unavailable** — never as missing, unaudited or
 unreviewed. That is the difference between "the service cannot be reached" and "there is
@@ -632,6 +630,9 @@ The code of this page lives in `src/records/` and is written to it:
 | `protocol.ts` | the version of the interface, the operations, the failure kinds and their statuses, the limits |
 | `record-kinds.ts` | the kinds of record and the content the id of a record is taken over |
 | `model.ts` | the canonical form, the identity of a record, the rules of §5 |
+| `session-audit-model.ts` | the shape and content-addressed identity of interactive `session-audit` stand-in records (§2.3a) |
+| `session-audit-nodes.ts` | deterministic chain-node resolution and disk hashing for `session-audit` records |
+| `session-audit.ts` | disk line-citation verification, committed-version binding checks, and `session-audit` record assembly |
 | `review-model.ts` | the shapes of the four reviews: the two of the humans as records, the two of the agent as the results of an audit |
 | `proposal-model.ts` | the shapes of the proposal and of the decision about it, and the rules of their identity (§2.7, §2.8) |
 | `shapes.ts` | the fields of every kind and their checks |
@@ -655,6 +656,9 @@ The code of this page lives in `src/records/` and is written to it:
 | `errors.ts` | the failures of the service, one class per kind |
 | `store.ts` | the store of the records, the interface and its types |
 | `couchdb-store.ts` | the store on the CouchDB of reqcoon, with its own database and login |
+| `sqlite-store.ts` | the workspace-local SQLite records store (`.reqcoon/records.db`) when no remote service is configured (`SRQ-REQ-080`) |
+| `offline-cache.ts` | client-side local snapshot and durable offline outbox while a configured service is unreachable (`SRQ-REQ-064`) |
+| `records-sync.ts` | client-side outbox replay and conflict parking when the remote service returns (`SRQ-REQ-064`) |
 | `service.ts` | the rules of §5 and §6, and nothing else |
 | `http-service.ts` | the transport of §4.2 |
 | `client.ts` | the client that the Cockpit, the command line and the agents will use |
@@ -669,6 +673,8 @@ The tests are in `test/records-*.test.ts`:
 |---|---|
 | `records-model.test.ts` | the identity of a record, the rules of every kind, the checks that refuse a record |
 | `records-review-kinds.test.ts` | the four reviews: the two of the humans are written by the developer, the two of the agent ride on the audit report of reqoncile |
+| `session-audit.test.ts` | `session-audit` validation, role access, SQLite/HTTP/outbox persistence, strict programmatic `systemVersionId` checks, current `audit-report` precedence, and Layer 2 stand-in semantics (`SRQ-REQ-095`) |
+| `session-audit-cli.test.ts` | `reqcoon session-audit` CLI dry-run, local SQLite recording, post-land auto-binding with uncommitted `UC`/`EPI` guard, line-citation verification, and fail-loud refusals (`SRQ-REQ-095`) |
 | `records-service.test.ts` | every kind of record against a **real CouchDB** in a container: the immutability, the repeated delivery, the race, the interrupted write, the pages of a list, the limits |
 | `records-outage.test.ts` | an unreachable database is an error and never an empty result |
 | `records-http.test.ts` | the transport, the version of the interface, the access, and the client that speaks them |

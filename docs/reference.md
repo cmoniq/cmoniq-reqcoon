@@ -24,8 +24,8 @@ Complete CLI commands, alignment status model, JSON manifest structure, ontology
 | :--- | :--- | :--- | :--- |
 | **Documented State** | `proposed`, `planned`, `open`, `partial`, `blocked`, `implemented`, `verified`, `violated`, `declined` | Author in `.specify/` | Markdown requirement row |
 | **Test Result** | `passed`, `failed`, `unknown` (unit and deployment tests shown separately) | Linked test reports | Records store / `.reqcoon/test-results/` |
-| **Agentic Requirement Review** | `sound` or `flawed` with findings and confidence (`0%`–`100%`), `not-audited`, or `outdated` | Last `reqoncile` `audit-report` or `session-audit` stand-in | Records store (never overwritten by human review) |
-| **Agentic Alignment Review** | `aligned` or `drifted` with confidence (`0%`–`100%`), `not-audited`, or `outdated` | Last `reqoncile` `audit-report` or `session-audit` stand-in | Records store (never overwritten by human review) |
+| **Agentic Requirement Review** | `sound` or `flawed` with findings and confidence (`0%`–`100%`), `not-audited`, or `outdated` | Selected `reqoncile` `audit-report` or `session-audit` stand-in (current `audit-report` takes precedence) | Records store (never overwritten by human review) |
+| **Agentic Alignment Review** | `aligned` or `drifted` with confidence (`0%`–`100%`), `not-audited`, or `outdated` | Selected `reqoncile` `audit-report` or `session-audit` stand-in (current `audit-report` takes precedence) | Records store (never overwritten by human review) |
 | **Human Requirement Review** | `unreviewed`, `accepted`, or `disputed` (with reason); may also be `outdated` or `unavailable` | Human reviewer in the Topology Cockpit or `reqflect` | Records store (never changes `.specify/`) |
 | **Human Alignment Review** | `unreviewed`, `fulfilled`, or `violated`; may also be `outdated` or `unavailable` | Human reviewer in the Topology Cockpit or `reqflect` | Records store (never changes `.specify/`) |
 
@@ -55,7 +55,7 @@ The package installs three binaries (`reqcoon` / `alignment`, `reqcoon-records`,
 | `reqcoon bridge` | `<summary\|gaps\|drift> [--root <dir>] [--project <id>] [--filter <f>] [--limit <n>] [--allow <csv>]` | Query the strictly read-only bridge from the CLI |
 | `reqcoon mcp` | `--readonly [--client <id>] [--root <dir>] [--allow <csv>]` | Serve the strictly read-only JSON-RPC 2.0 MCP server over stdio |
 | `reqcoon propose` | `--target <ID> (--text <text> \| --text-file <path>) --reason <text> [--root <dir>] [--system <id>] [--proposer <name>]` | Submit a requirement wording proposal to the records store or offline outbox |
-| `reqcoon session-audit` | `--node <ID\|path> --result <aligned\|drifted> --confidence <0-100> --evidence <text> [--project <id>] [--difference <text>] [--auditor <name>] [--model <id>] [--session <id>] [--request <id>] [--system-version <id>] [--client <agents\|cli\|developer>] [--input <file.json\|->] [--dry-run] [--json] [--root <dir>]` | Record an interactive post-implementation `session-audit` stand-in with deterministic disk hashing and line-citation verification |
+| `reqcoon session-audit` | `--node <ID\|path> --result <aligned\|drifted> --confidence <0-100> --evidence <text> [--project <id>] [--difference <text>] [--auditor <name>] [--model <id>] [--session <id>] [--request <id>] [--client <agents\|cli\|developer>] [--input <file.json\|->] [--dry-run] [--json] [--root <dir>]` | Record an interactive post-implementation `session-audit` stand-in with deterministic disk hashing, automatic committed-version binding, and line-citation verification |
 | `reqcoon landing-records` | `[--root <dir>] --base <sha> --commit <sha> [--url <url>] [--json]` | Snapshot a landed commit and plan/record audits of changed requirement nodes |
 | `reqcoon record-audit` | `[--root <dir>] --system <id> [--audits-file <path>] [--tasks-file <path>] [--records-file <path>] [--json]` | Store audit records into the local `.reqcoon/records.db` store (when `REQCOON_RECORDS_URL` is unset) or the offline outbox |
 | `reqcoon cache-status` | `[--root <dir>] [--json]` | Report the state of the offline records cache |
@@ -75,7 +75,7 @@ The package installs three binaries (`reqcoon` / `alignment`, `reqcoon-records`,
 
 | Command | Purpose |
 | :--- | :--- |
-| `reqcoon-records snapshot --system <id> --workspace <dir> [--commit <ref>] [--dry-run]` | Capture an immutable system-version snapshot (`VIS`, `PRQ`, `UC`, `SRQ`, normative `reference` nodes, committed package metadata, and hashes) |
+| `reqcoon-records snapshot --system <id> --workspace <dir> [--commit <ref>] [--dry-run]` | Capture an immutable system-version snapshot (`VIS`, `PRQ`, `SRQ`, linked files, normative `reference` nodes, committed package metadata, and hashes) |
 | `reqcoon-records version set \| resolve \| list` | Stamp canonical SemVer names and release tags onto `system-version` records, resolve `(system, name)` directly, or list recorded versions |
 | `reqcoon-records prompt put \| sync \| list \| show` | Store immutable `prompt-version` records, idempotently sync `install-prompts.lock.json`, and query or inspect versioned prompts |
 | `reqcoon-records test --system <id> --workspace <dir> [--status <passed\|failed\|error>]` | Run or record unit/deployment test verdicts bound to a system version |

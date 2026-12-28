@@ -9,6 +9,6 @@ Name classes consistently across a set:
 
 - **Open class (new members may come):** name the class (*"every supported language"*) and explain members in the Terms table.
 - **Subset of a class:** name the exact items (*"FEAT, CHANGE, CLEAN or FIX"*, exact folders/files).
-- **Closed class (high confidence members won't change):** name every member (*"every skill file and the rizzplay"*). Simon may decide otherwise.
+- **Closed class (high confidence members won't change):** name every member (*"every skill file and the rizzplay"*). The developer may decide otherwise.
 
 A combined row still keeps one subject, one main verb, and one response; never combine obligations that lack a shared rule.

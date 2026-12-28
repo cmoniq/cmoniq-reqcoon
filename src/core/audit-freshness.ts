@@ -1,4 +1,9 @@
-import type { RecordsSnapshotNode, RecordsSystemVersionRecord } from "../records/model.js"
+import type {
+  RecordsSemanticAuditRecord,
+  RecordsSnapshotNode,
+  RecordsSystemVersionRecord,
+} from "../records/model.js"
+import { allSemanticAudits, type WorkspaceRecords } from "../records/workspace-records.js"
 import { normalizeWording, wordingOfSnapshotText } from "./requirement-text.js"
 
 /**
@@ -74,4 +79,68 @@ export function requirementNodeMatchesCurrent(input: RequirementFreshnessInput):
     return auditedTermsHash === input.currentTermsHash
   }
   return true
+}
+
+/**
+ * Select the authoritative semantic audit from candidates covering one target (SRQ-REQ-008, SRQ-REQ-095).
+ *
+ * When `isCurrent` is provided, the newest current automated `audit-report` takes precedence
+ * over any `session-audit` stand-in covering unchanged artefacts so a stand-in never masks
+ * an independent automated verdict. Otherwise (or when no current `audit-report` exists),
+ * the newest candidate wins, breaking exact timestamp ties in favor of `audit-report`.
+ */
+export function selectSemanticAudit(
+  candidates: readonly RecordsSemanticAuditRecord[],
+  matches: (report: RecordsSemanticAuditRecord) => boolean,
+  isCurrent?: (report: RecordsSemanticAuditRecord) => boolean,
+): RecordsSemanticAuditRecord | undefined {
+  let newestCurrentReport: RecordsSemanticAuditRecord | undefined
+  let newestAny: RecordsSemanticAuditRecord | undefined
+  for (const report of candidates) {
+    if (!matches(report)) continue
+    if (
+      !newestAny ||
+      report.auditedAt > newestAny.auditedAt ||
+      (report.auditedAt === newestAny.auditedAt &&
+        report.kind === "audit-report" &&
+        newestAny.kind !== "audit-report")
+    ) {
+      newestAny = report
+    }
+    if (isCurrent && report.kind === "audit-report" && isCurrent(report)) {
+      if (!newestCurrentReport || report.auditedAt > newestCurrentReport.auditedAt) {
+        newestCurrentReport = report
+      }
+    }
+  }
+  return newestCurrentReport ?? newestAny
+}
+
+/**
+ * Semantic audits (`audit-report` and `session-audit`) belonging to one project across all of
+ * its recorded system versions (SRQ-REQ-008).
+ *
+ * A `session-audit` carries `system` directly and matches only when `audit.system === project`.
+ * An `audit-report` whose `systemVersionId` is registered in `records.systemVersions` matches
+ * only when that version belongs to `project`. An orphan `audit-report` whose
+ * `systemVersionId` was never delivered falls back to matching `requirementIds` when provided.
+ */
+export function projectAudits(
+  records: WorkspaceRecords,
+  project: string,
+  requirementIds?: ReadonlySet<string>,
+): readonly RecordsSemanticAuditRecord[] {
+  const systemByVersionId = new Map(
+    records.systemVersions.map((candidate) => [candidate.id, candidate.system]),
+  )
+  return allSemanticAudits(records).filter((audit) => {
+    if (audit.kind === "session-audit") return audit.system === project
+    const owner = systemByVersionId.get(audit.systemVersionId)
+    if (owner !== undefined) return owner === project
+    if (requirementIds === undefined) return true
+    return (
+      requirementIds.has(audit.startNode) ||
+      audit.nodes.some((node) => node.kind === "requirement" && requirementIds.has(node.id))
+    )
+  })
 }

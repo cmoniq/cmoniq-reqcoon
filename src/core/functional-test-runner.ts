@@ -16,6 +16,9 @@ export interface TestRunOutcome {
   readonly output: string
 }
 
+/** Grace period (ms) after direct child exit for buffered stdio to drain before closing leaked handles. */
+const STDIO_DRAIN_GRACE_MS = 250
+
 /** Run `command` in `cwd` and report its outcome. */
 export function runTestCommand(
   command: string,
@@ -27,17 +30,36 @@ export function runTestCommand(
     let output = ""
     let timedOut = false
     let settled = false
+    let exitGraceTimer: NodeJS.Timeout | undefined
 
+    const useProcessGroup = process.platform !== "win32"
     const child = spawn(command, {
       cwd,
       shell: true,
+      detached: useProcessGroup,
       env: { ...process.env, CI: "1", FORCE_COLOR: "0" },
     })
 
-    const timer = setTimeout(() => {
-      timedOut = true
-      child.kill("SIGKILL")
-    }, Math.max(1, timeoutSeconds) * 1000)
+    const killProcessTree = (): void => {
+      if (useProcessGroup && child.pid !== undefined) {
+        try {
+          process.kill(-child.pid, "SIGKILL")
+          return
+        } catch {
+          // Process group may already have exited; fall through to direct child kill.
+        }
+      }
+      try {
+        child.kill("SIGKILL")
+      } catch {
+        // Child already exited.
+      }
+    }
+
+    const closeStdio = (): void => {
+      child.stdout?.destroy()
+      child.stderr?.destroy()
+    }
 
     const collect = (chunk: Buffer): void => {
       output += chunk.toString("utf8")
@@ -49,21 +71,48 @@ export function runTestCommand(
       if (settled) return
       settled = true
       clearTimeout(timer)
+      if (exitGraceTimer !== undefined) clearTimeout(exitGraceTimer)
       resolve({ status, exitCode, durationMs: Date.now() - startedAt, output })
     }
 
-    child.on("error", (err) => {
-      output += `\n${err instanceof Error ? err.message : String(err)}\n`
-      finish("error", -1)
-    })
-
-    child.on("close", (code) => {
+    const settleFromCode = (code: number | null): void => {
       if (timedOut) {
         output += `\nthe test run was killed after ${timeoutSeconds}s\n`
         finish("error", -1)
         return
       }
       finish(code === 0 ? "passed" : "failed", code ?? -1)
+    }
+
+    const timer = setTimeout(() => {
+      timedOut = true
+      killProcessTree()
+      closeStdio()
+      output += `\nthe test run was killed after ${timeoutSeconds}s\n`
+      finish("error", -1)
+    }, Math.max(1, timeoutSeconds) * 1000)
+
+    child.on("error", (err) => {
+      output += `\n${err instanceof Error ? err.message : String(err)}\n`
+      killProcessTree()
+      closeStdio()
+      finish("error", -1)
+    })
+
+    child.on("exit", (code) => {
+      if (settled) return
+      // A daemonized descendant (e.g. an SSH ControlPersist mux master) can inherit
+      // stdout/stderr and block `close` indefinitely even after the test command exits.
+      exitGraceTimer = setTimeout(() => {
+        killProcessTree()
+        closeStdio()
+        settleFromCode(code)
+      }, STDIO_DRAIN_GRACE_MS)
+      exitGraceTimer.unref()
+    })
+
+    child.on("close", (code) => {
+      settleFromCode(code)
     })
   })
 }

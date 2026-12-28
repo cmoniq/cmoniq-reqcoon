@@ -1,53 +1,45 @@
 import {
   findSnapshotRequirementNode,
+  projectAudits,
   requirementNodeMatchesCurrent,
+  selectSemanticAudit,
   type SystemVersionLookup,
 } from "../core/audit-freshness.js"
 import { wordingOfSnapshotText } from "../core/requirement-text.js"
 import type { RecordsSemanticAuditRecord, RecordsSnapshotNode } from "../records/model.js"
-import { allSemanticAudits, type WorkspaceRecords } from "../records/workspace-records.js"
 
 const NON_FILE_NODE_KINDS = new Set(["requirement", "vision", "prq"])
 
-/**
- * Audit reports that belong to a project across all of its recorded system versions.
- *
- * Audits are attached to the system version that was checked when they ran, while
- * freshness is determined by comparing the audited node hashes against the latest
- * snapshot (SRQ-REQ-008). Audits whose system-version record belongs to another project
- * are excluded; an audit whose system-version record was never delivered still matches
- * only if it covers one of this project's requirements.
- */
-export function projectAudits(
-  records: WorkspaceRecords,
-  project: string,
-  requirementIds: ReadonlySet<string>,
-): readonly RecordsSemanticAuditRecord[] {
-  const systemByVersionId = new Map(
-    records.systemVersions.map((candidate) => [candidate.id, candidate.system]),
-  )
-  return allSemanticAudits(records).filter((audit) => {
-    if (audit.kind === "session-audit") return audit.system === project
-    const owner = systemByVersionId.get(audit.systemVersionId)
-    if (owner !== undefined) return owner === project
-    return (
-      requirementIds.has(audit.startNode) ||
-      audit.nodes.some((node) => node.kind === "requirement" && requirementIds.has(node.id))
-    )
-  })
+export { projectAudits }
+
+/** Snapshot context used to judge whether an automated `audit-report` is still current. */
+export interface CurrentSnapshotContext {
+  readonly node: RecordsSnapshotNode
+  readonly byId: ReadonlyMap<string, RecordsSnapshotNode>
+  readonly systemVersions?: SystemVersionLookup
 }
 
-/** The newest audit that covers a requirement. */
+/**
+ * The selected semantic audit that covers a requirement (SRQ-REQ-008, SRQ-REQ-095).
+ *
+ * When `current` snapshot context is supplied, the newest current automated `audit-report`
+ * takes precedence over any `session-audit` stand-in covering unchanged artefacts so a
+ * stand-in never masks an independent automated verdict. Otherwise (or when no current
+ * `audit-report` exists), the newest semantic audit across both kinds wins, breaking exact
+ * timestamp ties in favor of `audit-report`.
+ */
 export function newestAudit(
   audits: readonly RecordsSemanticAuditRecord[],
   requirementId: string,
+  current?: CurrentSnapshotContext,
 ): RecordsSemanticAuditRecord | undefined {
-  let newest: RecordsSemanticAuditRecord | undefined
-  for (const audit of audits) {
-    if (!covers(audit, requirementId)) continue
-    if (!newest || audit.auditedAt > newest.auditedAt) newest = audit
-  }
-  return newest
+  return selectSemanticAudit(
+    audits,
+    (audit) => covers(audit, requirementId),
+    current
+      ? (audit) => !auditIsOutdated(audit, current.node, current.byId, current.systemVersions)
+      : undefined,
+  )
 }
 
 /** Whether an audit covers a requirement. */

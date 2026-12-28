@@ -58,7 +58,7 @@ export const SCRIPT_TOP_DOWN_LAYOUT = `function layoutTopDownGraph(ctx) {
   const UC_GAP_Y = 34, EPI_GAP_Y = 44, PRQ_GAP_Y = 56;
   const leftPad = 36;
   const isFiltersOpen = typeof filtersExpanded !== "undefined" && Boolean(filtersExpanded);
-  const topPad = isFiltersOpen ? 260 : 156;
+  const topPad = typeof canvasHeaderClearance === "function" ? canvasHeaderClearance(isFiltersOpen) : (isFiltersOpen ? 304 : 156);
 
   // Invariant column X slots for all tiers present in this system so toggling any tier
   // or filter chip NEVER shifts any column or tier switch horizontally.
@@ -370,7 +370,7 @@ export const SCRIPT_TOP_DOWN_LAYOUT = `function layoutTopDownGraph(ctx) {
   const headerMaxX = lastTier && typeof canonicalColX[lastTier] === "number"
     ? canonicalColX[lastTier] + (dims[lastTier] ? dims[lastTier].w : 404)
     : maxW;
-  const topAnchorY = 156 + UC_PAD_TOP + 68;
+  const topAnchorY = topPad + UC_PAD_TOP + 68;
 
   return {
     nodes: visibleNodes,

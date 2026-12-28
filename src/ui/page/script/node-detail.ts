@@ -65,16 +65,16 @@ function renderRequirementReviewSection(targetId, requirement) {
         <div class="lc-verdict-cell review-cell"\${verdictToneAttr(requirement.agentic)}>
           <div class="review-cell-head"><span class="lc-group-label review-origin">Agent</span></div>
           <div class="lc-verdict-line review-verdict-row \${verdictToneClass(requirement.agentic)}">\${lcSvgIcon(agentIconId(requirement.agentic))}<span class="review-verdict">\${esc(requirementAgentLabel(requirement.agentic))}</span></div>
-          \${requirement.agenticReview
+          \${requirement.agenticReview?.evidence
             ? \`<div class="lc-small-print review-evidence">\${esc(requirement.agenticReview.evidence)}</div>\`
-            : '<div class="lc-small-print muted">No audit has reviewed this requirement yet.</div>'}
+            : ""}
         </div>
         <div class="lc-verdict-cell review-cell"\${verdictToneAttr(requirement.human)}>
           <div class="review-cell-head"><span class="lc-group-label review-origin">Human</span></div>
           <div class="lc-verdict-line review-verdict-row \${verdictToneClass(requirement.human)}">\${lcSvgIcon(humanIconId(requirement.human))}<span class="review-verdict">\${esc(requirementHumanLabel(requirement.human))}</span></div>
           \${requirement.review
-            ? \`<div class="lc-small-print review-evidence">\${esc(requirement.review.reason || "")}</div><div class="lc-small-print muted">Reviewed \${esc(requirement.review.reviewedAt)}\${requirement.stale ? " — text changed (outdated)" : ""}</div>\`
-            : '<div class="lc-small-print muted">Not reviewed by you yet.</div>'}
+            ? \`\${requirement.review.reason ? \`<div class="lc-small-print review-evidence">\${esc(requirement.review.reason)}</div>\` : ""}<div class="lc-small-print muted">Reviewed \${esc(requirement.review.reviewedAt)}\${requirement.stale ? " — text changed (outdated)" : ""}</div>\`
+            : ""}
         </div>
       </div>
       \${LIVE ? \`
@@ -149,16 +149,16 @@ function renderSrqNodeDetail(sys, s) {
             <div class="lc-verdict-cell review-cell"\${verdictToneAttr(alignment.agentic)}>
               <div class="review-cell-head"><span class="lc-group-label review-origin">Agent</span></div>
               <div class="lc-verdict-line review-verdict-row \${verdictToneClass(alignment.agentic)}">\${lcSvgIcon(agentIconId(alignment.agentic))}<span class="review-verdict">\${esc(alignmentAgentLabel(alignment.agentic))}</span></div>
-              \${s.semanticAudit
+              \${s.semanticAudit?.reasoning
                 ? \`<div class="lc-small-print review-evidence">\${esc(s.semanticAudit.reasoning)}\${s.semanticAudit.matchesCurrentHashes ? "" : " (outdated)"}</div>\`
-                : '<div class="lc-small-print muted">No audit has looked at this requirement yet.</div>'}
+                : ""}
             </div>
             <div class="lc-verdict-cell review-cell"\${verdictToneAttr(alignment.human)}>
               <div class="review-cell-head"><span class="lc-group-label review-origin">Human</span></div>
               <div class="lc-verdict-line review-verdict-row \${verdictToneClass(alignment.human)}">\${lcSvgIcon(humanIconId(alignment.human))}<span class="review-verdict">\${esc(alignmentHumanLabel(alignment.human))}</span></div>
               \${alignment.review
-                ? \`<div class="lc-small-print review-evidence">\${esc(alignment.review.note || "")}</div><div class="lc-small-print muted">Reviewed \${esc(alignment.review.reviewedAt)}\${alignment.stale ? " — outdated" : ""}</div>\`
-                : '<div class="lc-small-print muted">Not judged by you yet.</div>'}
+                ? \`\${alignment.review.note ? \`<div class="lc-small-print review-evidence">\${esc(alignment.review.note)}</div>\` : ""}<div class="lc-small-print muted">Reviewed \${esc(alignment.review.reviewedAt)}\${alignment.stale ? " — outdated" : ""}</div>\`
+                : ""}
             </div>
           </div>
           \${LIVE ? \`

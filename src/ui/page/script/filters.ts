@@ -202,6 +202,15 @@ const TIER_FILTERS = [
   ["SRQ", "Requirements",    "Requirements (SRQ)"],
 ];
 
+function canvasHeaderClearance(isFiltersOpen) {
+  const hdr = typeof document !== "undefined" ? document.getElementById("canvasHeader") : null;
+  const measured = hdr ? hdr.offsetHeight : 0;
+  const narrowReqflect = typeof window !== "undefined" && window.innerWidth <= 880 && Boolean(document.querySelector("reqflect-srq"));
+  const baseMin = narrowReqflect ? 212 : 156;
+  if (isFiltersOpen) return Math.max(296, measured + 68);
+  return Math.max(baseMin, measured + 56);
+}
+
 /** Renders the active project's finalized wordmark lockup above the canvas filters. */
 function renderCanvasProjectLockup() {
   const host = document.getElementById("canvasProjectLockup");

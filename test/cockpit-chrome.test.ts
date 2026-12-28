@@ -33,9 +33,11 @@ test("the top bar replaces the forest of chips with real controls", () => {
   assert.match(html, /id="extSwitchBar"/)
   assert.match(html, /id="themeToggleBtn" class="[^"]*\btheme-toggle\b" type="button" role="switch"/)
 
-  // The OS decides the theme until the user does.
-  assert.match(html, /prefers-color-scheme: light/)
+  // Dark-first default with Light toggle parity and zero external Google Fonts CDN links.
+  assert.match(html, /<html lang="en" data-theme="dark">/)
   assert.match(html, /reqcoon:theme/)
+  assert.doesNotMatch(html, /fonts\.googleapis\.com|fonts\.gstatic\.com/)
+  assert.match(html, /@font-face \{ font-family: "Lexend"/)
 
   // The old chip soup is gone.
   assert.ok(!html.includes("left-header"), "the old chip header must be gone")

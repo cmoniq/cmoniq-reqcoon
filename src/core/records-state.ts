@@ -1,7 +1,12 @@
 import type { RecordsSemanticAuditRecord, RecordsSnapshotNode } from "../records/model.js"
 import type { RecordsHumanAlignmentReviewRecord } from "../records/review-model.js"
 import { allSemanticAudits, type WorkspaceRecords } from "../records/workspace-records.js"
-import { findSnapshotRequirementNode, requirementNodeMatchesCurrent } from "./audit-freshness.js"
+import {
+  findSnapshotRequirementNode,
+  projectAudits,
+  requirementNodeMatchesCurrent,
+  selectSemanticAudit,
+} from "./audit-freshness.js"
 import { combineFileHashes } from "./hash.js"
 import type { FileHashEntry, HumanReviewRecord, HumanReviewStatus } from "./types.js"
 import type { ReqoncileDifference, ReqoncileSrqAudit } from "./reqoncile-types.js"
@@ -46,9 +51,10 @@ interface HumanAlignmentReviewState {
 export function humanAlignmentReviewState(
   records: WorkspaceRecords | undefined,
   srqId: string,
+  project?: string,
 ): HumanAlignmentReviewState {
   if (!records?.available) return { status: "unavailable" }
-  const record = newestReview(records.alignmentReviews, srqId)
+  const record = newestReview(records.alignmentReviews, srqId, project)
   if (!record) return { status: "unreviewed" }
   const review: HumanReviewRecord = {
     srq: record.srq,
@@ -105,10 +111,24 @@ export function auditState(
   records: WorkspaceRecords | undefined,
   srqId: string,
   current: CurrentRequirementFiles,
+  project?: string,
 ): RequirementAudit | undefined {
   if (!records?.available) return undefined
-  const audits = allSemanticAudits(records)
-  const report = newestAudit(audits, srqId)
+  const audits =
+    project !== undefined
+      ? projectAudits(records, project, new Set([srqId]))
+      : allSemanticAudits(records)
+  const report = selectSemanticAudit(
+    audits,
+    (candidate) => coversNode(candidate, srqId),
+    (candidate) => {
+      const candidateSnapshot =
+        candidate.systemVersionId !== undefined
+          ? findSnapshotRequirementNode(records.systemVersions, candidate.systemVersionId, srqId)
+          : undefined
+      return auditMatchesCurrent(candidate, current, srqId, candidateSnapshot)
+    },
+  )
   if (!report) return undefined
   const hashes = auditHashes(report, srqId)
   const auditedSnapshotNode =
@@ -184,29 +204,13 @@ function differenceKey(difference: { evidence: string; nodes: readonly string[] 
 function newestReview(
   reviews: readonly RecordsHumanAlignmentReviewRecord[],
   srqId: string,
+  project?: string,
 ): RecordsHumanAlignmentReviewRecord | undefined {
   let newest: RecordsHumanAlignmentReviewRecord | undefined
   for (const review of reviews) {
     if (review.srq !== srqId) continue
+    if (project !== undefined && review.system !== project) continue
     if (!newest || review.reviewedAt >= newest.reviewedAt) newest = review
-  }
-  return newest
-}
-
-/**
- * The newest audit that covers a requirement.
- *
- * A report covers a requirement when it started from it or when it names it as a node of
- * the chain it looked at.
- */
-function newestAudit(
-  reports: readonly RecordsSemanticAuditRecord[],
-  srqId: string,
-): RecordsSemanticAuditRecord | undefined {
-  let newest: RecordsSemanticAuditRecord | undefined
-  for (const report of reports) {
-    if (!coversNode(report, srqId)) continue
-    if (!newest || report.auditedAt > newest.auditedAt) newest = report
   }
   return newest
 }

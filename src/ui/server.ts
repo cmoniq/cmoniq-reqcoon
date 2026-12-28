@@ -9,6 +9,7 @@ import { ROUTE_SRQ_MAP, srqsForRoute } from "../reqflect-map.js"
 import { handleAlignmentReview } from "./alignment-review-endpoint.js"
 import { loadCockpitDeveloperAccess } from "./cockpit-access.js"
 import { createReqcoonCockpitDiscovery } from "./cockpit-links.js"
+import { readSelfHostedFont } from "./fonts.js"
 import { readJson, sendJson, sendWriteError } from "./http-json.js"
 import { CockpitLogin, cockpitSessionIdFromCookie, renderCockpitLoginPage } from "./login.js"
 import { handleCockpitLogin, handleCockpitLogout } from "./login-endpoint.js"
@@ -142,6 +143,21 @@ export async function startCockpitServer(options: StartCockpitServerOptions): Pr
     // container must not fail because the report of a big workspace is slow to build.
     if (method === "GET" && urlPath === "/healthz") {
       sendJson(res, 200, { ok: true, service: "reqcoon" }, reqflect.headers(urlPath))
+      return
+    }
+
+    if (method === "GET" && urlPath.startsWith("/fonts/")) {
+      const fontName = urlPath.slice("/fonts/".length)
+      const bytes = readSelfHostedFont(fontName)
+      if (bytes) {
+        res.writeHead(200, {
+          "Content-Type": "font/woff2",
+          "Cache-Control": "public, max-age=31536000, immutable",
+        })
+        res.end(bytes)
+        return
+      }
+      sendJson(res, 404, { ok: false, error: "Font not found" })
       return
     }
 

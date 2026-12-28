@@ -22,8 +22,17 @@ export const SCRIPT_CAMERA = `function nodeBoundsOf(model) {
   return { minX, minY, worldMinY, maxX, maxY, minCenterY, maxCenterY };
 }
 
+function canvasTopClearance(r) {
+  const vp = typeof document !== "undefined" ? document.getElementById("graphViewport") : null;
+  const hasChip = Boolean(vp && vp.querySelector(":scope > .lc-overlay-chip, :scope > .reqflect-chip"));
+  if (r.width <= 880) return 56;
+  return hasChip ? 52 : 44;
+}
+
 function viewportCenterY(r) {
-  return 56 + Math.max(120, r.height - 148) / 2;
+  const topClear = canvasTopClearance(r);
+  const botClear = r.width <= 880 ? 128 : 92;
+  return topClear + Math.max(120, r.height - topClear - botClear) / 2;
 }
 
 /** Clamps (tx, ty) to the full world bounds (from top lockup/filters to bottom/rightmost cards)
@@ -40,8 +49,9 @@ function clampCameraPoint(tx, ty, scale = cam.scale) {
   const minX = Math.min(leftEdge, rightEdge);
   const maxX = Math.max(leftEdge, rightEdge);
   const centerY = viewportCenterY(r);
-  const topBound = Math.max(centerY - b.minCenterY * scale, 56 - b.worldMinY * scale);
-  const botBound = Math.min(centerY - b.maxCenterY * scale, (r.height - 96) - b.maxY * scale);
+  const topClear = canvasTopClearance(r);
+  const topBound = Math.max(centerY - b.minCenterY * scale, topClear - b.worldMinY * scale);
+  const botBound = Math.min(centerY - b.maxCenterY * scale, (r.height - (r.width <= 880 ? 132 : 96)) - b.maxY * scale);
   const minY = Math.min(topBound, botBound);
   const maxY = Math.max(topBound, botBound);
   return {
@@ -206,7 +216,12 @@ function frameCameraOn(key, animate = true) {
     desiredLeft = Math.max(24, Math.min(desiredLeft, r.width - node.w * sc - 24));
     const targetNodeY = typeof node.targetY === "number" ? node.targetY : node.y;
     const tx = desiredLeft - node.x * sc;
-    const ty = viewportCenterY(r) - (targetNodeY + node.h / 2) * sc;
+    const topClear = canvasTopClearance(r);
+    const b = nodeBoundsOf(model);
+    let ty = viewportCenterY(r) - (targetNodeY + node.h / 2) * sc;
+    if (b && targetNodeY <= b.minY + 48) {
+      ty = Math.max(ty, topClear - b.worldMinY * sc);
+    }
     animateCameraTo(tx, ty, glideMs);
   }
   syncCameraHighlight(true);
