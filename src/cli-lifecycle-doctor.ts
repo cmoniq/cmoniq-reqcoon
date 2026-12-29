@@ -7,8 +7,11 @@ import {
 } from "@cmoniq/cmoniq-config"
 import {
   checkToolSkills,
+  formatToolSkillDrift,
+  formatToolSkillDriftSummary,
   installToolSkills,
   loadRizzdeck,
+  skillDriftRemediation,
   validateRizzdeck,
   type ToolInstallInput,
 } from "@cmoniq/cmoniq-rizzler"
@@ -181,16 +184,17 @@ export function runReqcoonDoctor(options: ReqcoonDoctorOptions = {}): ReqcoonDoc
       if (report.upToDate) {
         checks.push({ name: "skills", ok: true, detail: "installed reqcoon skills are up to date" })
       } else {
-        const counts = [
-          report.missing.length > 0 ? `${report.missing.length} missing` : "",
-          report.outdated.length > 0 ? `${report.outdated.length} outdated` : "",
-          report.stale.length > 0 ? `${report.stale.length} stale` : "",
-        ].filter(Boolean)
+        const counts = formatToolSkillDriftSummary(report)
+        const drift = formatToolSkillDrift(report)
+        const detail =
+          counts.length > 0
+            ? `reqcoon skills need refresh (${counts.join(", ")}): ${drift.join(", ")}`
+            : "reqcoon skills need refresh"
         checks.push({
           name: "skills",
           ok: false,
-          detail: `reqcoon skills need refresh (${counts.join(", ")})`,
-          remediation: "reqcoon update",
+          detail,
+          remediation: skillDriftRemediation(report, "reqcoon update"),
         })
       }
     } catch (error) {

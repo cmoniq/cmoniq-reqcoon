@@ -19,7 +19,7 @@ export const NARROW_SCREEN_CSS = `
     header.top-bar .filters-popover { width: min(320px, calc(100vw - 32px)); }
     .canvas-header { max-width: calc(100vw - 32px); }
     .canvas-filters { width: calc(100vw - 32px); }
-    .canvas-lockup-host { max-width: calc(100vw - 32px); overflow: hidden; }
+    .canvas-lockup-host { flex-direction: column; align-items: flex-start; gap: var(--space-1); max-width: calc(100vw - 32px); overflow: hidden; }
     .canvas-lockup-host .lc-lockup { transform: scale(0.76); transform-origin: left center; }
     .cam-hud { left: 8px; right: 8px; transform: none; max-width: none; width: auto; flex-wrap: wrap; justify-content: center; gap: var(--space-1) var(--space-2); padding: 6px 8px; }
     .cam-breadcrumb { flex: 1 1 100%; justify-content: center; }
@@ -69,6 +69,7 @@ export const NARROW_SCREEN_CSS = `
     max-height: calc(100vh - var(--top-bar-h, 52px) - 6px);
   }
   [data-embed="pane"] header.lc-top-bar.top-bar > .top-zone-right {
+    grid-column: 2;
     justify-self: end;
     justify-content: flex-end;
     width: auto;

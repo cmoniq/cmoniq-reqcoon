@@ -6,6 +6,9 @@ import { RecordsUnavailableError } from "../src/records/errors.js"
 import { RECORDS_TIMEOUT_MS } from "../src/records/records-connection.js"
 import { sampleAuditReport } from "./records-samples.js"
 
+/** Ref'd fallback ceiling so Node 22 node:test does not drain the loop while awaiting unref'd AbortSignal.timeout(). */
+const MOCK_TIMEOUT_KEEPALIVE_MS = 5_000
+
 test("RecordsClient classifies a timeout during response body reading as RecordsUnavailableError instead of internal refusal", async () => {
   const fetchImpl: typeof fetch = async (_url, init) => {
     const signal = init?.signal
@@ -14,7 +17,9 @@ test("RecordsClient classifies a timeout during response body reading as Records
       status: 200,
       json: () =>
         new Promise((_resolve, reject) => {
+          const keepAlive = setTimeout(() => {}, MOCK_TIMEOUT_KEEPALIVE_MS)
           const onAbort = () => {
+            clearTimeout(keepAlive)
             const err = new DOMException("The operation was aborted due to timeout", "TimeoutError")
             reject(err)
           }

@@ -198,6 +198,14 @@ test("reqcoon cockpit GET /api/cockpits dynamically expands and shrinks as sibli
     }
     assert.deepEqual(expanded.available, [{ tool: "rattorney", label: "Rattorney", url: sibUrl }])
 
+    for (const lockupPath of ["/brands/lockup-rattorney-dark.svg", "/brands/lockup-rattorney-light.svg"]) {
+      const lockupRes: Response = await fetch(`${server.url}${lockupPath}`)
+      assert.equal(lockupRes.status, 200)
+      assert.match(lockupRes.headers.get("content-type") ?? "", /image\/svg\+xml/)
+      assert.match(await lockupRes.text(), /<svg\b/)
+    }
+    assert.equal((await fetch(`${server.url}/brands/lockup-nonexistent-dark.svg`)).status, 404)
+
     await closeSibling()
     const shrunk = (await (await fetch(`${server.url}/api/cockpits?refresh=1`)).json()) as {
       available: Array<{ tool: string; label: string; url: string }>

@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process"
+import { spawnSyncCommand } from "@cmoniq/cmoniq-config"
 import { srqsForCliCommand } from "./reqflect-map.js"
 import { reqflectInvocation, resolveReqflectBinary } from "./reqflect-runtime.js"
 
@@ -69,7 +69,14 @@ function delegateFeedback(args: readonly string[], root: string): number {
   // of the caller, and the caller may have named it already.
   const withRoot = args.includes("--root") ? [...args] : [...args, "--root", root]
   const invocation = reqflectInvocation(binary, ["feedback", ...withRoot])
-  const result = spawnSync(invocation.command, invocation.args, { stdio: "inherit" })
+  let result
+  try {
+    result = spawnSyncCommand(invocation.command, invocation.args, { stdio: "inherit" })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    process.stderr.write(`reqflect could not be started: ${message}\n`)
+    return 1
+  }
   if (result.error) {
     process.stderr.write(`reqflect could not be started: ${result.error.message}\n`)
     return 1

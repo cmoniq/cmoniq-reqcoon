@@ -160,6 +160,18 @@ export function buildBrandLockupSvg(slug = "reqcoon", theme: "dark" | "light" = 
       svg = readFileSync(fallbackPath, "utf8").trim()
     }
   }
+  if (!svg && /^[a-z0-9-]+$/.test(slug)) {
+    const bundledCandidates = [
+      resolve(HERE, `../../../design-system/brands/lockup-${slug}-${theme}.svg`),
+      resolve(HERE, `../../../../design-system/brands/lockup-${slug}-${theme}.svg`),
+    ]
+    for (const candidate of bundledCandidates) {
+      if (existsSync(candidate)) {
+        svg = readFileSync(candidate, "utf8").trim()
+        break
+      }
+    }
+  }
   cachedLockups.set(key, svg)
   return svg
 }

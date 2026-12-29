@@ -12,6 +12,35 @@ function readStoredTheme() {
 function storeTheme(theme) {
   try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* a blocked storage must not break the cockpit */ }
 }
+function readActiveTheme() {
+  return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+}
+function stripThemeQueryParam() {
+  try {
+    if (typeof window === "undefined" || !window.location || typeof history === "undefined" || !history.replaceState) return;
+    const parsed = new URL(window.location.href);
+    if (!parsed.searchParams.has("theme")) return;
+    parsed.searchParams.delete("theme");
+    const qs = parsed.searchParams.toString();
+    const next = (parsed.pathname || "/") + (qs ? "?" + qs : "") + (parsed.hash || "");
+    history.replaceState(null, "", next);
+  } catch (e) {
+    /* optional history cleanup */
+  }
+}
+function syncCockpitThemeLinks(theme) {
+  const nextTheme = theme === "light" ? "light" : "dark";
+  for (const anchor of document.querySelectorAll("a[data-cockpit-link]")) {
+    try {
+      const parsed = new URL(anchor.href);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") continue;
+      parsed.searchParams.set("theme", nextTheme);
+      anchor.href = parsed.toString();
+    } catch (e) {
+      /* ignore malformed anchors */
+    }
+  }
+}
 function applyTheme(theme) {
   const t = theme === "light" ? "light" : "dark";
   document.documentElement.setAttribute("data-theme", t);
@@ -21,6 +50,7 @@ function applyTheme(theme) {
     toggle.setAttribute("aria-checked", isDark ? "true" : "false");
     toggle.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
   }
+  syncCockpitThemeLinks(t);
 }
 function readQueryTheme() {
   try {
@@ -33,12 +63,16 @@ function readQueryTheme() {
 }
 function initTheme() {
   const queryTheme = readQueryTheme();
+  if (queryTheme) {
+    storeTheme(queryTheme);
+    stripThemeQueryParam();
+  }
   const stored = readStoredTheme();
   applyTheme(queryTheme || (stored === "light" ? "light" : "dark"));
   const toggle = document.getElementById("themeToggleBtn");
   if (toggle) {
     toggle.addEventListener("click", () => {
-      const cur = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+      const cur = readActiveTheme();
       const next = cur === "dark" ? "light" : "dark";
       storeTheme(next);
       applyTheme(next);

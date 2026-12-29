@@ -5,8 +5,9 @@
  */
 export const LOCKUPS_CSS = `
   .canvas-world-header { position: absolute; left: 0; top: 0; z-index: 12; transform-origin: 0 0; pointer-events: none; }
-  .canvas-header { position: absolute; left: 36px; top: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 0; max-width: min(1160px, calc(100vw - 96px)); pointer-events: none; }
-  .canvas-lockup-host { display: inline-flex; align-items: center; min-height: 56px; pointer-events: auto; }
+  .canvas-header { position: absolute; left: 36px; top: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 0; width: max-content; max-width: min(1160px, calc(100vw - 96px)); pointer-events: none; }
+  .canvas-lockup-host { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-height: 56px; max-width: 100%; pointer-events: auto; }
+  .canvas-version-badge { flex: 0 1 auto; }
   .canvas-filters-toggle-row { display: inline-flex; align-items: center; gap: 8px; pointer-events: none; }
   .canvas-filters-toggle-row button { pointer-events: auto; }
   .canvas-filters { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; width: min(1140px, calc(100vw - 96px)); max-width: 100%; pointer-events: none; }

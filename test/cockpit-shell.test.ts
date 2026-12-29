@@ -72,6 +72,11 @@ test("embedded report compaction round-trips cleanly and reserves cold-load shel
     assert.match(html, /\.projects-drawer-shell \{[^}]*top: var\(--top-bar-h, 89px\);/)
     assert.match(html, /<div id="canvasWorldHeader" class="canvas-world-header" hidden>/)
     assert.match(html, /<nav id="camHud" class="lc-camera-hud cam-hud" aria-label="Camera navigation" hidden>/)
+
+    // Canvas header expands to its content width (capped by max-width) and spaces/wraps the version chip cleanly.
+    assert.match(html, /\.canvas-header \{[^}]*width: max-content;[^}]*max-width:/)
+    assert.match(html, /\.canvas-lockup-host \{[^}]*flex-wrap: wrap;[^}]*gap: var\(--space-2\) var\(--space-4\);/)
+    assert.match(html, /@media \(max-width: 880px\) \{[\s\S]*?\.canvas-lockup-host \{[^}]*flex-direction: column;/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

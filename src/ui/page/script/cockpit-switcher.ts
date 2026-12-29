@@ -30,6 +30,10 @@ export const SCRIPT_COCKPIT_SWITCHER = `(function initCockpitSwitcher() {
       if (typeof isEmbeddedPane === "function" && isEmbeddedPane() && !parsed.searchParams.has("embed")) {
         parsed.searchParams.set("embed", "pane");
       }
+      const theme = typeof readActiveTheme === "function"
+        ? readActiveTheme()
+        : (document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark");
+      parsed.searchParams.set("theme", theme);
       if (parsed.pathname === "") parsed.pathname = "/";
       return parsed.toString();
     } catch {
@@ -47,29 +51,94 @@ export const SCRIPT_COCKPIT_SWITCHER = `(function initCockpitSwitcher() {
     }
   }
 
+  const SIBLING_BRAND_SLUGS = [
+    "tracehound-pro",
+    "rizzstructions",
+    "benchhound",
+    "converseal",
+    "pigeonhold",
+    "tracehound",
+    "rattorney",
+    "reqcoon",
+    "wotter",
+  ];
+
+  function resolveSiblingBrandSlug(tool, label) {
+    const rawTool = String(tool || "").trim().toLowerCase();
+    const key = rawTool + " " + String(label || "").trim().toLowerCase();
+    if (rawTool === "tracehound-ui" || rawTool === "tracehound-pro" || key.includes("tracehound pro")) {
+      return "tracehound-pro";
+    }
+    if (rawTool === "board-outbox") return "pigeonhold";
+    for (const slug of SIBLING_BRAND_SLUGS) {
+      if (rawTool === slug || key.includes(slug)) return slug;
+    }
+    return null;
+  }
+
   function makeRow(item, active) {
     const href = safeHttpHref(item.url);
     if (!href) return null;
+    const label = item.label || item.tool;
     const a = document.createElement("a");
     a.className = active ? "lc-row file-item is-current" : "lc-row file-item";
     a.href = href;
+    a.setAttribute("data-cockpit-link", "1");
     if (active) a.setAttribute("aria-current", "true");
+    const body = document.createElement("span");
+    body.className = "lc-row-main file-item-body";
+    const slug = resolveSiblingBrandSlug(item.tool, label);
+    if (slug) {
+      const brandWrap = document.createElement("span");
+      brandWrap.className = "lc-brand-switcher-row-brand";
+      const lockup = document.createElement("span");
+      lockup.className = "lc-brand-lockup";
+      const darkImg = document.createElement("img");
+      darkImg.className = "lc-brand-lockup-img is-dark";
+      darkImg.src = "/brands/lockup-" + slug + "-dark.svg";
+      darkImg.alt = label;
+      darkImg.height = 24;
+      const lightImg = document.createElement("img");
+      lightImg.className = "lc-brand-lockup-img is-light";
+      lightImg.src = "/brands/lockup-" + slug + "-light.svg";
+      lightImg.alt = label;
+      lightImg.height = 24;
+      let fellBack = false;
+      const fallbackBrand = () => {
+        if (fellBack) return;
+        fellBack = true;
+        const tpl = document.getElementById("lc-lockup-tpl-" + slug);
+        if (tpl && tpl.content) {
+          brandWrap.replaceChildren(tpl.content.cloneNode(true));
+          return;
+        }
+        const fallbackName = document.createElement("span");
+        fallbackName.className = "lc-row-name fname";
+        fallbackName.textContent = label;
+        brandWrap.replaceWith(fallbackName);
+      };
+      darkImg.addEventListener("error", fallbackBrand);
+      lightImg.addEventListener("error", fallbackBrand);
+      lockup.appendChild(darkImg);
+      lockup.appendChild(lightImg);
+      brandWrap.appendChild(lockup);
+      body.appendChild(brandWrap);
+    } else {
+      const name = document.createElement("span");
+      name.className = "lc-row-name fname";
+      name.textContent = label;
+      body.appendChild(name);
+    }
+    const detail = document.createElement("span");
+    detail.className = "lc-row-detail fdir";
+    detail.textContent = formatHost(item.url);
+    body.appendChild(detail);
     const dot = document.createElement("span");
     dot.className = "lc-dot dot dot-aligned";
     dot.setAttribute("data-tone", "good");
     dot.setAttribute("aria-hidden", "true");
-    const body = document.createElement("span");
-    body.className = "lc-row-main file-item-body";
-    const name = document.createElement("span");
-    name.className = "lc-row-name fname";
-    name.textContent = item.label || item.tool;
-    const detail = document.createElement("span");
-    detail.className = "lc-row-detail fdir";
-    detail.textContent = formatHost(item.url);
-    body.appendChild(name);
-    body.appendChild(detail);
-    a.appendChild(dot);
     a.appendChild(body);
+    a.appendChild(dot);
     return a;
   }
 
@@ -89,10 +158,18 @@ export const SCRIPT_COCKPIT_SWITCHER = `(function initCockpitSwitcher() {
 
   function renderPopover() {
     listEl.replaceChildren();
-    menuBtn.hidden = available.length === 0;
+    const hasSiblings = available.length > 0;
+    menuBtn.disabled = !hasSiblings;
+    if (hasSiblings) {
+      menuBtn.title = "Switch live Cmoniq cockpit (Ctrl+K)";
+      menuBtn.setAttribute("aria-label", "Reqcoon — switch live Cmoniq cockpit");
+    } else {
+      menuBtn.removeAttribute("title");
+      menuBtn.removeAttribute("aria-label");
+    }
     countEl.textContent = String(available.length);
-    countEl.hidden = available.length === 0;
-    if (available.length === 0) {
+    countEl.hidden = !hasSiblings;
+    if (!hasSiblings) {
       closePopover();
       return;
     }
@@ -152,6 +229,7 @@ export const SCRIPT_COCKPIT_SWITCHER = `(function initCockpitSwitcher() {
   }
 
   menuBtn.addEventListener("click", (evt) => {
+    if (menuBtn.disabled) return;
     evt.stopPropagation();
     const opening = popoverEl.hidden;
     popoverEl.hidden = !opening;

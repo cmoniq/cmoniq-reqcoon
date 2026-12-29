@@ -18,9 +18,6 @@ export function renderShellCss(galleryCss: string): string {
   .filter-badge[hidden] { display: none; }
   .filters-popover { position: absolute; top: calc(100% + 8px); left: 0; z-index: 60; width: 320px; max-height: min(70vh, 520px); overflow-y: auto; }
   .filters-popover[hidden] { display: none; }
-  .cockpits-anchor { position: relative; display: inline-flex; }
-  .cockpits-popover { left: auto; right: 0; display: grid; gap: var(--space-2); }
-  .cockpits-popover-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
   .cockpits-palette-dialog { width: min(560px, 100%); height: auto; max-height: min(78vh, 560px); }
   .cockpits-palette-body { display: grid; gap: var(--space-3); padding: var(--space-4); }
   .cockpits-palette-foot { display: flex; align-items: center; justify-content: flex-start; }

@@ -29,6 +29,13 @@
           "nudge": "Requirements: fewer rows, no pronouns, draft and approve first."
         }
       },
+      "adherenceChecks": [
+        {
+          "id": "wording",
+          "where": "land-gate",
+          "run": "checks/check_house_style.py"
+        }
+      ],
       "sections": [
         {
           "id": "intro",

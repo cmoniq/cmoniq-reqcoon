@@ -33,6 +33,24 @@ test("the top bar replaces the forest of chips with real controls", () => {
   assert.match(html, /id="extSwitchBar"/)
   assert.match(html, /id="themeToggleBtn" class="[^"]*\btheme-toggle\b" type="button" role="switch"/)
 
+  // Left brandmark doubles as the live cockpit switcher (disabled when 0 siblings live or static).
+  const leftZoneMatch = html.match(/<div class="top-zone top-zone-left">([\s\S]*?)<div class="top-zone top-zone-right">/)
+  assert.ok(leftZoneMatch, "expected .top-zone-left in top bar")
+  assert.match(leftZoneMatch[1]!, /class="lc-brand-switcher"/)
+  assert.match(leftZoneMatch[1]!, /id="cockpitsMenuBtn" class="lc-brand-switcher-trigger"[^>]*disabled/)
+  assert.match(leftZoneMatch[1]!, /id="cockpitsPopover" class="lc-popover lc-brand-switcher-popover"/)
+  assert.match(html, /lc-brand-switcher-row-brand/)
+  assert.match(html, /\/brands\/lockup-/)
+  // Live-Dot Pill (Option B) styling for the sibling count inside .lc-brand-switcher-cue.
+  assert.match(html, /\.lc-brand-switcher-cue > \.lc-count \{[^}]*border-color: var\(--ink-contour\);/)
+  assert.match(html, /\.lc-brand-switcher-cue > \.lc-count::before \{[^}]*background: var\(--status-aligned\);/)
+  assert.match(html, /\.lc-brand-switcher-trigger\[aria-expanded="true"\]:not\(:disabled\) \.lc-brand-switcher-cue > \.lc-count \{[^}]*border-color: var\(--accent-primary\);/)
+  // Clicking/opening the switcher trigger keeps its comic-ink outer border (no blue border around the whole button).
+  assert.match(html, /\.lc-brand-switcher-trigger\[aria-expanded="true"\]:not\(:disabled\) \{[^}]*border-color: var\(--ink-contour\);/)
+  assert.doesNotMatch(html, /\.lc-brand-switcher-trigger\[aria-expanded="true"\]:not\(:disabled\) \{[^}]*border-color: var\(--accent-primary\);/)
+  assert.match(html, /stripThemeQueryParam/)
+  assert.match(html, /syncCockpitThemeLinks/)
+
   // Dark-first default with Light toggle parity and zero external Google Fonts CDN links.
   assert.match(html, /<html lang="en" data-theme="dark">/)
   assert.match(html, /reqcoon:theme/)

@@ -231,3 +231,133 @@ test("names the vision tier above the other tiers of the column heads", () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test("places use cases and requirements under vision-linked product intents in their canonical columns", () => {
+  const dir = writeWorkspace()
+  try {
+    const window = renderCockpitInDom(dir)
+    const visX = columnXOf(window, "VIS:VIS-ALP-001")
+    const prqLinkedX = columnXOf(window, "PRQ:PRQ-ALP-001")
+    const prqUnlinkedX = columnXOf(window, "PRQ:PRQ-ALP-002")
+    const ucLinkedX = columnXOf(window, "UC:UC-ALP-001")
+    const ucUnlinkedX = columnXOf(window, "UC:UC-ALP-002")
+    const srqLinkedX = columnXOf(window, "SRQ:SRQ-ALP-001")
+    const srqUnlinkedX = columnXOf(window, "SRQ:SRQ-ALP-002")
+
+    assert.equal(prqLinkedX, prqUnlinkedX, "linked and unlinked PRQs must share the PRQ column")
+    assert.equal(ucLinkedX, ucUnlinkedX, "use cases under vision-linked PRQs must sit in the UC column")
+    assert.equal(srqLinkedX, srqUnlinkedX, "requirements under vision-linked PRQs must sit in the SRQ column")
+    assert.ok(visX < prqLinkedX && prqLinkedX < ucLinkedX && ucLinkedX < srqLinkedX, "tiers must flow left to right: VIS < PRQ < UC < SRQ")
+    assert.equal(
+      window.document.querySelector('[data-group-key="__orphans__"]'),
+      null,
+      "vision-linked use cases and requirements must not fall into the unattached column",
+    )
+
+    // The UC column header sits centered directly above the UC card (foreignObject x = card.x - NODE_PAD_X).
+    const ucHead = window.document.querySelector('button.tier-col-head[data-tier-flt="UC"]') as HTMLElement | null
+    assert.ok(ucHead, "the UC column head must be rendered")
+    const ucHeadLeft = parseInt(ucHead.style.left, 10)
+    const ucCardHolder = window.document.querySelector('[data-node-key="UC:UC-ALP-001"]')
+    const ucHolderWidth = Number(ucCardHolder?.getAttribute("width"))
+    assert.equal(ucHeadLeft, Math.round(ucLinkedX + ucHolderWidth / 2), "the UC column head must center over the UC card")
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("places epics, use cases, and requirements in order across a full five-tier vision chain", () => {
+  const dir = writeWorkspace()
+  try {
+    mkdirSync(join(dir, ".specify/epics"), { recursive: true })
+    writeFileSync(
+      join(dir, ".specify/epics/EPI-ALP-001.md"),
+      "# EPI-ALP-001 — Core runtime\n**Required by:** PRQ-ALP-001\n",
+    )
+    writeFileSync(
+      join(dir, ".specify/use-cases/UC-ALP-001.md"),
+      "# UC-ALP-001 — Run the core safely\n**Required by:** EPI-ALP-001\n",
+    )
+
+    const window = renderCockpitInDom(dir)
+    const visX = columnXOf(window, "VIS:VIS-ALP-001")
+    const prqX = columnXOf(window, "PRQ:PRQ-ALP-001")
+    const epiX = columnXOf(window, "EPI:EPI-ALP-001")
+    const ucX = columnXOf(window, "UC:UC-ALP-001")
+    const srqX = columnXOf(window, "SRQ:SRQ-ALP-001")
+
+    assert.ok(
+      visX < prqX && prqX < epiX && epiX < ucX && ucX < srqX,
+      "all five tiers must flow strictly left to right: VIS < PRQ < EPI < UC < SRQ",
+    )
+    assert.equal(
+      window.document.querySelector('[data-group-key="__orphans__"]'),
+      null,
+      "no node in a five-tier vision chain may fall into the unattached column",
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("restores tier column headers when switching from an empty project back to a populated project", () => {
+  const dir = mkdtempSync(join(tmpdir(), "reqcoon-tier-reset-"))
+  try {
+    mkdirSync(join(dir, ".reqcoon/projects"), { recursive: true })
+    mkdirSync(join(dir, "alpha/.specify/vision"), { recursive: true })
+    mkdirSync(join(dir, "alpha/.specify/intent"), { recursive: true })
+    mkdirSync(join(dir, "alpha/.specify/use-cases"), { recursive: true })
+    mkdirSync(join(dir, "alpha/.specify/system-requirements"), { recursive: true })
+    mkdirSync(join(dir, "alpha/src"), { recursive: true })
+    mkdirSync(join(dir, "empty"), { recursive: true })
+
+    writeFileSync(join(dir, "alpha/src/core.ts"), "export const x = 1\n")
+    writeFileSync(join(dir, "alpha/.specify/vision/VIS-ALP-001.md"), "# VIS-ALP-001 — Keep core sound\n")
+    writeFileSync(
+      join(dir, "alpha/.specify/intent/PRQ-ALP-001.md"),
+      "# PRQ-ALP-001 — Keep the core reliable\n**Vision:** [VIS-ALP-001](../vision/VIS-ALP-001.md)\n",
+    )
+    writeFileSync(
+      join(dir, "alpha/.specify/use-cases/UC-ALP-001.md"),
+      "# UC-ALP-001 — Run the core safely\n**Required by:** PRQ-ALP-001\n",
+    )
+    writeFileSync(
+      join(dir, "alpha/.specify/system-requirements/core.md"),
+      `${SRQ_HEADER}| SRQ-ALP-001 | Core exports x. | Test — test/core.test.ts | UC-ALP-001 | verified |\n`,
+    )
+    writeConfig(join(dir, ".reqcoon/projects/alpha.json"), {
+      system: { id: "alpha", name: "Alpha", prefix: "ALP", mode: "internal", root: "../../alpha" },
+      coverage: { tracked_impl: ["src"] },
+      links: [{ srq: "SRQ-ALP-001", impl: ["src/core.ts"], unit_tests: ["test/core.test.ts"] }],
+    })
+    writeConfig(join(dir, ".reqcoon/projects/empty.json"), {
+      system: { id: "empty", name: "Empty", prefix: "EMP", mode: "internal", root: "../../empty" },
+      links: [],
+    })
+    writeConfig(join(dir, ".reqcoon/workspace.json"), { workspace: { projects: ["alpha", "empty"] } })
+
+    const window = renderCockpitInDom(dir)
+    const tierTiers = () =>
+      Array.from(window.document.querySelectorAll("button.tier-col-head")).map((el) =>
+        el.getAttribute("data-tier-flt"),
+      )
+
+    assert.deepEqual(tierTiers(), ["VIS", "PRQ", "UC", "SRQ"])
+
+    const loadEmpty = window.document.querySelector('[data-load-sys="empty"]')
+    assert.ok(loadEmpty, "empty project must have a load control in the projects graph")
+    click(window, loadEmpty)
+    assert.deepEqual(tierTiers(), [], "empty project must hide all tier column headers")
+
+    const loadAlpha = window.document.querySelector('[data-load-sys="alpha"]')
+    assert.ok(loadAlpha, "alpha project must have a load control after switching away")
+    click(window, loadAlpha)
+    assert.deepEqual(
+      tierTiers(),
+      ["VIS", "PRQ", "UC", "SRQ"],
+      "switching back from an empty project must rebuild all tier column headers",
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

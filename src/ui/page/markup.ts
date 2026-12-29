@@ -73,24 +73,29 @@ ${buildBrandLockupsTemplatesHtml()}
     <header class="lc-top-bar is-stackable top-bar">
       <div class="top-zone top-zone-left">
         <div class="brand-cluster">
-          <h1 class="brand lc-lockup" aria-label="Reqcoon"><svg class="lc-lockup__mark brand-mark" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><use href="#bm-reqcoon"/></svg><span class="lc-lockup__word brand-word" aria-label="Reqcoon"><span class="lc-p-reqcoon-a brand-word-a">Req</span><span class="lc-p-reqcoon-b lc-outlined brand-word-b">c</span><svg class="lc-g-svg brand-word-eyes" viewBox="0 0 24 14" style="height:0.58em;transform:translateY(0.06em);margin:0 0.04em" aria-hidden="true"><polygon class="lc-reqcoon-mask bm-word-mask" points="1.0,2.8 10.6,1.3 10.6,12.5 2.8,12.5" /><circle class="bm-word-eye" cx="6.2" cy="7.2" r="2.15" fill="var(--text-primary)" /><polygon class="lc-reqcoon-mask bm-word-mask" points="23.0,2.8 13.4,1.3 13.4,12.5 21.2,12.5" /><circle class="bm-word-eye" cx="17.8" cy="7.2" r="2.15" fill="var(--text-primary)" /></svg><span class="lc-p-reqcoon-b lc-outlined brand-word-b">n</span></span></h1>
+          <div class="lc-brand-switcher">
+            <h1 class="lc-bar-name">
+              <button id="cockpitsMenuBtn" class="lc-brand-switcher-trigger" type="button" disabled aria-haspopup="true" aria-expanded="false" aria-controls="cockpitsPopover">
+                <span class="brand lc-lockup" aria-label="Reqcoon"><svg class="lc-lockup__mark brand-mark" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><use href="#bm-reqcoon"/></svg><span class="lc-lockup__word brand-word" aria-label="Reqcoon"><span class="lc-p-reqcoon-a brand-word-a">Req</span><span class="lc-p-reqcoon-b lc-outlined brand-word-b">c</span><svg class="lc-g-svg brand-word-eyes" viewBox="0 0 24 14" style="height:0.58em;transform:translateY(0.06em);margin:0 0.04em" aria-hidden="true"><polygon class="lc-reqcoon-mask bm-word-mask" points="1.0,2.8 10.6,1.3 10.6,12.5 2.8,12.5" /><circle class="bm-word-eye" cx="6.2" cy="7.2" r="2.15" fill="var(--text-primary)" /><polygon class="lc-reqcoon-mask bm-word-mask" points="23.0,2.8 13.4,1.3 13.4,12.5 21.2,12.5" /><circle class="bm-word-eye" cx="17.8" cy="7.2" r="2.15" fill="var(--text-primary)" /></svg><span class="lc-p-reqcoon-b lc-outlined brand-word-b">n</span></span></span>
+                <span class="lc-brand-switcher-cue" aria-hidden="true">
+                  <svg class="lc-brand-switcher-caret" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.25 6 7.75 9.5 4.25"/></svg>
+                  <span id="cockpitsCount" class="lc-count" data-tone="accent" hidden>0</span>
+                </span>
+              </button>
+            </h1>
+            <div id="cockpitsPopover" class="lc-popover lc-brand-switcher-popover" hidden>
+              <div class="lc-brand-switcher-head">
+                <span class="lc-group-label filter-group-title">Live cockpits</span>
+                <button id="cockpitsPaletteBtn" class="lc-text-button strip-rizz-note" type="button" title="Open quick-jump palette (Ctrl+K)"><kbd class="lc-kbd">Ctrl+K</kbd></button>
+              </div>
+              <nav id="cockpitLinks" class="lc-row-list lc-brand-switcher-list file-list" aria-label="Live Cmoniq cockpits"></nav>
+            </div>
+          </div>
         </div>
       </div>
 
       <div class="top-zone top-zone-right">
         <div id="extSwitchBar" class="ext-bar" role="group" aria-label="Connected extensions" hidden></div>
-        <div class="cockpits-anchor">
-          <button id="cockpitsMenuBtn" class="lc-button lc-button-small filter-trigger" type="button" aria-expanded="false" aria-controls="cockpitsPopover" hidden>
-            <span>Cockpits</span><span id="cockpitsCount" class="lc-count filter-badge" hidden>0</span>
-          </button>
-          <div id="cockpitsPopover" class="lc-popover filters-popover cockpits-popover" hidden>
-            <div class="cockpits-popover-head">
-              <span class="lc-group-label filter-group-title">Live cockpits</span>
-              <button id="cockpitsPaletteBtn" class="lc-text-button strip-rizz-note" type="button" title="Open quick-jump palette (Ctrl+K)"><kbd class="lc-kbd">Ctrl+K</kbd></button>
-            </div>
-            <nav id="cockpitLinks" class="lc-row-list file-list" aria-label="Live Cmoniq cockpits"></nav>
-          </div>
-        </div>
         <a id="openFullBtn" class="lc-button lc-button-small lc-pane-only" target="_blank" rel="noopener noreferrer">Open full</a>
         <button id="themeToggleBtn" class="lc-theme-toggle theme-toggle" type="button" role="switch" aria-checked="true" aria-label="Toggle dark mode" title="Switch between Light and Dark theme">
           <svg class="lc-theme-ico lc-ico-sun theme-ico theme-ico-sun" viewBox="0 0 18 18" width="14" height="14" aria-hidden="true"><circle cx="9" cy="9" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 1.8v2M9 14.2v2M1.8 9h2M14.2 9h2M3.9 3.9l1.4 1.4M12.7 12.7l1.4 1.4M14.1 3.9l-1.4 1.4M5.3 12.7l-1.4 1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>

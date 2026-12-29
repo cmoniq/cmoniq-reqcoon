@@ -14,6 +14,7 @@ import { readJson, sendJson, sendWriteError } from "./http-json.js"
 import { CockpitLogin, cockpitSessionIdFromCookie, renderCockpitLoginPage } from "./login.js"
 import { handleCockpitLogin, handleCockpitLogout } from "./login-endpoint.js"
 import { renderCockpitHtml } from "./page.js"
+import { buildBrandLockupSvg } from "./page/brand-marks.js"
 import { handleProposalDecision } from "./proposal-endpoint.js"
 import { proposalReplayGuard } from "./proposal-guard.js"
 import { proposalViewsOfWorkspace } from "./proposal-view.js"
@@ -182,6 +183,22 @@ export async function startCockpitServer(options: StartCockpitServerOptions): Pr
       const forceRefresh = query.get("refresh") === "1"
       const live = await cockpitDiscovery.discover(forceRefresh)
       sendJson(res, 200, { available: live.available, checkedAt: live.checkedAt })
+      return
+    }
+
+    const brandLockupMatch =
+      method === "GET" ? /^\/brands\/lockup-([a-z0-9-]+)-(dark|light)\.svg$/.exec(urlPath) : null
+    if (brandLockupMatch) {
+      const svg = buildBrandLockupSvg(brandLockupMatch[1]!, brandLockupMatch[2] as "dark" | "light")
+      if (svg) {
+        res.writeHead(200, {
+          "Content-Type": "image/svg+xml; charset=utf-8",
+          "Cache-Control": "no-store",
+        })
+        res.end(svg)
+        return
+      }
+      sendJson(res, 404, { ok: false, error: "Brand lockup not found" })
       return
     }
 

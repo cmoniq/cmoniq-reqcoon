@@ -14,7 +14,7 @@ readonly RESTART_DELAY_SECONDS="5"
 readonly KNOWN_ARGS="--root <dir>, --host <h>, --port <p>, --unit <name>, --entry <path>, --node <path>, --records-url <url>, --no-start, --print-unit, --remove, --help"
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "${script_dir}/../../lib/service_unit_owner.sh"
+source "${script_dir}/service_unit_owner.sh"
 tool_root="$(cd "${script_dir}/.." && pwd)"
 monorepo_root="$(cd "${tool_root}/../.." && pwd)"
 

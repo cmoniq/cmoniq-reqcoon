@@ -266,7 +266,11 @@ function renderTierFilterBar() {
   const counts = (lastGraphModel && lastGraphModel.allTierCounts) || { VIS: 0, PRQ: 0, EPI: 0, UC: 0, SRQ: 0 };
   const present = TIER_FILTERS.filter(([t]) => (counts[t] || 0) > 0);
   bar.hidden = present.length === 0;
-  if (present.length === 0) { bar.innerHTML = ""; return; }
+  if (present.length === 0) {
+    bar.dataset.tierSig = "";
+    bar.innerHTML = "";
+    return;
+  }
 
   const keySig = present.map(([t]) => t).join(",");
   if (bar.dataset.tierSig !== keySig) {
