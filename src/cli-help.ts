@@ -97,7 +97,7 @@ Reqcoon. A Reqcoon without reqflect works as before — the feedback is the only
 cannot do.
 
 "reqcoon mcp" is the strictly read-only bridge, and it reads the records as the client
-that is named: "--client marvin" gives it the rights and the projects of Marvin alone.
+that is named: "--client reader" gives it read-only access scoped to its own projects.
 The access of that client comes from the file that REQCOON_RECORDS_ACCESS_FILE names, or
 from the directory of the accesses when no file is named.
 `

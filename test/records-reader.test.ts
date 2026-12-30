@@ -18,10 +18,10 @@ import {
 } from "./records-samples.js"
 
 /**
- * Marvin reads only the projects he is allowed to read.
+ * A scoped reader reads only the projects it is allowed to read.
  *
  * The records of another project are not counted, not searched, not linked and not named
- * in an error: the answer of the service must show nothing of a project he may not read.
+ * in an error: the answer of the service must show nothing of a project it may not read.
  */
 
 let fixture: RecordsCouchdbFixture | undefined
@@ -142,7 +142,7 @@ async function put(service: RecordsService, record: RecordsRecord): Promise<void
   }
 }
 
-/** The records of Reqcoon, the project Marvin may read. */
+/** The records of Reqcoon, the project the scoped reader may read. */
 function ownRecords(): RecordsRecord[] {
   return [
     sampleSystemVersion(),
@@ -153,7 +153,7 @@ function ownRecords(): RecordsRecord[] {
   ]
 }
 
-test("Marvin sees only the records of his own projects", async (t) => {
+test("scoped reader sees only the records of its own projects", async (t) => {
   if (!fixture) {
     t.skip("docker is not installed")
     return
@@ -163,8 +163,8 @@ test("Marvin sees only the records of his own projects", async (t) => {
     await put(service, record)
   }
 
-  const marvin = sampleAccess("marvin", ["reqcoon"])
-  const page = await service.listRecords(marvin, { limit: 100 })
+  const reader = sampleAccess("reader", ["reqcoon"])
+  const page = await service.listRecords(reader, { limit: 100 })
   assert.equal(page.records.length, 5)
   assert.equal(page.hasMore, false)
 
@@ -185,12 +185,12 @@ test("a record of another project is answered as if it did not exist", async (t)
   for (const record of [...ownRecords(), ...otherProjectRecords()]) {
     await put(service, record)
   }
-  const marvin = sampleAccess("marvin", ["reqcoon"])
+  const reader = sampleAccess("reader", ["reqcoon"])
 
   const other = otherProjectRecords()
   for (const record of other) {
     await assert.rejects(
-      () => service.getRecord(marvin, record.id),
+      () => service.getRecord(reader, record.id),
       (error: unknown) => {
         assert.ok(error instanceof RecordsNotFoundError)
         assert.equal(error.message.includes("another-project"), false)
@@ -209,10 +209,10 @@ test("a list for another project is refused, and the error names no project", as
   for (const record of [...ownRecords(), ...otherProjectRecords()]) {
     await put(service, record)
   }
-  const marvin = sampleAccess("marvin", ["reqcoon"])
+  const reader = sampleAccess("reader", ["reqcoon"])
 
   await assert.rejects(
-    () => service.listRecords(marvin, { system: "another-project", limit: 10 }),
+    () => service.listRecords(reader, { system: "another-project", limit: 10 }),
     (error: unknown) => {
       assert.ok(error instanceof RecordsForbiddenError)
       assert.equal(error.message.includes("another-project"), false)
@@ -230,9 +230,9 @@ test("a search of another project finds nothing of it", async (t) => {
   for (const record of [...ownRecords(), ...otherProjectRecords()]) {
     await put(service, record)
   }
-  const marvin = sampleAccess("marvin", ["reqcoon"])
+  const reader = sampleAccess("reader", ["reqcoon"])
 
-  const page = await service.listRecords(marvin, { kind: "system-version", limit: 100 })
+  const page = await service.listRecords(reader, { kind: "system-version", limit: 100 })
   assert.equal(page.records.length, 1)
   const first = page.records[0]!
   assert.equal(first.kind === "system-version" ? first.system : undefined, "reqcoon")

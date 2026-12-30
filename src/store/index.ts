@@ -1,4 +1,4 @@
-export { ensureDir, readJson, removeFile, writeJsonAtomic } from "./offline/files.js"
+export { ensureDir, readJson, removeFile, sweepOrphanTempFiles, writeJsonAtomic } from "./offline/files.js"
 export {
   defaultCacheRoot,
   fingerprint,

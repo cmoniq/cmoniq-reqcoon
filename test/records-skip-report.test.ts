@@ -13,7 +13,7 @@ import { join } from "node:path"
  */
 
 /** The files of the tests that need the database. */
-const DATABASE_TESTS = ["dist/test/records-service.test.js", "dist/test/records-marvin.test.js"]
+const DATABASE_TESTS = ["dist/test/records-service.test.js", "dist/test/records-reader.test.js"]
 
 test("the database tests are skipped and named when docker is not installed", () => {
   const withoutDocker = mkdtempSync(join(tmpdir(), "reqcoon-records-path-"))
@@ -37,7 +37,7 @@ test("the database tests are skipped and named when docker is not installed", ()
   )
   assert.match(
     run.stdout,
-    /Marvin sees only the records of his own projects/,
+    /scoped reader sees only the records of its own projects/,
     "the report names the skipped test of the other file",
   )
 })

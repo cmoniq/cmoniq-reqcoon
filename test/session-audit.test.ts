@@ -118,7 +118,7 @@ describe("session-audit record model, storage, and stand-in semantics (SRQ-REQ-0
     assert.equal(refusedSystem.ok, false)
   })
 
-  it("persists session-audit records in SQLite, scopes Marvin reads by system, and syncs queued records", async () => {
+  it("persists session-audit records in SQLite, scopes reader reads by system, and syncs queued records", async () => {
     const dir = mkdtempSync(join(tmpdir(), "reqcoon-sa-store-"))
     const cacheRoot = mkdtempSync(join(tmpdir(), "reqcoon-sa-cache-"))
     const sqlite = new SqliteRecordsStore(join(dir, "records.db"))
@@ -137,12 +137,12 @@ describe("session-audit record model, storage, and stand-in semantics (SRQ-REQ-0
       // reqoncile cannot write session-audit; agents cannot write audit-report
       await assert.rejects(() => service.putRecord(SAMPLE_ACCESS.reqoncile, mine), RecordsForbiddenError)
 
-      // Marvin only sees his allowlisted system's session-audits, even without systemVersionId
-      const marvin = sampleAccess("marvin", ["reqcoon"])
-      const list = await service.listRecords(marvin, { kind: "session-audit", limit: 20 })
+      // Scoped reader only sees its allowlisted system's session-audits, even without systemVersionId
+      const reader = sampleAccess("reader", ["reqcoon"])
+      const list = await service.listRecords(reader, { kind: "session-audit", limit: 20 })
       assert.equal(list.records.length, 1)
       assert.equal(list.records[0]?.id, mine.id)
-      await assert.rejects(() => service.getRecord(marvin, other.id), RecordsNotFoundError)
+      await assert.rejects(() => service.getRecord(reader, other.id), RecordsNotFoundError)
 
       // Offline outbox replay over HTTP
       const devAccess: RecordsAccess = { clientId: "developer", token: makeRecordsToken() }

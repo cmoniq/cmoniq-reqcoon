@@ -79,7 +79,7 @@ export const PROJECT_SUMMARY_TOOL: McpTool = {
     properties: {
       project: {
         type: "string",
-        description: "Optional personal project id (e.g. 'marvin', 'hermes', 'board', 'simon-workbench').",
+        description: "Optional allowlisted project id (e.g. 'alpha', 'beta', 'reqcoon').",
       },
     },
   },
@@ -103,7 +103,7 @@ export const LIST_GAPS_TOOL: McpTool = {
     properties: {
       project: {
         type: "string",
-        description: "Allowlisted personal project id (e.g. 'marvin', 'hermes', 'board').",
+        description: "Allowlisted project id (e.g. 'alpha', 'beta', 'reqcoon').",
       },
       filter: {
         type: "string",

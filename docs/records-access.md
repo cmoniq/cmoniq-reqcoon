@@ -26,7 +26,7 @@ The service checks the access of **every** request — a read is a request like 
 | Agents and the command line | read, propose, record `session-audit` stand-ins |
 | Recorder (after a landing or a test run) | read, add system versions, test reports, and prompt versions |
 | reqoncile | read, add audit reports and test reports |
-| Marvin | read only its own projects |
+| Scoped reader (`reader` or custom project-scoped client) | read only its own projects |
 | benchhound (the evaluator of a benchmark) | read, add benchmark records and prompt versions |
 
 What follows from the table:
@@ -43,12 +43,12 @@ What follows from the table:
 - the **benchmark records** are written by `benchhound` alone: it is the evaluator of a
   benchmark, and one evaluator owns one run (SRQ-REQ-083);
 - the **prompt versions** are written by `developer`, `recorder`, and `benchhound`, while
-  all readers may read them (project-scoped for Marvin via `record.system`, SRQ-REQ-090);
+  all readers may read them (project-scoped for `reader` via `record.system`, SRQ-REQ-090);
 - the **benchmark records** are read by the clients that may read the project they belong
   to: a client that may not read the project of the parent is refused, and a parent that
   is not there is refused too — with the same message, so that the answer says nothing of
   the project (SRQ-REQ-084);
-- Marvin reads nothing that belongs to a project he is not allowed to read.
+- `reader` (and any custom project-scoped client) reads nothing that belongs to a project it is not allowed to read.
 
 A missing, wrong or unknown access is refused: with `unauthorized` (401) when the client is
 not known at all, with `forbidden` (403) when it is known but the right is missing.
@@ -60,7 +60,7 @@ Every client has a file of its own in one directory:
 | | |
 |---|---|
 | the directory | `~/.config/reqcoon/records/access`, or the directory in `REQCOON_RECORDS_ACCESS_DIR` |
-| the name of the file | `<clientId>.json` — `developer.json`, `agents.json`, `cli.json`, `recorder.json`, `reqoncile.json`, `marvin.json`, `benchhound.json` |
+| the name of the file | `<clientId>.json` — `developer.json`, `agents.json`, `cli.json`, `recorder.json`, `reqoncile.json`, `reader.json`, `benchhound.json` (plus optional custom `<clientId>.json` files with an explicit `projects` list) |
 | the rights of the file | `600` — the owner alone; a file that others may read is refused instead of used |
 
 The fields of a file:
@@ -69,13 +69,13 @@ The fields of a file:
 |---|---|
 | `clientId` | the client of the access — one of the seven names above |
 | `token` | the token the client sends with every call (at least 16 characters) |
-| `projects` | the projects the client may read — only for Marvin |
+| `projects` | the projects the client may read — for `reader` and custom project-scoped read-only clients |
 | `password` | the hash of the password of the developer, with its salt |
 
 The tool that writes the files is the second command of the package:
 
 ```
-reqcoon-records-access add --client <developer|agents|cli|recorder|reqoncile|marvin|benchhound> [--projects <a,b>] [--directory <dir>]
+reqcoon-records-access add --client <developer|agents|cli|recorder|reqoncile|reader|benchhound> [--projects <a,b>] [--directory <dir>]
 reqcoon-records-access list [--directory <dir>]
 ```
 
@@ -147,12 +147,12 @@ the report of the Cockpit shows no records at all — not an empty list, no reco
 
 The service of the records is another matter: it needs its configured access to start.
 
-## 5. Marvin and his projects
+## 5. Scoped readers and their projects
 
-The projects Marvin may read are an explicit list in his access file. A record of
+The projects a scoped reader may read are an explicit list in its access file. A record of
 another project is:
 
-- **not** in his pages — it is neither counted nor searched nor named;
+- **not** in its pages — it is neither counted nor searched nor named;
 - **not** found by its id — the answer is `not_found` (404) with the plain message "the
   record does not exist", so that the answer shows nothing of the other project;
 - **not** named in an error — a list for another project is refused with `forbidden` and a
@@ -163,7 +163,7 @@ answer**: the same status, the same kind of error and the same message. The answ
 nothing about the record that is there and may not be read.
 
 A record whose project cannot be found — a report of a system version that was never
-stored — is treated like a record of an unknown project: Marvin does not see it.
+stored — is treated like a record of an unknown project: the scoped reader does not see it.
 
 ### A record that he may read is whole
 
@@ -213,7 +213,7 @@ They are also no protection against:
 
 | File | What it holds |
 |---|---|
-| `src/records/access.ts` | the table of the rights, the checks of a write and of a read, the scope of Marvin |
+| `src/records/access.ts` | the table of the rights, the checks of a write and of a read, and project-scoped readers |
 | `src/records/scope.ts` | the scope of a client with a project scope: the projects it may read and the versions that belong to them |
 | `src/records/access-config.ts` | the reading and the writing of the access files, the hash of the password, the registry |
 | `src/records/access-cli.ts` | the tool that writes the access files |
@@ -224,9 +224,9 @@ They are also no protection against:
 |---|---|
 | `test/records-access.test.ts` | the whole table: every allowed action works, every other one is refused |
 | `test/records-access-config.test.ts` | the files with limited rights: a file others may read is refused, a file that names a right is refused, one access can be replaced without the others |
-| `test/records-marvin.test.ts` | Marvin against a **real CouchDB** in a container: the records of another project are not counted, not searched, not linked and not named in an error |
+| `test/records-reader.test.ts` | scoped reader against a **real CouchDB** in a container: the records of another project are not counted, not searched, not linked and not named in an error |
 | `test/records-scope.test.ts` | through the transport: a record of another project is answered exactly as a missing one, and a record that may be read is whole — with the nodes of another project in it |
-| `test/records-marvin-scope.test.ts` | through the service over http and through the bridge: the differences of an audit report are whole for marvin — also when they name a node of another project or a node without a project — and the stored record stays as it was written |
+| `test/records-reader-scope.test.ts` | through the service over http and through the bridge: the differences of an audit report are whole for a scoped reader — also when they name a node of another project or a node without a project — and the stored record stays as it was written |
 | `test/cockpit-login.test.ts` | the login: the page, the wrong logins, the lockout, the token of the server, the session, and no access value in a page, in an answer or in a log |
 | `test/cockpit-login-http.test.ts` | the login over plain http: the developer logs in without a setting, reviews a requirement over http, and the lockout counts the address the server sees |
 | `test/cockpit-access.test.ts` | the access files of the Cockpit: a file that is broken, that cannot be read or that others may read makes it refuse to start, and without a login it shows the requirements and the links only |

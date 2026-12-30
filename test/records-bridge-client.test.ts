@@ -15,11 +15,11 @@ import { recordsConnection, readRecordsAs } from "../src/records/records-connect
 /**
  * The bridge of a client reads as the client that is named.
  *
- * Marvin's bridge on the board is the released Reqcoon: it reads the records of the
- * service as the client marvin, with his own access file and with nothing else. The
- * client decides what he may read, so the flag that names him has to reach the
- * connection — and a file that holds one access may not carry the access of another
- * client.
+ * A remote read-only bridge is the released Reqcoon: it reads the records of the
+ * service as the client `reader` (or a configured custom scoped client), with its own
+ * access file and with nothing else. The client decides what it may read, so the flag
+ * that names it has to reach the connection — and a file that holds one access may not
+ * carry the access of another client.
  *
  * The tests speak to a service of their own: a small HTTP server that answers with an
  * empty list and remembers the token it saw. The access file is written into a scratch
@@ -27,15 +27,15 @@ import { recordsConnection, readRecordsAs } from "../src/records/records-connect
  * is read and none is written.
  */
 
-/** The token of Marvin's access — invented, of course. */
-const MARVIN_TOKEN = "a".repeat(64)
+/** The token of the scoped reader's access — invented, of course. */
+const READER_TOKEN = "a".repeat(64)
 
-/** The access file of Marvin, in the directory that is named. */
-function writeMarvinAccess(directory: string): string {
-  const path = join(directory, "marvin.json")
+/** The access file of the scoped reader, in the directory that is named. */
+function writeReaderAccess(directory: string, clientId = "reader"): string {
+  const path = join(directory, `${clientId}.json`)
   writeFileSync(
     path,
-    `${JSON.stringify({ clientId: "marvin", token: MARVIN_TOKEN, projects: ["marvin"] }, null, 2)}\n`,
+    `${JSON.stringify({ clientId, token: READER_TOKEN, projects: ["maple"] }, null, 2)}\n`,
     { mode: 0o600 },
   )
   chmodSync(path, 0o600)
@@ -102,10 +102,10 @@ async function runBridge(
 test("the access file of a client is read alone", () => {
   const home = mkdtempSync(join(tmpdir(), "reqcoon-bridge-access-"))
   try {
-    const registry = loadRecordsAccessFile(writeMarvinAccess(home))
-    assert.deepEqual([...registry.clientIds()], ["marvin"], "the file holds one client")
+    const registry = loadRecordsAccessFile(writeReaderAccess(home))
+    assert.deepEqual([...registry.clientIds()], ["reader"], "the file holds one client")
     assert.equal(registry.access("developer"), undefined, "no other client is in it")
-    assert.equal(registry.access("marvin")?.token, MARVIN_TOKEN)
+    assert.equal(registry.access("reader")?.token, READER_TOKEN)
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
@@ -114,7 +114,7 @@ test("the access file of a client is read alone", () => {
 test("an access file that others may read is refused", () => {
   const home = mkdtempSync(join(tmpdir(), "reqcoon-bridge-access-"))
   try {
-    const path = writeMarvinAccess(home)
+    const path = writeReaderAccess(home)
     chmodSync(path, 0o644)
     assert.throws(
       () => loadRecordsAccessFile(path),
@@ -127,19 +127,19 @@ test("an access file that others may read is refused", () => {
   }
 })
 
-test("the connection of the client comes from his own file", () => {
+test("the connection of the client comes from its own file", () => {
   const home = mkdtempSync(join(tmpdir(), "reqcoon-bridge-access-"))
   try {
-    const accessFile = writeMarvinAccess(home)
-    const connection = recordsConnection("marvin", {
+    const accessFile = writeReaderAccess(home)
+    const connection = recordsConnection("reader", {
       accessFile,
       endpoint: "http://127.0.0.1:4180",
     })
-    assert.equal(connection?.access, MARVIN_TOKEN, "the token of the file is the access")
+    assert.equal(connection?.access, READER_TOKEN, "the token of the file is the access")
     assert.equal(
       recordsConnection("developer", { accessFile, endpoint: "http://127.0.0.1:4180" }),
       undefined,
-      "the developer has no access in the file of Marvin",
+      "the developer has no access in the file of the scoped reader",
     )
   } finally {
     rmSync(home, { recursive: true, force: true })
@@ -149,9 +149,9 @@ test("the connection of the client comes from his own file", () => {
 test("the records are read with the token of the file", async () => {
   const home = mkdtempSync(join(tmpdir(), "reqcoon-bridge-access-"))
   try {
-    const accessFile = writeMarvinAccess(home)
+    const accessFile = writeReaderAccess(home)
     const seen: string[] = []
-    const records = await readRecordsAs("marvin", {
+    const records = await readRecordsAs("reader", {
       accessFile,
       endpoint: "http://127.0.0.1:4180",
       fetchImpl: async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -164,7 +164,7 @@ test("the records are read with the token of the file", async () => {
       },
     })
     assert.equal(records.available, true, "the records came from the service")
-    assert.deepEqual(seen, [`Bearer ${MARVIN_TOKEN}`], "the service saw the token of Marvin")
+    assert.deepEqual(seen, [`Bearer ${READER_TOKEN}`], "the service saw the token of the scoped reader")
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
@@ -174,18 +174,35 @@ test("the bridge reads as the client that is named", async () => {
   const service = await startFakeService()
   const home = mkdtempSync(join(tmpdir(), "reqcoon-bridge-home-"))
   try {
-    const accessFile = writeMarvinAccess(home)
+    const accessFile = writeReaderAccess(home)
     const run = await runBridge(
-      ["--readonly", "--client", "marvin", "--allow", "marvin"],
+      ["--readonly", "--client", "reader", "--allow", "maple"],
       bridgeEnvironment(home, service.url, accessFile),
     )
     assert.equal(run.code, 0, `the bridge ended with ${run.stderr}`)
     assert.ok(service.tokens.length > 0, "the service was asked for the records")
     assert.deepEqual(
       [...new Set(service.tokens)],
-      [`Bearer ${MARVIN_TOKEN}`],
-      "the service saw the token of Marvin and nothing else",
+      [`Bearer ${READER_TOKEN}`],
+      "the service saw the token of the scoped reader and nothing else",
     )
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+    await service.close()
+  }
+})
+
+test("the bridge reads as a custom project-scoped client declared in its access file", async () => {
+  const service = await startFakeService()
+  const home = mkdtempSync(join(tmpdir(), "reqcoon-bridge-custom-"))
+  try {
+    const accessFile = writeReaderAccess(home, "custom-bot")
+    const run = await runBridge(
+      ["--readonly", "--client", "custom-bot", "--allow", "maple"],
+      bridgeEnvironment(home, service.url, accessFile),
+    )
+    assert.equal(run.code, 0, `the bridge ended with ${run.stderr}`)
+    assert.deepEqual([...new Set(service.tokens)], [`Bearer ${READER_TOKEN}`])
   } finally {
     rmSync(home, { recursive: true, force: true })
     await service.close()
@@ -196,7 +213,7 @@ test("the bridge without a client asks for no access", async () => {
   const service = await startFakeService()
   const home = mkdtempSync(join(tmpdir(), "reqcoon-bridge-home-"))
   try {
-    const accessFile = writeMarvinAccess(home)
+    const accessFile = writeReaderAccess(home)
     await runBridge(["--readonly"], bridgeEnvironment(home, service.url, accessFile))
     assert.deepEqual(service.tokens, [], "the service was not asked: the file is not for that client")
   } finally {
@@ -208,7 +225,7 @@ test("the bridge without a client asks for no access", async () => {
 test("a client that is not known is refused", async () => {
   const home = mkdtempSync(join(tmpdir(), "reqcoon-bridge-home-"))
   try {
-    const accessFile = writeMarvinAccess(home)
+    const accessFile = writeReaderAccess(home)
     const run = await runBridge(
       ["--readonly", "--client", "nosuchclient"],
       bridgeEnvironment(home, "http://127.0.0.1:4180", accessFile),

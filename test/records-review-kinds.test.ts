@@ -23,7 +23,7 @@ import {
  */
 
 /** The clients that may write no review at all. */
-const WITHOUT_REVIEW = ["agents", "cli", "recorder", "marvin"] as const
+const WITHOUT_REVIEW = ["agents", "cli", "recorder", "reader"] as const
 
 /** A service with a store of its own, so that one case does not see the records of another. */
 function newService(): RecordsService {
@@ -62,7 +62,7 @@ test("only reqoncile writes the two reviews of the agent", async () => {
   const written = await service.putRecord(SAMPLE_ACCESS.reqoncile, report)
   assert.equal(written.outcome, "stored")
 
-  for (const client of ["developer", "agents", "cli", "recorder", "marvin"] as const) {
+  for (const client of ["developer", "agents", "cli", "recorder", "reader"] as const) {
     await assert.rejects(
       () => service.putRecord(SAMPLE_ACCESS[client], report),
       (error: unknown) => error instanceof RecordsForbiddenError,

@@ -181,7 +181,7 @@ body.light .lc-reqcoon-mask,
   display: inline-block;
 }
 
-/* Marvin: emerald diamond antenna atop dotless 'ı' (uniform ink word) */
+/* Optic dot motif: emerald diamond antenna atop dotless 'ı' (uniform ink word) */
 .lc-g-optic::after {
   content: "";
   position: absolute;
@@ -212,7 +212,7 @@ body.light .lc-reqcoon-mask,
   border: 0.045em solid var(--lc-ink);
 }
 
-/* Noble Rot dev (ND2): glowing green 'dev' inside miniature mustard-framed oscilloscope screen */
+/* Dev screen motif: glowing green 'dev' inside miniature mustard-framed oscilloscope screen */
 .lc-dev-screen {
   display: inline-flex;
   align-items: center;

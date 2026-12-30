@@ -25,7 +25,7 @@ import {
   RecordsNotFoundError,
 } from "./errors.js"
 import type { RecordsHealth, RecordsPage, RecordsStore } from "./store.js"
-import { checkRecordsRead, checkRecordsWrite, recordSystem } from "./access.js"
+import { checkRecordsRead, checkRecordsWrite, isProjectScopedClient, recordSystem } from "./access.js"
 import { requireReadableBenchmarkParents } from "./benchmark-parents.js"
 import type { RecordsAccess } from "./access.js"
 import { systemOfRecord } from "./scope.js"
@@ -130,7 +130,7 @@ export class RecordsService {
    * nothing is kept for later.
    */
   private async projectScope(access: RecordsAccess): Promise<RecordsProjectScope | undefined> {
-    if (access.clientId !== "marvin") return undefined
+    if (!isProjectScopedClient(access)) return undefined
     const systems = access.projects ?? []
     const systemVersionIds: string[] = []
     let cursor: string | undefined

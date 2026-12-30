@@ -37,9 +37,9 @@ test("MCP handler exposes only 5 read-only tools and hard-refuses attest/test/wr
         jsonrpc: "2.0",
         id: 3,
         method: "tools/call",
-        params: { name: "reqcoon_project_summary", arguments: { project: "marvin" } },
+        params: { name: "reqcoon_project_summary", arguments: { project: "maple" } },
       },
-      { workspaceRoot: ws },
+      { workspaceRoot: ws, allowProjects: ["maple"] },
     )
     const contentText = (summaryResp?.result as { content: Array<{ text: string }> }).content[0]!.text
     const parsedSummary = JSON.parse(contentText) as {
@@ -47,7 +47,7 @@ test("MCP handler exposes only 5 read-only tools and hard-refuses attest/test/wr
     }
     assert.deepEqual(
       parsedSummary.projects.map((p) => p.id),
-      ["marvin"],
+      ["maple"],
     )
     assert.equal(parsedSummary.projects[0]!.state.available, false)
 
@@ -89,14 +89,14 @@ test("CLI reqcoon bridge and reqcoon mcp --readonly enforce read-only contract o
   const ws = emptyWorkspace()
   try {
     // 1. bridge summary — without a service the answer is unavailable, never empty.
-    const sum = await runCli(["bridge", "summary", "--root", ws, "--project", "marvin"])
+    const sum = await runCli(["bridge", "summary", "--root", ws, "--allow", "maple", "--project", "maple"])
     assert.equal(sum.code, 0, sum.stderr)
     const sumJson = JSON.parse(sum.stdout) as {
       projects: Array<{ id: string; state: { available: boolean; reason?: string } }>
     }
     assert.deepEqual(
       sumJson.projects.map((p) => p.id),
-      ["marvin"],
+      ["maple"],
     )
     assert.equal(sumJson.projects[0]!.state.available, false)
     assert.ok(sumJson.projects[0]!.state.reason)
@@ -145,8 +145,10 @@ test("CLI reqcoon bridge and reqcoon mcp --readonly enforce read-only contract o
       "gaps",
       "--root",
       ws,
+      "--allow",
+      "maple",
       "--project",
-      "marvin",
+      "maple",
       "--limit",
       "abc",
     ])
@@ -160,8 +162,10 @@ test("CLI reqcoon bridge and reqcoon mcp --readonly enforce read-only contract o
       "gaps",
       "--root",
       ws,
+      "--allow",
+      "maple",
       "--project",
-      "marvin",
+      "maple",
       "--limit",
       "501",
     ])

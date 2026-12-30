@@ -184,11 +184,11 @@ test(
 test("the read-only bridge answers the text hash in the search and the show, and names unknown ids", () => {
   const ws = emptyWorkspace()
   try {
-    const options = { workspaceRoot: ws, records: recordsOf() }
+    const options = { workspaceRoot: ws, records: recordsOf(), allowProjects: ["maple"] }
     const wording = "The bridge reads the records of the service."
     const hash = hashRequirementText("SRQ-PA-001", wording)
 
-    const found = reqcoonSearch(options, { project: "marvin", query: "reads the records" })
+    const found = reqcoonSearch(options, { project: "maple", query: "reads the records" })
     assert.equal(found.results[0]!.textHash, hash)
 
     const shown = reqcoonShow(options, { ids: ["SRQ-PA-001", "SRQ-PA-404"] })

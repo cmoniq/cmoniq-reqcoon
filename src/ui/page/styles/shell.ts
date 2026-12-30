@@ -18,9 +18,11 @@ export function renderShellCss(galleryCss: string): string {
   .filter-badge[hidden] { display: none; }
   .filters-popover { position: absolute; top: calc(100% + 8px); left: 0; z-index: 60; width: 320px; max-height: min(70vh, 520px); overflow-y: auto; }
   .filters-popover[hidden] { display: none; }
-  .cockpits-palette-dialog { width: min(560px, 100%); height: auto; max-height: min(78vh, 560px); }
-  .cockpits-palette-body { display: grid; gap: var(--space-3); padding: var(--space-4); }
-  .cockpits-palette-foot { display: flex; align-items: center; justify-content: flex-start; }
+  .cockpits-palette-dialog { inline-size: min(560px, calc(100vw - 24px)); }
+  .cockpits-palette-body { display: grid; gap: var(--space-3); }
+  .cockpits-palette-list { display: grid; gap: var(--space-3); }
+  .cockpits-palette-group { display: grid; gap: var(--space-1); }
+  .cockpits-palette-foot { justify-content: flex-start; }
   .filter-group { margin-bottom: var(--space-3); }
   .filter-bar { display: flex; gap: var(--space-1); flex-wrap: wrap; }
   .file-mode-bar { display: flex; gap: var(--space-1); align-items: center; flex-wrap: wrap; }

@@ -12,7 +12,7 @@ import {
 import type { WorkspaceRecords } from "../src/records/workspace-records.js"
 
 /**
- * The read-only bridge of Marvin — the tests of the answers from the records.
+ * The read-only bridge of Maple — the tests of the answers from the records.
  *
  * The bridge calculates nothing of its own any more: it answers from the records of the
  * service of reqcoon. The tests are hermetic — invented records, no service, no network
@@ -62,21 +62,21 @@ export function emptyWorkspace(): string {
 }
 
 /** The commit of a project — the exact state that a version describes. */
-export const MARVIN_COMMIT = { repository: "marvin", commit: "1111111111111111111111111111111111111111" }
+export const MAPLE_COMMIT = { repository: "maple", commit: "1111111111111111111111111111111111111111" }
 
-/** The version of Marvin with its snapshot — five requirements in five states. */
-export function marvinVersion(): RecordsSystemVersionRecord {
+/** The version of Maple with its snapshot — five requirements in five states. */
+export function mapleVersion(): RecordsSystemVersionRecord {
   const content = {
     schemaVersion: 1,
     kind: "system-version" as const,
     id: "",
-    system: "marvin",
-    commits: [MARVIN_COMMIT],
+    system: "maple",
+    commits: [MAPLE_COMMIT],
   }
   return {
     ...content,
     id: expectedRecordId(content),
-    name: "Marvin 1",
+    name: "Maple 1",
     snapshot: {
       nodes: [
         {
@@ -120,25 +120,25 @@ export function marvinVersion(): RecordsSystemVersionRecord {
   }
 }
 
-/** The version of Hermes — one requirement, aligned. */
-export function hermesVersion(): RecordsSystemVersionRecord {
+/** The version of Cedar — one requirement, aligned. */
+export function cedarVersion(): RecordsSystemVersionRecord {
   const content = {
     schemaVersion: 1,
     kind: "system-version" as const,
     id: "",
-    system: "hermes",
-    commits: [{ repository: "hermes", commit: "2222222222222222222222222222222222222222" }],
+    system: "cedar",
+    commits: [{ repository: "cedar", commit: "2222222222222222222222222222222222222222" }],
   }
   return {
     ...content,
     id: expectedRecordId(content),
-    name: "Hermes 1",
+    name: "Cedar 1",
     snapshot: {
       nodes: [
         {
-          id: "SRQ-HRM-001",
+          id: "SRQ-CDR-001",
           kind: "requirement",
-          hash: "hash-hrm",
+          hash: "hash-cdr",
           text: "The stack knows reqcoon.",
           links: [],
         },
@@ -174,7 +174,7 @@ export function foreignVersion(): RecordsSystemVersionRecord {
   }
 }
 
-/** One audit report of the version of Marvin. */
+/** One audit report of the version of Maple. */
 export function auditOf(
   version: RecordsSystemVersionRecord,
   startNode: string,
@@ -202,8 +202,8 @@ export function auditOf(
 
 /** The records of the service — the world of the tests. */
 export function recordsOf(): WorkspaceRecords {
-  const marvin = marvinVersion()
-  const hermes = hermesVersion()
+  const maple = mapleVersion()
+  const cedar = cedarVersion()
   const foreign = foreignVersion()
   const audit = (
     startNode: string,
@@ -211,11 +211,11 @@ export function recordsOf(): WorkspaceRecords {
     result: "aligned" | "drifted",
     auditedAt: string,
     differences: readonly { evidence: string; nodes: string[] }[] = [],
-  ): RecordsAuditReportRecord => auditOf(marvin, startNode, hash, result, auditedAt, differences)
+  ): RecordsAuditReportRecord => auditOf(maple, startNode, hash, result, auditedAt, differences)
 
   const records: readonly RecordsRecord[] = [
-    marvin,
-    hermes,
+    maple,
+    cedar,
     foreign,
     audit("SRQ-PA-001", "hash-001", "aligned", "2026-11-30T10:00:00.000Z"),
     audit("SRQ-PA-003", "hash-003", "drifted", "2026-11-30T11:00:00.000Z", [
@@ -234,7 +234,7 @@ export function recordsOf(): WorkspaceRecords {
       schemaVersion: 1,
       kind: "test-report",
       id: "test-report-1",
-      systemVersionId: marvin.id,
+      systemVersionId: maple.id,
       kindOfTest: "unit",
       results: [
         { name: "SRQ-PA-001", status: "passed" },
@@ -249,7 +249,7 @@ export function recordsOf(): WorkspaceRecords {
       schemaVersion: 1,
       kind: "release-notes",
       id: "release-notes-1",
-      systemVersionId: marvin.id,
+      systemVersionId: maple.id,
       text: "The first version of the records.",
       author: "simon",
       writtenAt: "2026-11-30T15:00:00.000Z",
@@ -258,7 +258,7 @@ export function recordsOf(): WorkspaceRecords {
       schemaVersion: 1,
       kind: "human-alignment-review",
       id: "review-1",
-      system: "marvin",
+      system: "maple",
       srq: "SRQ-PA-005",
       status: "fulfilled",
       reviewedAt: "2026-11-30T16:00:00.000Z",

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http"
 import type { AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
@@ -7,7 +7,7 @@ import { join } from "node:path"
 import { describe, it } from "node:test"
 import { runCli } from "../src/cli.js"
 import type { HumanReviewRecord, ReqoncileAuditRecord } from "../src/core/types.js"
-import { CachedReqcoonStore, REQCOON_CACHE_DIR_ENV, REQCOON_SERVICE_URL_ENV, type ReqoncileTaskEntry } from "../src/store/index.js"
+import { CachedReqcoonStore, REQCOON_CACHE_DIR_ENV, REQCOON_SERVICE_URL_ENV, sweepOrphanTempFiles, writeJsonAtomic, type ReqoncileTaskEntry } from "../src/store/index.js"
 
 /**
  * Proves TST-REQ-064 — the system requirements whose proof this suite carries.
@@ -362,6 +362,28 @@ describe("Reqcoon offline cache, outbox, and auto-sync (SRQ-REQ-064)", () => {
       await srv.close()
       rmSync(primary, { recursive: true, force: true })
       rmSync(cacheRoot, { recursive: true, force: true })
+    }
+  })
+
+  it("sweeps dead-PID orphan .tmp-* files on writeJsonAtomic while sparing live PIDs", () => {
+    const dir = makeTempDir("reqcoon-orphan-tmp-")
+    try {
+      const target = join(dir, "records.json")
+      const deadOrphan = `${target}.tmp-9999999-1700000000-dead01`
+      const liveOrphan = `${target}.tmp-${process.pid}-1700000000-live01`
+      writeFileSync(deadOrphan, '{"partial":true}')
+      writeFileSync(liveOrphan, '{"inProgress":true}')
+
+      writeJsonAtomic(target, { ok: true })
+      assert.equal(existsSync(target), true)
+      assert.equal(existsSync(deadOrphan), false)
+      assert.equal(existsSync(liveOrphan), true)
+
+      const removed = sweepOrphanTempFiles(target, { isAlive: () => false })
+      assert.equal(removed, 1)
+      assert.equal(existsSync(liveOrphan), false)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
     }
   })
 })

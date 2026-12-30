@@ -8,7 +8,7 @@ interface. The implementation lives in `src/records/` and is verified by `test/r
 One remote service backed by one shared database when configured, with workspace-local SQLite and offline outbox support (`UC-REQ-007`, `SRQ-REQ-061`, `SRQ-REQ-064`, `SRQ-REQ-080`, `SRQ-REQ-095`):
 
 - When a remote records service is configured (`REQCOON_RECORDS_URL`), the **service** of reqcoon is the only process that speaks to the shared **database** of reqcoon (`reqcoon_records`, in a CouchDB of its own, with a login of its own). No client receives the database login, and it shares nothing with the database of `rattorney` — not the database, not the login, not the code.
-- Live shared reads and writes from clients — the Cockpit, the command line, the agents, `reqoncile`, and Marvin — go through the HTTP service. While the configured service cannot be reached, clients continue working against the local snapshot and durable offline outbox (`docs/offline-mode.md`, `SRQ-REQ-064`) and replay queued records automatically once the service returns.
+- Live shared reads and writes from clients — the Cockpit, the command line, the agents, `reqoncile`, and scoped readers — go through the HTTP service. While the configured service cannot be reached, clients continue working against the local snapshot and durable offline outbox (`docs/offline-mode.md`, `SRQ-REQ-064`) and replay queued records automatically once the service returns.
 - When no remote records service is configured (`REQCOON_RECORDS_URL` unset), clients read and write records directly in the workspace's local SQLite store (`.reqcoon/records.db`, `SRQ-REQ-080`), enforcing the same record validation and client write rights.
 
 The records that live there are the ones the plan names: **system versions, release notes,

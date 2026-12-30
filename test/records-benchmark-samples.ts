@@ -26,15 +26,15 @@ export const CONTRACT_VERSION_ID = `system-version:${"a".repeat(64)}`
 
 /** The ids the contract of benchhound published for its example. */
 export const CONTRACT_EXAMPLE_IDS = {
-  setup: "benchmark-setup:1bac62666a6fb7f9ff2b5a1382a62e84aac1b661ce6320adec64909cba4e814f",
-  run: "benchmark-run:4bee70b429fee46df822e6281b875ed6c8ab3e6b104df0dc71544e71ac3e9abf",
-  start: "benchmark-event:c147f29aa0cd7a95311ab522b819406017b22a2776af6d513211f23cd5b6f6d4",
-  usage: "benchmark-event:4252f6a93ea16ceb3cfb461ec7cb0a2a8765765dea4796ff6c9a4eed29e857fb",
-  evidence: "benchmark-event:30eff188a19864648af046a033c8256ba0fbf45252437ce70e45e21e738ec610",
-  result: "benchmark-event:555a1f8a56595a51b14c869319592f00158e57a122db021a540855780bbf8a81",
+  setup: "benchmark-setup:073e9f2373a31fd5fb77c491387a657ad006590ebee559d1eb1cebd928ea30b1",
+  run: "benchmark-run:883d57e20ba2a4fa6635ac7d1027d2b9c099e987887d3fdf84c40b8ec30c72ca",
+  start: "benchmark-event:72e65ca23986d1805d45f3a6632dfa023c9110a91d7a98c8e4d5d0601bb96d08",
+  usage: "benchmark-event:9e5aac2970f3074d89b7301d728bd0cd69535ca2c772603eddaf9735f988ed07",
+  evidence: "benchmark-event:2c6a8bd7aadf09369380ae37a775698902bbdbf3efe1c0d01c545d1f7a8184a1",
+  result: "benchmark-event:b3d5ab2c0c38d2f2db5cd8871a1d4c6d8f9dc33fb59d3921ba88fcdb6b4cb0e4",
   assessment:
-    "benchmark-event:abed153c74dbfe36c495f98786a2ba93481b28c7ca9e7b0f6cc848d5d8e19ea5",
-  finish: "benchmark-event:cb34fcdde87cecb77649e59d0489020aeef6b4761530ea4f1acd0feb5dfa9823",
+    "benchmark-event:63cf98b272d23d66f8dfbdea88029973cd03f7d02946ec4d29c29764e5ad9df2",
+  finish: "benchmark-event:bf00357bb792afbaecb55d1dbfa9a6c62736472a598ffa8f740532925cda9a94",
 } as const
 
 /** The hash of the ids of the events before the seal of a run. */
@@ -94,7 +94,7 @@ export function sampleBenchmarkSetupContent(systemVersionId: string) {
       },
     ],
     selection: "one synthetic task",
-    systemUnderTest: "simon-workbench",
+    systemUnderTest: "my-workspace",
     baseline: "component-study" as const,
     variables: ["recording"],
     previousRun: null,

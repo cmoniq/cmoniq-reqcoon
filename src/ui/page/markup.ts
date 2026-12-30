@@ -226,24 +226,21 @@ ${zoneOpen("detail", zones)}<div id="floatingWindowsLayer" class="floating-layer
 ${buildInfoGalleryHtml()}
 </div>
 
-<div id="cockpitsPaletteLayer" class="lc-modal-layer info-layer" hidden>
-  <div class="lc-modal-scrim info-scrim" data-cockpits-close></div>
-  <section id="cockpitsPaletteDialog" class="lc-info-dialog info-dialog cockpits-palette-dialog" role="dialog" aria-modal="true" aria-labelledby="cockpitsPaletteTitle" tabindex="-1">
-    <header class="lc-info-dialog-head info-dialog-head">
-      <h2 id="cockpitsPaletteTitle" class="lc-info-dialog-title info-dialog-title">Jump to cockpit</h2>
-      <button id="cockpitsPaletteClose" class="lc-icon-button is-quiet info-dialog-close" type="button" aria-label="Close cockpit switcher">✕</button>
-    </header>
-    <div class="lc-info-dialog-body info-dialog-body cockpits-palette-body">
-      <label class="sr-only" for="cockpitsPaletteSearch">Filter live cockpits</label>
-      <input id="cockpitsPaletteSearch" class="lc-input review-note" type="search" placeholder="Filter live cockpits…" autocomplete="off" />
-      <nav id="cockpitsPaletteList" class="lc-row-list file-list" aria-label="Filtered live cockpits"></nav>
-      <p id="cockpitsPaletteEmpty" class="lc-small-print muted" hidden></p>
-      <div class="cockpits-palette-foot">
-        <span class="lc-small-print muted"><kbd class="lc-kbd">↑↓</kbd> select · <kbd class="lc-kbd">↵</kbd> open in tab · <kbd class="lc-kbd">Esc</kbd> close</span>
-      </div>
-    </div>
-  </section>
-</div>
+<dialog id="cockpitsPalette" class="lc-dialog cockpits-palette-dialog" aria-labelledby="cockpitsPaletteTitle">
+  <header class="lc-info-dialog-head">
+    <h2 id="cockpitsPaletteTitle" class="lc-info-dialog-title">Command palette</h2>
+    <button id="cockpitsPaletteClose" class="lc-icon-button is-quiet" type="button" aria-label="Close command palette">✕</button>
+  </header>
+  <div class="lc-dialog-body cockpits-palette-body">
+    <label class="sr-only" for="cockpitsPaletteSearch">Filter cockpits and quick actions</label>
+    <input id="cockpitsPaletteSearch" class="lc-input review-note" type="search" placeholder="Jump to cockpit or run action…" autocomplete="off" />
+    <div id="cockpitsPaletteList" class="cockpits-palette-list" aria-label="Cockpits and quick actions"></div>
+    <p id="cockpitsPaletteEmpty" class="lc-small-print muted" hidden></p>
+  </div>
+  <div class="lc-dialog-foot cockpits-palette-foot">
+    <span class="lc-small-print muted"><kbd class="lc-kbd">↑↓</kbd> select · <kbd class="lc-kbd">↵</kbd> run · <kbd class="lc-kbd">Esc</kbd> close</span>
+  </div>
+</dialog>
 
 <div id="toast" class="lc-toast toast" role="status" aria-live="polite" hidden></div>
 

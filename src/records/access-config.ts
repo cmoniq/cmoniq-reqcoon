@@ -4,7 +4,10 @@ import { homedir } from "node:os"
 import { join } from "node:path"
 import { xdgConfigHome } from "@cmoniq/cmoniq-config"
 import { sha256Hex } from "../core/elements.js"
-import { RECORDS_CLIENT_IDS } from "./access.js"
+import {
+  isBuiltInRecordsClientId,
+  isValidCustomScopedClientId,
+} from "./access.js"
 import type { RecordsAccess, RecordsClientId, RecordsPassword } from "./access.js"
 
 /**
@@ -125,15 +128,22 @@ function parseAccessFile(path: string, raw: string): RecordsAccess {
   }
 
   const clientId = readString(source, "clientId", path)
-  if (!(RECORDS_CLIENT_IDS as readonly string[]).includes(clientId)) {
-    throw new RecordsAccessConfigError(`the access file ${path} names no known client`)
-  }
   const accessToken = readString(source, "token", path)
   if (accessToken.length < MIN_TOKEN_LENGTH) {
     throw new RecordsAccessConfigError(`the token of the access file ${path} is too short`)
   }
   const projects = readProjects(source, path)
   const passwordHash = readPassword(source, path)
+  if (!isBuiltInRecordsClientId(clientId)) {
+    const isCustomScopedReader =
+      isValidCustomScopedClientId(clientId) &&
+      projects !== undefined &&
+      projects.length > 0 &&
+      passwordHash === undefined
+    if (!isCustomScopedReader) {
+      throw new RecordsAccessConfigError(`the access file ${path} names no known client`)
+    }
+  }
 
   return {
     clientId: clientId as RecordsClientId,
@@ -205,7 +215,7 @@ function readAccessFile(path: string): RecordsAccess {
 /**
  * Read the access of one client out of its own file.
  *
- * A client that is given a file of its own — the bridge of Marvin on the board, which
+ * A client that is given a file of its own — such as a remote read-only bridge that
  * may not see the accesses of the others — reads that file and nothing else: the
  * registry it gets holds that one client.
  */

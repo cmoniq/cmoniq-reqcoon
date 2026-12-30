@@ -157,8 +157,9 @@ export interface CheckDriftResult {
   readonly summaryText: string
 }
 
-/** Roll up project audit counts into one overall state; unaudited or unknown versions never read as aligned. */
+/** Roll up project audit counts into one overall state; empty, unaudited, or unknown versions never read as aligned. */
 export function overallDriftState(entries: readonly DriftProjectEntry[]): DriftOverallState {
+  if (entries.length === 0) return "unknown"
   if (entries.some((entry) => !entry.state.available)) return "unknown"
   if (entries.some((entry) => entry.drifted > 0)) return "drifted"
   if (entries.some((entry) => entry.outdated > 0)) return "outdated"

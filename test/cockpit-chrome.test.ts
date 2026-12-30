@@ -39,6 +39,11 @@ test("the top bar replaces the forest of chips with real controls", () => {
   assert.match(leftZoneMatch[1]!, /class="lc-brand-switcher"/)
   assert.match(leftZoneMatch[1]!, /id="cockpitsMenuBtn" class="lc-brand-switcher-trigger"[^>]*disabled/)
   assert.match(leftZoneMatch[1]!, /id="cockpitsPopover" class="lc-popover lc-brand-switcher-popover"/)
+  assert.match(html, /<dialog id="cockpitsPalette" class="lc-dialog/)
+  assert.match(html, /<h2 id="cockpitsPaletteTitle" class="lc-info-dialog-title">Command palette<\/h2>/)
+  assert.match(html, /<div class="lc-dialog-foot cockpits-palette-foot">/)
+  assert.ok(!html.includes("cockpitsPaletteLayer"), "reqcoon command palette must use native <dialog>, not a div overlay")
+  assert.match(html, /collectReqcoonPaletteActions/)
   assert.match(html, /lc-brand-switcher-row-brand/)
   assert.match(html, /\/brands\/lockup-/)
   // Live-Dot Pill (Option B) styling for the sibling count inside .lc-brand-switcher-cue.

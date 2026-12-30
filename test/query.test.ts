@@ -201,7 +201,7 @@ test("CLI reqcoon search and show (--tree, --tests, --json) and MCP tools work e
         method: "tools/call",
         params: { name: "reqcoon_search", arguments: { project: "rattorney", path: "src/engine.ts", kind: "implementation" } },
       },
-      { workspaceRoot: ws },
+      { workspaceRoot: ws, allowProjects: ["rattorney"] },
     )
     const mcpSearchPayload = JSON.parse(
       (mcpSearch?.result as { content: Array<{ text: string }> }).content[0]!.text,
@@ -215,7 +215,7 @@ test("CLI reqcoon search and show (--tree, --tests, --json) and MCP tools work e
         method: "tools/call",
         params: { name: "reqcoon_show", arguments: { project: "rattorney", ids: ["UC-RAT-001"] } },
       },
-      { workspaceRoot: ws },
+      { workspaceRoot: ws, allowProjects: ["rattorney"] },
     )
     const mcpShowPayload = JSON.parse(
       (mcpShow?.result as { content: Array<{ text: string }> }).content[0]!.text,

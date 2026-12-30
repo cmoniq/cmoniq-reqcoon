@@ -244,6 +244,6 @@ export const SAMPLE_ACCESS = {
   cli: sampleAccess("cli"),
   recorder: sampleAccess("recorder"),
   reqoncile: sampleAccess("reqoncile"),
-  marvin: sampleAccess("marvin", ["reqcoon"]),
+  reader: sampleAccess("reader", ["reqcoon"]),
   benchhound: sampleAccess("benchhound"),
 } as const

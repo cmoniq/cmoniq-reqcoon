@@ -13,6 +13,8 @@ import {
 } from "../cli-levels.js"
 import { ACCESS_HELP, ACCESS_LEVELS, ACCESS_VALUE_FLAGS } from "./access-level-tree.js"
 import {
+  isBuiltInRecordsClientId,
+  isValidCustomScopedClientId,
   RECORDS_CLIENT_IDS,
 } from "./access.js"
 import type { RecordsAccess, RecordsClientId, RecordsPassword } from "./access.js"
@@ -98,15 +100,20 @@ async function addAccess(args: readonly string[]): Promise<number> {
     reportRefusal(accessWithoutClientRefusal(), eventOf("reqcoon-records-access", "cli", "refused"))
     return 2
   }
-  if (!(RECORDS_CLIENT_IDS as readonly string[]).includes(clientId)) {
-    reportRefusal(unknownClientRefusal(clientId, RECORDS_CLIENT_IDS), eventOf("reqcoon-records-access", "cli", "refused"))
-    return 2
-  }
   const directory = readFlag(args, "--directory") ?? recordsAccessDirectory()
   const projects = readFlag(args, "--projects")
     ?.split(",")
     .map((entry) => entry.trim())
     .filter(Boolean)
+  const isCustomScoped =
+    !isBuiltInRecordsClientId(clientId) &&
+    isValidCustomScopedClientId(clientId) &&
+    projects !== undefined &&
+    projects.length > 0
+  if (!isBuiltInRecordsClientId(clientId) && !isCustomScoped) {
+    reportRefusal(unknownClientRefusal(clientId, RECORDS_CLIENT_IDS), eventOf("reqcoon-records-access", "cli", "refused"))
+    return 2
+  }
 
   const passwordHash = clientId === "developer" ? await readDeveloperPassword() : undefined
   const access: RecordsAccess = {

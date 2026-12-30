@@ -51,8 +51,8 @@ export const BENCHHOUND: RecordsAccess = { clientId: "benchhound", token: "a-tok
 /** The access of the client that writes the versions of the systems. */
 export const RECORDER: RecordsAccess = { clientId: "recorder", token: "a-token" }
 /** The access of the client that may read only the project of reqcoon. */
-export const MARVIN: RecordsAccess = {
-  clientId: "marvin",
+export const SCOPED_READER: RecordsAccess = {
+  clientId: "reader",
   token: "a-token",
   projects: ["reqcoon"],
 }

@@ -62,7 +62,7 @@ export const DETAIL_WINDOW_FLAVORS: ProjectFlavorEntry[] = [
     renderSpecimen: () => `
       <div class="lc-window-head float-win-head" style="width:100%;max-width:300px;margin:0 auto;border:2px solid var(--ink-contour);border-radius:var(--radius-md);cursor:default;">
         <span class="lc-kind-badge scope-badge kind-system" data-kind="system">PROJECT</span>
-        <span class="lc-window-title float-win-title" style="font-size:14px;">simon-workbench</span>
+        <span class="lc-window-title float-win-title" style="font-size:14px;">reqcoon</span>
         <span data-part="reqcoon.docs-link" class="lc-docs-link docs-link" style="min-height:24px;padding:2px 8px;font-size:11.5px;">Docs</span>
         <span class="lc-info-trigger info-trigger float-win-info">i</span>
         <span class="lc-icon-button is-quiet float-win-close spec-btn-sample" style="padding:2px 7px;">✕</span>

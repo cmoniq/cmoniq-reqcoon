@@ -60,6 +60,27 @@ test("a file with an unknown client is refused", () => {
   assert.throws(() => loadRecordsAccessDirectory(directory), RecordsAccessConfigError)
 })
 
+test("a custom project-scoped read-only client file is accepted only with non-empty projects and no password", () => {
+  const directory = newDirectory()
+  const token = aToken()
+  writeFileSync(
+    join(directory, "custom-bot.json"),
+    JSON.stringify({ clientId: "custom-bot", token, projects: ["reqcoon"] }),
+    { mode: 0o600 },
+  )
+  const registry = loadRecordsAccessDirectory(directory)
+  assert.equal(registry.authenticate(token)?.clientId, "custom-bot")
+  assert.deepEqual(registry.access("custom-bot")?.projects, ["reqcoon"])
+
+  const emptyProjectsDir = newDirectory()
+  writeFileSync(
+    join(emptyProjectsDir, "custom-bot.json"),
+    JSON.stringify({ clientId: "custom-bot", token: aToken(), projects: [] }),
+    { mode: 0o600 },
+  )
+  assert.throws(() => loadRecordsAccessDirectory(emptyProjectsDir), RecordsAccessConfigError)
+})
+
 test("a file that names a right is refused", () => {
   const directory = newDirectory()
   writeFileSync(

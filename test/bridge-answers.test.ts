@@ -12,7 +12,7 @@ import {
   type ShowFileKind,
 } from "../src/bridge/readonly-bridge.js"
 import type { WorkspaceRecords } from "../src/records/workspace-records.js"
-import { auditOf, emptyWorkspace, hermesVersion, MARVIN_COMMIT, marvinVersion, recordsOf } from "./bridge-fixture.js"
+import { auditOf, cedarVersion, emptyWorkspace, MAPLE_COMMIT, mapleVersion, recordsOf } from "./bridge-fixture.js"
 
 /**
  * The answers of the read-only bridge — what every answer must say.
@@ -27,17 +27,17 @@ import { auditOf, emptyWorkspace, hermesVersion, MARVIN_COMMIT, marvinVersion, r
 test("every answer names the version of the project, its time, what is outdated and what is missing", () => {
   const ws = emptyWorkspace()
   try {
-    const summary = reqcoonProjectSummary({ workspaceRoot: ws, records: recordsOf() }, "marvin")
+    const summary = reqcoonProjectSummary({ workspaceRoot: ws, records: recordsOf(), allowProjects: ["maple"] }, "maple")
     assert.equal(summary.readOnly, true)
     assert.equal(summary.projects.length, 1)
     const project = summary.projects[0]!
-    assert.equal(project.id, "marvin")
-    assert.equal(project.name, "Marvin 1")
+    assert.equal(project.id, "maple")
+    assert.equal(project.name, "Maple 1")
     assert.equal(project.state.available, true)
     assert.equal(project.state.versionUnknown, false)
     assert.ok(project.state.systemVersion)
-    assert.equal(project.state.systemVersion!.id, marvinVersion().id)
-    assert.equal(project.state.systemVersion!.commits[0]!.commit, MARVIN_COMMIT.commit)
+    assert.equal(project.state.systemVersion!.id, mapleVersion().id)
+    assert.equal(project.state.systemVersion!.commits[0]!.commit, MAPLE_COMMIT.commit)
     // The time of the version is the time of its newest record.
     assert.equal(project.state.systemVersion!.time, "2026-11-30T16:00:00.000Z")
     // What is outdated: the audit that does not speak about the snapshot.
@@ -74,7 +74,7 @@ test("a project without a version is named as unknown — never as empty and nev
       proposals: [],
       proposalDecisions: [],
     }
-    const summary = reqcoonProjectSummary({ workspaceRoot: ws, records }, "marvin")
+    const summary = reqcoonProjectSummary({ workspaceRoot: ws, records, allowProjects: ["maple"] }, "maple")
     const project = summary.projects[0]!
     assert.equal(project.state.available, true)
     assert.equal(project.state.versionUnknown, true)
@@ -94,7 +94,7 @@ test("records that cannot be read leave the answer unavailable — never empty",
   const ws = emptyWorkspace()
   try {
     // Without a service at all.
-    const withoutService = reqcoonProjectSummary({ workspaceRoot: ws }, "marvin")
+    const withoutService = reqcoonProjectSummary({ workspaceRoot: ws, allowProjects: ["maple"] }, "maple")
     assert.equal(withoutService.projects[0]!.state.available, false)
     assert.match(withoutService.projects[0]!.state.reason ?? "", /not available/)
     assert.equal(withoutService.projects[0]!.requirements, 0)
@@ -103,6 +103,7 @@ test("records that cannot be read leave the answer unavailable — never empty",
     const unavailable = reqcoonProjectSummary(
       {
         workspaceRoot: ws,
+        allowProjects: ["maple"],
         records: {
           available: false,
           reason: "the service could not be reached",
@@ -116,7 +117,7 @@ test("records that cannot be read leave the answer unavailable — never empty",
           proposalDecisions: [],
         },
       },
-      "marvin",
+      "maple",
     )
     assert.equal(unavailable.projects[0]!.state.available, false)
     assert.equal(unavailable.projects[0]!.state.reason, "the service could not be reached")
@@ -129,8 +130,8 @@ test("records that cannot be read leave the answer unavailable — never empty",
 test("the gaps name the state of every requirement: drifted, not audited, outdated, and the review to refresh", () => {
   const ws = emptyWorkspace()
   try {
-    const options = { workspaceRoot: ws, records: recordsOf() }
-    const all = reqcoonListGaps(options, { project: "marvin", filter: "all" })
+    const options = { workspaceRoot: ws, records: recordsOf(), allowProjects: ["maple"] }
+    const all = reqcoonListGaps(options, { project: "maple", filter: "all" })
     assert.equal(all.totalGaps, 4)
     assert.deepEqual(
       all.gaps.map((gap) => gap.id).sort(),
@@ -145,26 +146,26 @@ test("the gaps name the state of every requirement: drifted, not audited, outdat
     assert.equal(all.state.available, true)
     assert.ok(all.state.systemVersion)
 
-    const drifted = reqcoonListGaps(options, { project: "marvin", filter: "drifted" })
+    const drifted = reqcoonListGaps(options, { project: "maple", filter: "drifted" })
     assert.equal(drifted.totalGaps, 1)
     assert.equal(drifted.gaps[0]!.id, "SRQ-PA-003")
     assert.equal(drifted.gaps[0]!.evidence, "The requirement does not hold.")
     assert.equal(drifted.gaps[0]!.auditedAt, "2026-11-30T11:00:00.000Z")
 
-    const notAudited = reqcoonListGaps(options, { project: "marvin", filter: "not-audited" })
+    const notAudited = reqcoonListGaps(options, { project: "maple", filter: "not-audited" })
     assert.deepEqual(
       notAudited.gaps.map((gap) => gap.id),
       ["SRQ-PA-002"],
     )
 
-    const outdated = reqcoonListGaps(options, { project: "marvin", filter: "outdated" })
+    const outdated = reqcoonListGaps(options, { project: "maple", filter: "outdated" })
     assert.deepEqual(
       outdated.gaps.map((gap) => gap.id),
       ["SRQ-PA-004"],
     )
     assert.equal(outdated.gaps[0]!.outdated, true)
 
-    const reviewOutdated = reqcoonListGaps(options, { project: "marvin", filter: "review-outdated" })
+    const reviewOutdated = reqcoonListGaps(options, { project: "maple", filter: "review-outdated" })
     assert.deepEqual(
       reviewOutdated.gaps.map((gap) => gap.id),
       ["SRQ-PA-005"],
@@ -175,7 +176,7 @@ test("the gaps name the state of every requirement: drifted, not audited, outdat
     assert.equal(reviewOutdated.gaps[0]!.state, "aligned")
 
     // The limit cuts the list, never the count.
-    const limited = reqcoonListGaps(options, { project: "marvin", filter: "all", limit: 2 })
+    const limited = reqcoonListGaps(options, { project: "maple", filter: "all", limit: 2 })
     assert.equal(limited.totalGaps, 4)
     assert.equal(limited.returned, 2)
   } finally {
@@ -186,7 +187,7 @@ test("the gaps name the state of every requirement: drifted, not audited, outdat
 test("the review of a human never changes the state of a requirement", () => {
   const ws = emptyWorkspace()
   try {
-    const options = { workspaceRoot: ws, records: recordsOf() }
+    const options = { workspaceRoot: ws, records: recordsOf(), allowProjects: ["maple"] }
     // SRQ-PA-005 has an audit of today and a review of an older state. The machine calls it
     // aligned; the review is named beside the state, never inside it.
     const shown = reqcoonShow(options, { ids: ["SRQ-PA-005"] })
@@ -196,10 +197,10 @@ test("the review of a human never changes the state of a requirement", () => {
     assert.equal(requirement.humanReviewOutdated, true)
 
     // The digest of the drift does not read the review either.
-    const drift = reqcoonCheckDrift(options, ["marvin"])
-    const marvin = drift.projects[0]!
-    assert.equal(marvin.aligned, 2)
-    assert.equal(marvin.reviewOutdated, 1)
+    const drift = reqcoonCheckDrift(options, ["maple"])
+    const maple = drift.projects[0]!
+    assert.equal(maple.aligned, 2)
+    assert.equal(maple.reviewOutdated, 1)
   } finally {
     rmSync(ws, { recursive: true, force: true })
   }
@@ -208,13 +209,13 @@ test("the review of a human never changes the state of a requirement", () => {
 test("the differences carry their evidence, their nodes and their time", () => {
   const ws = emptyWorkspace()
   try {
-    const drift = reqcoonCheckDrift({ workspaceRoot: ws, records: recordsOf() }, ["marvin"])
+    const drift = reqcoonCheckDrift({ workspaceRoot: ws, records: recordsOf(), allowProjects: ["maple"] }, ["maple"])
     assert.equal(drift.readOnly, true)
     assert.equal(drift.overallState, "drifted")
     assert.equal(drift.totalIncidents, 1)
     assert.equal(drift.differences.length, 1)
     const difference = drift.differences[0]!
-    assert.equal(difference.project, "marvin")
+    assert.equal(difference.project, "maple")
     assert.equal(difference.requirement, "SRQ-PA-003")
     assert.equal(difference.evidence, "The bridge names no evidence.")
     assert.deepEqual(difference.nodes, ["SRQ-PA-003"])
@@ -229,10 +230,10 @@ test("the differences carry their evidence, their nodes and their time", () => {
 test("check drift never reports aligned when requirements are unaudited or versions are unknown", () => {
   const ws = emptyWorkspace()
   try {
-    const hermes = hermesVersion()
+    const cedar = cedarVersion()
     const baseRecords: WorkspaceRecords = {
       available: true,
-      systemVersions: [hermes],
+      systemVersions: [cedar],
       auditReports: [],
       testReports: [],
       releaseNotes: [],
@@ -243,14 +244,14 @@ test("check drift never reports aligned when requirements are unaudited or versi
     }
 
     // Unaudited requirement with zero differences must report not-audited, never aligned.
-    const allowProjects = ["hermes", "marvin"]
-    const unaudited = reqcoonCheckDrift({ workspaceRoot: ws, records: baseRecords, allowProjects }, ["hermes"])
+    const allowProjects = ["cedar", "maple"]
+    const unaudited = reqcoonCheckDrift({ workspaceRoot: ws, records: baseRecords, allowProjects }, ["cedar"])
     assert.equal(unaudited.overallState, "not-audited")
     assert.equal(unaudited.totalIncidents, 0)
     assert.equal(unaudited.projects[0]!.notAudited, 1)
     assert.match(unaudited.summaryText, /overall=not-audited/)
     assert.match(unaudited.summaryText, /not audited=1/)
-    assert.match(unaudited.summaryText, /- hermes:/)
+    assert.match(unaudited.summaryText, /- cedar:/)
 
     // Outdated audit takes precedence over not-audited (audit references an earlier unstored version).
     const outdated = reqcoonCheckDrift(
@@ -259,11 +260,11 @@ test("check drift never reports aligned when requirements are unaudited or versi
         allowProjects,
         records: {
           ...baseRecords,
-          systemVersions: [hermes, marvinVersion()],
+          systemVersions: [cedar, mapleVersion()],
           auditReports: [
             auditOf(
-              { ...hermes, id: "system-version:hermes-older" },
-              "SRQ-HRM-001",
+              { ...cedar, id: "system-version:cedar-older" },
+              "SRQ-CDR-001",
               "stale-hash",
               "aligned",
               "2026-11-30T10:00:00.000Z",
@@ -271,14 +272,14 @@ test("check drift never reports aligned when requirements are unaudited or versi
           ],
         },
       },
-      ["hermes", "marvin"],
+      ["cedar", "maple"],
     )
     assert.equal(outdated.overallState, "outdated")
 
     // Project with no version recorded must report unknown, never aligned.
     const noVersion = reqcoonCheckDrift(
       { workspaceRoot: ws, allowProjects, records: { ...baseRecords, systemVersions: [] } },
-      ["hermes"],
+      ["cedar"],
     )
     assert.equal(noVersion.overallState, "unknown")
 
@@ -289,10 +290,10 @@ test("check drift never reports aligned when requirements are unaudited or versi
         allowProjects,
         records: {
           ...baseRecords,
-          auditReports: [auditOf(hermes, "SRQ-HRM-001", "hash-hrm", "aligned", "2026-11-30T10:00:00.000Z")],
+          auditReports: [auditOf(cedar, "SRQ-CDR-001", "hash-cdr", "aligned", "2026-11-30T10:00:00.000Z")],
         },
       },
-      ["hermes"],
+      ["cedar"],
     )
     assert.equal(aligned.overallState, "aligned")
     assert.match(aligned.summaryText, /No differences in the audits of the checked projects\./)
@@ -304,14 +305,14 @@ test("check drift never reports aligned when requirements are unaudited or versi
 test("a limit that does not fit and a kind of file the bridge does not know are refused", () => {
   const ws = emptyWorkspace()
   try {
-    const options = { workspaceRoot: ws, records: recordsOf() }
+    const options = { workspaceRoot: ws, records: recordsOf(), allowProjects: ["maple"] }
     const refused = (code: string) => (err: unknown) =>
       err instanceof BridgeAccessError && err.code === code
 
     // A limit that is no whole number within the bounds of the answer is refused and not
     // rounded into them: a silently shortened answer reads as "there is nothing more".
     for (const limit of [0, -1, 501, 1.5, Number.NaN]) {
-      assert.throws(() => reqcoonListGaps(options, { project: "marvin", limit }), refused("INVALID_ARGUMENT"))
+      assert.throws(() => reqcoonListGaps(options, { project: "maple", limit }), refused("INVALID_ARGUMENT"))
       assert.throws(() => reqcoonSearch(options, { limit }), refused("INVALID_ARGUMENT"))
     }
 

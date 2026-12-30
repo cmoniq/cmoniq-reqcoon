@@ -34,6 +34,7 @@ Stored outside the repository under `$XDG_CACHE_HOME/reqcoon/` (or `$REQCOON_CAC
 - **Snapshot** is shared across checkouts pointing at the same service URL (`snapshots/<service-fingerprint>/`).
 - **Shared outbox** lives at `~/.cache/reqcoon/outbox/` (100% parity with `rattorney`'s shared work-item outbox, and works seamlessly even when `REQCOON_SERVICE_URL` is unset while offline and set later on reconnect): a new offline session in another worktree immediately sees audits, tasks, reviews, and records queued offline by earlier sessions, with one file per record written atomically.
 - **Automatic lockfile-guarded sync:** `tryAutoSync()` uses single-flight + `.sync.lock` (matching `rattorney`) so concurrent processes never double-replay. `reqcoon sync`, `reqcoon cache-status`, and `replayQueuedRecords()` also scan any legacy `checkouts/*/outbox/` directories so nothing queued before this layout is ever stranded.
+- **Atomic temp-file cleanup:** `writeJsonAtomic()` unlinks its `.tmp-<pid>-*` staging file on error and sweeps dead-PID `.tmp-*` siblings on write while sparing live writers so crashed processes never leave orphaned multi-hundred-megabyte snapshot files behind.
 
 ## 3. Replay & Conflict Rules
 

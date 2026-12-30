@@ -131,7 +131,7 @@ test("reqcoon MCP reqcoon_show, reqcoon_check_drift, and reqcoon_list_gaps attac
 
     const showResp = handleMcpMessage(
       { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "reqcoon_show", arguments: { ids: ["SRQ-PA-003"] } } },
-      { workspaceRoot: ws, records, env: registeredEnv },
+      { workspaceRoot: ws, records, allowProjects: ["maple"], env: registeredEnv },
     )
     const showPayload = JSON.parse((showResp?.result as { content: Array<{ text: string }> }).content[0]!.text) as {
       requirements: Array<{ id: string; uiLink?: { tool: string; url: string; moment?: string } }>
@@ -140,12 +140,12 @@ test("reqcoon MCP reqcoon_show, reqcoon_check_drift, and reqcoon_list_gaps attac
     assert.equal(showPayload.requirements[0]?.uiLink?.moment, "requirement-review")
     assert.equal(
       showPayload.requirements[0]?.uiLink?.url,
-      "http://127.0.0.1:4173/?embed=pane#project=marvin&node=SRQ-PA-003",
+      "http://127.0.0.1:4173/?embed=pane#project=maple&node=SRQ-PA-003",
     )
 
     const driftResp = handleMcpMessage(
-      { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "reqcoon_check_drift", arguments: { projects: ["marvin"] } } },
-      { workspaceRoot: ws, records, env: registeredEnv },
+      { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "reqcoon_check_drift", arguments: { projects: ["maple"] } } },
+      { workspaceRoot: ws, records, allowProjects: ["maple"], env: registeredEnv },
     )
     const driftPayload = JSON.parse((driftResp?.result as { content: Array<{ text: string }> }).content[0]!.text) as {
       differences: Array<{ requirement: string; uiLink?: { tool: string; url: string; moment?: string } }>
@@ -154,12 +154,12 @@ test("reqcoon MCP reqcoon_show, reqcoon_check_drift, and reqcoon_list_gaps attac
     assert.equal(driftPayload.differences[0]?.uiLink?.moment, "requirement-drift")
     assert.equal(
       driftPayload.differences[0]?.uiLink?.url,
-      "http://127.0.0.1:4173/?embed=pane#project=marvin&node=SRQ-PA-003",
+      "http://127.0.0.1:4173/?embed=pane#project=maple&node=SRQ-PA-003",
     )
 
     const gapsResp = handleMcpMessage(
-      { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "reqcoon_list_gaps", arguments: { project: "marvin", filter: "drifted" } } },
-      { workspaceRoot: ws, records, env: registeredEnv },
+      { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "reqcoon_list_gaps", arguments: { project: "maple", filter: "drifted" } } },
+      { workspaceRoot: ws, records, allowProjects: ["maple"], env: registeredEnv },
     )
     const gapsPayload = JSON.parse((gapsResp?.result as { content: Array<{ text: string }> }).content[0]!.text) as {
       gaps: Array<{ id: string; uiLink?: { tool: string; url: string; moment?: string } }>
@@ -168,13 +168,13 @@ test("reqcoon MCP reqcoon_show, reqcoon_check_drift, and reqcoon_list_gaps attac
     assert.equal(gapsPayload.gaps[0]?.uiLink?.moment, "requirement-gap")
     assert.equal(
       gapsPayload.gaps[0]?.uiLink?.url,
-      "http://127.0.0.1:4173/?embed=pane#project=marvin&node=SRQ-PA-003",
+      "http://127.0.0.1:4173/?embed=pane#project=maple&node=SRQ-PA-003",
     )
 
     // Omitted when reqcoon uiUrl is not registered
     const unregShow = handleMcpMessage(
       { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "reqcoon_show", arguments: { ids: ["SRQ-PA-003"] } } },
-      { workspaceRoot: ws, records, env: unregisteredEnv },
+      { workspaceRoot: ws, records, allowProjects: ["maple"], env: unregisteredEnv },
     )
     const unregPayload = JSON.parse((unregShow?.result as { content: Array<{ text: string }> }).content[0]!.text) as {
       requirements: Array<{ uiLink?: unknown }>

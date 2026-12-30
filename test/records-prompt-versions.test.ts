@@ -127,14 +127,14 @@ test("prompt-version validates shape, verifies contentHash, enforces uniqueness,
   )
 })
 
-test("prompt-version access rights and Marvin project scoping hold", async () => {
+test("prompt-version access rights and scoped-reader project scoping hold", async () => {
   const service = new RecordsService({ store: new MemoryRecordsStore() })
   const mine = samplePrompt({ system: "reqcoon" })
   const other = samplePrompt({ system: "benchhound" })
   await service.putRecord(SAMPLE_ACCESS.developer, mine)
   await service.putRecord(SAMPLE_ACCESS.benchhound, other)
 
-  for (const denied of [SAMPLE_ACCESS.cli, SAMPLE_ACCESS.agents, SAMPLE_ACCESS.reqoncile, SAMPLE_ACCESS.marvin]) {
+  for (const denied of [SAMPLE_ACCESS.cli, SAMPLE_ACCESS.agents, SAMPLE_ACCESS.reqoncile, SAMPLE_ACCESS.reader]) {
     await assert.rejects(
       () => service.putRecord(denied, samplePrompt({ system: "reqcoon", version: "3.0.0" })),
       (error: unknown) => error instanceof RecordsForbiddenError,
@@ -142,13 +142,13 @@ test("prompt-version access rights and Marvin project scoping hold", async () =>
     )
   }
 
-  const marvin = sampleAccess("marvin", ["reqcoon"])
-  const page = await service.listRecords(marvin, { kind: "prompt-version" })
+  const reader = sampleAccess("reader", ["reqcoon"])
+  const page = await service.listRecords(reader, { kind: "prompt-version" })
   assert.equal(page.records.length, 1)
   assert.equal(page.records[0]?.id, mine.id)
 
   await assert.rejects(
-    () => service.getRecord(marvin, other.id),
+    () => service.getRecord(reader, other.id),
     (error: unknown) => error instanceof RecordsNotFoundError,
   )
 })

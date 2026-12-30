@@ -39,7 +39,7 @@ const CLIENTS = [
   "cli",
   "recorder",
   "reqoncile",
-  "marvin",
+  "reader",
   "benchhound",
 ] as const
 
@@ -137,7 +137,7 @@ const TABLE: Readonly<Record<string, Readonly<Record<RecordsRecordKind, boolean>
     "benchmark-event": false,
     "prompt-version": false,
   },
-  marvin: {
+  reader: {
     "system-version": false,
     "release-notes": false,
     "audit-report": false,
@@ -305,25 +305,25 @@ test("the developer may not write a version that is not stored", async () => {
   )
 })
 
-test("Marvin reads only his own projects", async () => {
+test("scoped reader reads only its own projects", async () => {
   const service = newService()
   const mine = sampleSystemVersion()
   const other = sampleSystemVersionOf({ system: "another-project" })
   await service.putRecord(SAMPLE_ACCESS.recorder, mine)
   await service.putRecord(SAMPLE_ACCESS.recorder, other)
 
-  const marvin = sampleAccess("marvin", ["reqcoon"])
-  const page = await service.listRecords(marvin, { limit: 10 })
+  const reader = sampleAccess("reader", ["reqcoon"])
+  const page = await service.listRecords(reader, { limit: 10 })
   assert.equal(page.records.length, 1)
   assert.equal(page.records[0]?.id, mine.id)
 
   // A record of another project is answered as if it did not exist.
   await assert.rejects(
-    () => service.getRecord(marvin, other.id),
+    () => service.getRecord(reader, other.id),
     (error: unknown) => error instanceof RecordsNotFoundError,
   )
   await assert.rejects(
-    () => service.listRecords(marvin, { system: "another-project", limit: 10 }),
+    () => service.listRecords(reader, { system: "another-project", limit: 10 }),
     (error: unknown) => error instanceof RecordsForbiddenError,
   )
 })

@@ -29,7 +29,7 @@ test("the bridge refuses the arguments of a call that do not fit the tool", () =
   // An argument that the tool does not know.
   const unknown = answerOf({
     name: "reqcoon_list_gaps",
-    arguments: { project: "marvin", projects: ["marvin"] },
+    arguments: { project: "maple", projects: ["maple"] },
   })
   assert.equal(unknown.error?.code, -32602)
   assert.match(unknown.error?.message ?? "", /unknown argument: "projects"/)
@@ -43,7 +43,7 @@ test("the bridge refuses the arguments of a call that do not fit the tool", () =
   // A value that is not one of the values that the schema names.
   const filter = answerOf({
     name: "reqcoon_list_gaps",
-    arguments: { project: "marvin", filter: "driftedt" },
+    arguments: { project: "maple", filter: "driftedt" },
   })
   assert.equal(filter.error?.code, -32602)
   assert.match(filter.error?.message ?? "", /the argument "filter" was given as "driftedt"/)
@@ -58,7 +58,7 @@ test("the bridge refuses the arguments of a call that do not fit the tool", () =
   // An argument that is outside the range that the schema names.
   const limit = answerOf({
     name: "reqcoon_list_gaps",
-    arguments: { project: "marvin", limit: 900 },
+    arguments: { project: "maple", limit: 900 },
   })
   assert.equal(limit.error?.code, -32602)
   assert.match(limit.error?.message ?? "", /the argument takes at most 500/)

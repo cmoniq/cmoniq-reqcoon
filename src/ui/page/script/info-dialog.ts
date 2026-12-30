@@ -80,7 +80,7 @@ function renderInfoDialogView() {
   bodyEl.innerHTML =
     '<div class="lc-info-split">'
     + '<div class="lc-info-specimen-pane">'
-    + '<div class="lc-specimen-stage">' + active.specimenHtml + "</div>"
+    + '<div class="lc-specimen-stage lc-specimen-stage-large">' + active.specimenHtml + "</div>"
     + '<p class="lc-specimen-hint">' + esc(hintText) + "</p>"
     + "</div>"
     + '<div class="lc-info-explain-pane">'

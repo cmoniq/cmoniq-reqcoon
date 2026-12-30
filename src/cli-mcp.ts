@@ -2,8 +2,19 @@ import { statSync, type BigIntStats } from "node:fs"
 import { startReadOnlyMcpServer } from "./bridge/mcp-server.js"
 import { resolveWorkspaceAllowlist } from "./bridge/bridge-access.js"
 import { readFlag } from "./cli-args.js"
-import { RECORDS_CLIENT_IDS } from "./records/access.js"
+import {
+  isBuiltInRecordsClientId,
+  isProjectScopedClient,
+  isValidCustomScopedClientId,
+  RECORDS_CLIENT_IDS,
+} from "./records/access.js"
 import type { RecordsClientId } from "./records/access.js"
+import {
+  loadRecordsAccessDirectoryIfAny,
+  loadRecordsAccessFile,
+  recordsAccessDirectory,
+  recordsAccessFile,
+} from "./records/access-config.js"
 import { localRecordsPath } from "./records/local-records.js"
 import { readRecordsAs, RECORDS_SERVICE_URL_ENV } from "./records/records-connection.js"
 import { unavailableRecords, type WorkspaceRecords } from "./records/workspace-records.js"
@@ -17,11 +28,28 @@ import { mcpUnknownClientRefusal, mcpWithoutReadonlyRefusal } from "./cli-refusa
  * The bridge lives in its own module because it is the only way in that reads the
  * records as a client of its own: the client decides which rights and which projects
  * the bridge gets, and the access of that client is the only thing that carries them.
- * The bridge of Marvin runs as the client marvin, with his own access file.
+ * A project-scoped bridge runs as the client `reader` (or a configured custom scoped
+ * client id), with its own access file.
  *
- * The refusal of a wrong `--client` belongs here too: a name that is not a client of
- * the service is refused before anything is read, so a typo cannot widen the access.
+ * The refusal of a wrong `--client` belongs here too: a name that is neither a built-in
+ * client of the service nor configured in the client's access file is refused before
+ * anything is read, so a typo cannot widen the access.
  */
+function hasConfiguredScopedClient(clientId: string): boolean {
+  if (!isValidCustomScopedClientId(clientId)) return false
+  try {
+    const file = recordsAccessFile()
+    const registry =
+      file !== undefined && file.trim() !== ""
+        ? loadRecordsAccessFile(file)
+        : loadRecordsAccessDirectoryIfAny(recordsAccessDirectory())
+    const entry = registry?.access(clientId)
+    return entry !== undefined && entry.projects !== undefined && entry.projects.length > 0
+  } catch {
+    return false
+  }
+}
+
 export async function runMcpCommand(rest: string[], root: string): Promise<number> {
   if (!rest.includes("--readonly")) {
     reportRefusal(mcpWithoutReadonlyRefusal(), eventOf("reqcoon", "mcp", "refused"))
@@ -29,7 +57,7 @@ export async function runMcpCommand(rest: string[], root: string): Promise<numbe
   }
   const clientFlag = readFlag(rest, "--client")
   const clientId = clientFlag ?? "agents"
-  if (!(RECORDS_CLIENT_IDS as readonly string[]).includes(clientId)) {
+  if (!isBuiltInRecordsClientId(clientId) && !hasConfiguredScopedClient(clientId)) {
     reportRefusal(mcpUnknownClientRefusal(clientId, RECORDS_CLIENT_IDS), eventOf("reqcoon", "mcp", "refused"))
     return 2
   }
@@ -40,7 +68,7 @@ export async function runMcpCommand(rest: string[], root: string): Promise<numbe
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean)
-    : !envAllow && clientId !== "marvin"
+    : !envAllow && !isProjectScopedClient({ clientId })
       ? resolveWorkspaceAllowlist(root)
       : undefined
   // The clients read the records only from the service: a service that cannot be

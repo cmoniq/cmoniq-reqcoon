@@ -46,7 +46,7 @@ export const PROJECTS_DRAWER_FLAVORS: ProjectFlavorEntry[] = [
           </div>
         </div>
         <div style="display:flex;justify-content:center;">
-          <span data-part="reqcoon.projects-pull-tab" class="lc-drawer-tab projects-tab"><svg class="lc-drawer-chevron drawer-chevron" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-chev-down"/></svg><span>Projects</span><span class="projects-tab-sep">·</span><span class="projects-tab-sys">simon-workbench</span></span>
+          <span data-part="reqcoon.projects-pull-tab" class="lc-drawer-tab projects-tab"><svg class="lc-drawer-chevron drawer-chevron" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-chev-down"/></svg><span>Projects</span><span class="projects-tab-sep">·</span><span class="projects-tab-sys">reqcoon</span></span>
         </div>
       </div>`,
   },
@@ -64,7 +64,7 @@ export const PROJECTS_DRAWER_FLAVORS: ProjectFlavorEntry[] = [
       `<span class="lc-drawer-tab projects-tab" style="padding:3px 9px;font-size:10.5px;"><svg class="lc-drawer-chevron drawer-chevron" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><use href="#ico-chev-down"/></svg><span>Projects</span></span>`,
     renderSpecimen: () => `
       <div class="spec-row">
-        <span class="lc-drawer-tab projects-tab"><svg class="lc-drawer-chevron drawer-chevron" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-chev-down"/></svg><span>Projects</span><span class="projects-tab-sep">·</span><span class="projects-tab-sys">simon-workbench</span></span>
+        <span class="lc-drawer-tab projects-tab"><svg class="lc-drawer-chevron drawer-chevron" viewBox="0 0 16 16" aria-hidden="true"><use href="#ico-chev-down"/></svg><span>Projects</span><span class="projects-tab-sep">·</span><span class="projects-tab-sys">reqcoon</span></span>
       </div>`,
   },
   {

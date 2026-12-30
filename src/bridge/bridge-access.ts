@@ -5,26 +5,17 @@ import { strArr } from "../core/config/config-value.js"
 /**
  * Which projects the read-only bridge may serve.
  *
- * The bridge is for the personal projects of Simon: it names them in an allowlist and
- * refuses every other one. The allowlist is the one wall — there is no second rule
- * behind it, and the rule about what the board may hold is not this project's.
+ * The bridge names allowed projects explicitly in an allowlist and refuses every other
+ * one. The allowlist is the one wall — there is no second rule behind it.
  */
 
 /**
- * Default personal-project allowlist for Marvin's read-only Reqcoon bridge.
+ * Default project allowlist for a scoped read-only Reqcoon bridge when neither `--allow`
+ * nor `REQCOON_BRIDGE_ALLOW_PROJECTS` is set.
  *
- * A project that is not named here is refused, whatever the caller asks for.
+ * Fails closed (empty) so a scoped bridge never exposes arbitrary projects implicitly.
  */
-export const DEFAULT_PERSONAL_PROJECT_ALLOWLIST: readonly string[] = [
-  "marvin",
-  "board",
-  "simon-workbench",
-  "rattorney",
-  "rizzstructions",
-  "reqcoon",
-  "noble-rot",
-  "noble-rot-development",
-]
+export const DEFAULT_PERSONAL_PROJECT_ALLOWLIST: readonly string[] = []
 
 /** The reasons why the bridge refuses a call. */
 export type BridgeErrorCode = "PROJECT_NOT_ALLOWED" | "WRITE_REFUSED" | "INVALID_ARGUMENT"
@@ -83,9 +74,9 @@ export function resolveAllowedProjectSet(allowProjects?: readonly string[]): Set
  * Projects declared in `<workspaceRoot>/.reqcoon/workspace.json` (`workspace.projects`),
  * or `undefined` when the workspace declares none.
  *
- * Used only as the workstation default for non-Marvin bridge clients (`--client agents`)
- * when neither `--allow` nor `REQCOON_BRIDGE_ALLOW_PROJECTS` is set, so Marvin's narrow
- * `DEFAULT_PERSONAL_PROJECT_ALLOWLIST` is never widened implicitly.
+ * Used only as the workstation default for unscoped bridge clients (`--client agents`)
+ * when neither `--allow` nor `REQCOON_BRIDGE_ALLOW_PROJECTS` is set, so a scoped reader's
+ * narrow `DEFAULT_PERSONAL_PROJECT_ALLOWLIST` is never widened implicitly.
  */
 export function resolveWorkspaceAllowlist(workspaceRoot: string): readonly string[] | undefined {
   const parsed = readWorkspaceConfig(workspaceRoot)

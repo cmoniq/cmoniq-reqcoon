@@ -18,7 +18,7 @@ import type { ProposalViewsBySystem } from "./proposal-view.js"
  *   centered in a compact vertical spine that makes maximum use of vertical space. The cards that
  *   do not belong to that chain leave the canvas; a control in the canvas brings the full graph
  *   back and clears the selection.
- * - Top-Right: Project circles (`simon-workbench`, `rattorney`, `rizzstructions`) with a visual downward
+ * - Top-Right: Project circles (`reqcoon`, `rattorney`, `rizzstructions`) with a visual downward
  *   connector into the bottom-right panel whenever the panel is showing Project/System details.
  * - Bottom-Right: Scope-clear Details panel (System vs. Node) in plain English.
  *

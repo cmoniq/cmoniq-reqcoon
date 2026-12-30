@@ -76,45 +76,45 @@ function recordsWithVersions(versions: readonly RecordsSystemVersionRecord[]): W
 }
 
 test("latestVersion selects chronologically by committedAt even when an older commit has a higher SHA-256 id", () => {
-  let older = makeVersion("simon-workbench", "1".repeat(40), "2026-12-20T12:00:00.000Z")
-  let newer = makeVersion("simon-workbench", "2".repeat(40), "2026-12-21T20:00:00.000Z")
+  let older = makeVersion("my-workspace", "1".repeat(40), "2026-12-20T12:00:00.000Z")
+  let newer = makeVersion("my-workspace", "2".repeat(40), "2026-12-21T20:00:00.000Z")
   for (let i = 0; i < 64 && older.id <= newer.id; i += 1) {
     const a = i.toString(16).padStart(40, "a")
     const b = (i + 100).toString(16).padStart(40, "b")
-    const candA = makeVersion("simon-workbench", a, "2026-12-20T12:00:00.000Z")
-    const candB = makeVersion("simon-workbench", b, "2026-12-21T20:00:00.000Z")
+    const candA = makeVersion("my-workspace", a, "2026-12-20T12:00:00.000Z")
+    const candB = makeVersion("my-workspace", b, "2026-12-21T20:00:00.000Z")
     if (candA.id > candB.id) {
       older = candA
       newer = candB
     } else if (candB.id > candA.id) {
-      older = makeVersion("simon-workbench", b, "2026-12-20T12:00:00.000Z")
-      newer = makeVersion("simon-workbench", a, "2026-12-21T20:00:00.000Z")
+      older = makeVersion("my-workspace", b, "2026-12-20T12:00:00.000Z")
+      newer = makeVersion("my-workspace", a, "2026-12-21T20:00:00.000Z")
     }
   }
   assert.ok(older.id > newer.id)
   const ws = emptyWorkspace()
   try {
     const records = recordsWithVersions([newer, older])
-    const project = reqcoonProjectSummary({ workspaceRoot: ws, records }, "simon-workbench").projects[0]!
+    const project = reqcoonProjectSummary({ workspaceRoot: ws, records, allowProjects: ["my-workspace"] }, "my-workspace").projects[0]!
     assert.equal(project.state.systemVersion?.id, newer.id)
     assert.equal(project.state.systemVersion?.time, "2026-12-21T20:00:00.000Z")
-    assert.equal(systemVersionFor(records, "simon-workbench")?.id, newer.id)
+    assert.equal(systemVersionFor(records, "my-workspace")?.id, newer.id)
   } finally {
     rmSync(ws, { recursive: true, force: true })
   }
 })
 
 test("a version with committedAt beats a legacy version without committedAt even with a higher id", () => {
-  let legacy = makeVersion("simon-workbench", "a".repeat(40))
-  let fresh = makeVersion("simon-workbench", "b".repeat(40), "2026-12-21T20:00:00.000Z")
+  let legacy = makeVersion("my-workspace", "a".repeat(40))
+  let fresh = makeVersion("my-workspace", "b".repeat(40), "2026-12-21T20:00:00.000Z")
   if (legacy.id <= fresh.id) {
-    legacy = makeVersion("simon-workbench", "b".repeat(40))
-    fresh = makeVersion("simon-workbench", "a".repeat(40), "2026-12-21T20:00:00.000Z")
+    legacy = makeVersion("my-workspace", "b".repeat(40))
+    fresh = makeVersion("my-workspace", "a".repeat(40), "2026-12-21T20:00:00.000Z")
   }
   assert.ok(legacy.id > fresh.id)
   const ws = emptyWorkspace()
   try {
-    const summary = reqcoonProjectSummary({ workspaceRoot: ws, records: recordsWithVersions([fresh, legacy]) }, "simon-workbench")
+    const summary = reqcoonProjectSummary({ workspaceRoot: ws, records: recordsWithVersions([fresh, legacy]), allowProjects: ["my-workspace"] }, "my-workspace")
     assert.equal(summary.projects[0]?.state.systemVersion?.id, fresh.id)
   } finally {
     rmSync(ws, { recursive: true, force: true })
@@ -122,8 +122,8 @@ test("a version with committedAt beats a legacy version without committedAt even
 })
 
 test("mergeRecords allows backfilling committedAt onto an existing legacy system-version without conflict", () => {
-  const legacy = makeVersion("simon-workbench", "c".repeat(40))
-  const withTime = makeVersion("simon-workbench", "c".repeat(40), "2026-12-21T20:00:00.000Z")
+  const legacy = makeVersion("my-workspace", "c".repeat(40))
+  const withTime = makeVersion("my-workspace", "c".repeat(40), "2026-12-21T20:00:00.000Z")
   assert.equal(legacy.id, withTime.id)
   const merged = mergeRecords(legacy, withTime)
   assert.equal(merged.outcome, "store")
@@ -254,11 +254,11 @@ test("cross-repo central manifest (including symlinked repo) snapshots cleanly i
   assert.equal(records.systemVersions.filter((v) => v.system === "board").length, 2)
 })
 
-test("MCP --client agents reads workspace.json allowlist while --client marvin stays strictly narrow", async (t) => {
+test("MCP --client agents reads workspace.json allowlist while --client reader stays strictly narrow", async (t) => {
   const ws = mkdtempSync(join(tmpdir(), "reqcoon-mcp-allowlist-"))
   t.after(() => rmSync(ws, { recursive: true, force: true }))
   mkdirSync(join(ws, ".reqcoon"), { recursive: true })
-  writeFileSync(join(ws, ".reqcoon", "workspace.json"), JSON.stringify({ workspace: { projects: ["marvin", "simon-workbench", "wotter"] } }))
+  writeFileSync(join(ws, ".reqcoon", "workspace.json"), JSON.stringify({ workspace: { projects: ["maple", "my-workspace", "wotter"] } }))
   await writeRecordsRecord("recorder", makeVersion("wotter", "d".repeat(40), "2026-12-21T15:00:00.000Z"), { workspaceRoot: ws })
 
   const payload =
@@ -273,14 +273,14 @@ test("MCP --client agents reads workspace.json allowlist while --client marvin s
   assert.ok(agentsBody.allowlist.includes("wotter"))
   assert.equal(agentsBody.projects[0]?.requirements, 1)
 
-  const marvinRun = await runCli(["mcp", "--readonly", "--client", "marvin", "--root", ws], payload)
-  assert.equal(marvinRun.code, 0, marvinRun.stderr)
-  const marvinResp = JSON.parse(marvinRun.stdout.trim().split("\n")[1]!) as { result: { isError?: boolean; content: [{ text: string }] } }
-  assert.equal(marvinResp.result.isError, true)
-  assert.match(marvinResp.result.content[0].text, /PROJECT_NOT_ALLOWED/)
+  const readerRun = await runCli(["mcp", "--readonly", "--client", "reader", "--root", ws], payload)
+  assert.equal(readerRun.code, 0, readerRun.stderr)
+  const readerResp = JSON.parse(readerRun.stdout.trim().split("\n")[1]!) as { result: { isError?: boolean; content: [{ text: string }] } }
+  assert.equal(readerResp.result.isError, true)
+  assert.match(readerResp.result.content[0].text, /PROJECT_NOT_ALLOWED/)
 
   const prevEnv = process.env.REQCOON_BRIDGE_ALLOW_PROJECTS
-  process.env.REQCOON_BRIDGE_ALLOW_PROJECTS = "marvin"
+  process.env.REQCOON_BRIDGE_ALLOW_PROJECTS = "maple"
   try {
     const envRun = await runCli(["mcp", "--readonly", "--root", ws], payload)
     assert.equal(envRun.code, 0, envRun.stderr)

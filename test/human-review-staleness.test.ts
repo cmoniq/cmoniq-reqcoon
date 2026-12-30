@@ -313,13 +313,13 @@ test("TST-REQ-045: read-only bridge marks alignment review outdated on audit-det
     schemaVersion: 1,
     kind: "system-version" as const,
     id: "",
-    system: "marvin",
-    commits: [{ repository: "marvin", commit: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }],
+    system: "maple",
+    commits: [{ repository: "maple", commit: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }],
   }
   const version: RecordsSystemVersionRecord = {
     ...versionContent,
     id: expectedRecordId(versionContent),
-    name: "Marvin 2",
+    name: "Maple 2",
     snapshot: {
       nodes: [
         {
@@ -337,7 +337,7 @@ test("TST-REQ-045: read-only bridge marks alignment review outdated on audit-det
   const emptyHash = combineFileHashes([])
 
   const review = alignmentReviewRecord({
-    system: "marvin",
+    system: "maple",
     srq: "SRQ-PA-001",
     status: "fulfilled",
     reviewedAt: "2026-12-23T10:00:00.000Z",
@@ -354,7 +354,7 @@ test("TST-REQ-045: read-only bridge marks alignment review outdated on audit-det
     systemVersions: [version],
     alignmentReviews: [review],
   }
-  const shownBefore = reqcoonShow({ workspaceRoot: ws, records: withoutAudit }, { ids: ["SRQ-PA-001"], project: "marvin" })
+  const shownBefore = reqcoonShow({ workspaceRoot: ws, records: withoutAudit, allowProjects: ["maple"] }, { ids: ["SRQ-PA-001"], project: "maple" })
   assert.equal(shownBefore.requirements[0]!.humanReviewOutdated, false)
 
   // Case 2: post-review audit reports `drifted` on the changed file -> outdated.
@@ -371,8 +371,8 @@ test("TST-REQ-045: read-only bridge marks alignment review outdated on audit-det
     ...withoutAudit,
     auditReports: [driftedAudit],
   }
-  const shownAfter = reqcoonShow({ workspaceRoot: ws, records: withAudit }, { ids: ["SRQ-PA-001"], project: "marvin" })
+  const shownAfter = reqcoonShow({ workspaceRoot: ws, records: withAudit, allowProjects: ["maple"] }, { ids: ["SRQ-PA-001"], project: "maple" })
   assert.equal(shownAfter.requirements[0]!.humanReviewOutdated, true)
-  assert.equal(reqcoonProjectSummary({ workspaceRoot: ws, records: withAudit }, "marvin").projects[0]!.reviewOutdated, 1)
-  assert.equal(reqcoonListGaps({ workspaceRoot: ws, records: withAudit }, { project: "marvin", filter: "review-outdated" }).totalGaps, 1)
+  assert.equal(reqcoonProjectSummary({ workspaceRoot: ws, records: withAudit, allowProjects: ["maple"] }, "maple").projects[0]!.reviewOutdated, 1)
+  assert.equal(reqcoonListGaps({ workspaceRoot: ws, records: withAudit, allowProjects: ["maple"] }, { project: "maple", filter: "review-outdated" }).totalGaps, 1)
 })

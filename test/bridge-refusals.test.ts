@@ -23,24 +23,24 @@ import {
 
 test("the refusal of a project that is not on the allowlist names the project and the list", () => {
   assert.equal(
-    projectNotAllowedRefusal("hermes", ["marvin", "board"]),
+    projectNotAllowedRefusal("cedar", ["maple", "board"]),
     [
       "REFUSED: the read-only bridge of reqcoon did not serve the project.",
-      '  the project "hermes" is not in the personal-project allowlist: marvin, board',
-      '  to serve "hermes" the allowlist of the caller must name it: the change of that list is the decision of the human who starts the bridge.',
-      "  Run: reqcoon mcp --readonly --allow marvin,board",
+      '  the project "cedar" is not in the personal-project allowlist: maple, board',
+      '  to serve "cedar" the allowlist of the caller must name it: the change of that list is the decision of the human who starts the bridge.',
+      "  Run: reqcoon mcp --readonly --allow maple,board",
     ].join("\n"),
   )
 })
 
 test("the refusal of an empty project id quotes the value as it was received", () => {
   assert.equal(
-    emptyProjectRefusal("  ", ["marvin", "board"]),
+    emptyProjectRefusal("  ", ["maple", "board"]),
     [
       "REFUSED: the read-only bridge of reqcoon did not serve the project.",
       '  the project id was given as "  ": a project is named by its id.',
-      "  the projects the bridge may serve: marvin, board",
-      "  Run: reqcoon mcp --readonly --allow marvin,board",
+      "  the projects the bridge may serve: maple, board",
+      "  Run: reqcoon mcp --readonly --allow maple,board",
     ].join("\n"),
   )
 })
@@ -129,19 +129,19 @@ test("the failure of the bridge names the cause and a command that reads the arc
 
 test("the refusal of a blank project id of the allowlist names the list as it was received", () => {
   assert.equal(
-    blankAllowedProjectRefusal(["marvin", " ", "board"]),
+    blankAllowedProjectRefusal(["maple", " ", "board"]),
     [
       "REFUSED: the read-only bridge of reqcoon did not read its allowlist.",
-      '  the allowlist of the caller names an empty project id: the list of the caller is "marvin", " ", "board".',
-      "  Run: reqcoon mcp --readonly --allow marvin,board",
+      '  the allowlist of the caller names an empty project id: the list of the caller is "maple", " ", "board".',
+      "  Run: reqcoon mcp --readonly --allow maple,board",
     ].join("\n"),
   )
 })
 
 test("every refusal of the bridge names the verdict on the first line and a way out", () => {
   const messages = [
-    projectNotAllowedRefusal("hermes", ["marvin", "board"]),
-    emptyProjectRefusal("", ["marvin", "board"]),
+    projectNotAllowedRefusal("cedar", ["maple", "board"]),
+    emptyProjectRefusal("", ["maple", "board"]),
     unknownFilterRefusal("driftedd", ["all", "drifted"]),
     invalidLimitRefusal(501, 1, 500),
     unknownFileKindRefusal("implementaton", ["implementation"]),
@@ -149,7 +149,7 @@ test("every refusal of the bridge names the verdict on the first line and a way 
     unknownMethodRefusal("tools/cal"),
     unknownToolRefusal("reqcoon_write", ["reqcoon_project_summary"]),
     bridgeFailure("the records of the service could not be read"),
-    blankAllowedProjectRefusal(["marvin", ""]),
+    blankAllowedProjectRefusal(["maple", ""]),
   ]
   for (const message of messages) {
     const lines = message.split("\n")

@@ -22,7 +22,7 @@ import { sampleSystemVersion, sampleSystemVersionOf } from "./records-samples.js
 import {
   BENCHHOUND,
   EXECUTION_KEYS,
-  MARVIN,
+  SCOPED_READER,
   RECORDER,
   UnavailableRecordsStore,
   eventsOf,
@@ -213,19 +213,19 @@ test("a client that may not read the project of the parent is refused", async ()
     await service.putRecord(BENCHHOUND, record)
   }
 
-  const mine = await service.listRecords(MARVIN, { setupId: setupOwn.id })
+  const mine = await service.listRecords(SCOPED_READER, { setupId: setupOwn.id })
   assert.deepEqual(
     mine.records.map((record) => record.id),
     [runOwn.id],
   )
 
   await assert.rejects(
-    () => service.listRecords(MARVIN, { setupId: setupOther.id }),
+    () => service.listRecords(SCOPED_READER, { setupId: setupOther.id }),
     RecordsNotFoundError,
     "the client read the runs of a setup of another project",
   )
   await assert.rejects(
-    () => service.listRecords(MARVIN, { runId: runOther.id }),
+    () => service.listRecords(SCOPED_READER, { runId: runOther.id }),
     RecordsNotFoundError,
     "the client read the events of a run of another project",
   )

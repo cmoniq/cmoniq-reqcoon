@@ -5,21 +5,20 @@
  * Navigates in the same tab (2B); Ctrl/middle-click opens a new tab natively.
  */
 export const SCRIPT_COCKPIT_SWITCHER = `(function initCockpitSwitcher() {
-  if (!LIVE) return;
   const menuBtn = document.getElementById("cockpitsMenuBtn");
   const countEl = document.getElementById("cockpitsCount");
   const popoverEl = document.getElementById("cockpitsPopover");
   const listEl = document.getElementById("cockpitLinks");
   const openPaletteBtn = document.getElementById("cockpitsPaletteBtn");
-  const layerEl = document.getElementById("cockpitsPaletteLayer");
+  const dialogEl = document.getElementById("cockpitsPalette");
   const searchEl = document.getElementById("cockpitsPaletteSearch");
   const paletteListEl = document.getElementById("cockpitsPaletteList");
   const paletteEmptyEl = document.getElementById("cockpitsPaletteEmpty");
   const closePaletteBtn = document.getElementById("cockpitsPaletteClose");
-  if (!menuBtn || !countEl || !popoverEl || !listEl || !layerEl || !searchEl || !paletteListEl || !paletteEmptyEl) return;
+  if (!menuBtn || !countEl || !popoverEl || !listEl || !dialogEl || !searchEl || !paletteListEl || !paletteEmptyEl) return;
 
   let available = [];
-  let filtered = [];
+  let entries = [];
   let selectedIdx = 0;
   let previousFocus = null;
 
@@ -56,7 +55,6 @@ export const SCRIPT_COCKPIT_SWITCHER = `(function initCockpitSwitcher() {
     "rizzstructions",
     "benchhound",
     "converseal",
-    "pigeonhold",
     "tracehound",
     "rattorney",
     "reqcoon",
@@ -69,7 +67,6 @@ export const SCRIPT_COCKPIT_SWITCHER = `(function initCockpitSwitcher() {
     if (rawTool === "tracehound-ui" || rawTool === "tracehound-pro" || key.includes("tracehound pro")) {
       return "tracehound-pro";
     }
-    if (rawTool === "board-outbox") return "pigeonhold";
     for (const slug of SIBLING_BRAND_SLUGS) {
       if (rawTool === slug || key.includes(slug)) return slug;
     }
@@ -148,8 +145,7 @@ export const SCRIPT_COCKPIT_SWITCHER = `(function initCockpitSwitcher() {
   }
 
   function closePalette() {
-    if (layerEl.hidden) return;
-    layerEl.hidden = true;
+    if (dialogEl.open) dialogEl.close();
     if (previousFocus && typeof previousFocus.focus === "function") {
       previousFocus.focus();
       previousFocus = null;
@@ -181,37 +177,76 @@ export const SCRIPT_COCKPIT_SWITCHER = `(function initCockpitSwitcher() {
 
   function renderPalette() {
     const q = searchEl.value.trim().toLowerCase();
-    filtered = q
+    const matchedCockpits = q
       ? available.filter((item) =>
           String(item.label || "").toLowerCase().includes(q) ||
           String(item.tool || "").toLowerCase().includes(q) ||
           String(item.url || "").toLowerCase().includes(q),
         )
       : available.slice();
-    if (selectedIdx >= filtered.length) selectedIdx = Math.max(0, filtered.length - 1);
+    const matchedActions = (typeof collectReqcoonPaletteActions === "function" ? collectReqcoonPaletteActions() : []).filter((act) =>
+      !q || act.label.toLowerCase().includes(q) || act.detail.toLowerCase().includes(q) || act.keywords.includes(q),
+    );
+    entries = [...matchedCockpits.map((item) => ({ kind: "cockpit", item })), ...matchedActions];
+    if (selectedIdx >= entries.length) selectedIdx = Math.max(0, entries.length - 1);
     paletteListEl.replaceChildren();
-    paletteEmptyEl.hidden = filtered.length > 0;
-    if (filtered.length === 0) {
-      paletteEmptyEl.textContent =
-        available.length === 0
-          ? "No other live Cmoniq UIs detected right now."
-          : 'No live cockpit matches "' + searchEl.value.trim() + '".';
+    paletteEmptyEl.hidden = entries.length > 0;
+    if (entries.length === 0) {
+      paletteEmptyEl.textContent = q
+        ? 'No cockpit or action matches "' + searchEl.value.trim() + '".'
+        : "No cockpits or actions available.";
       return;
     }
-    filtered.forEach((item, idx) => {
-      const row = makeRow(item, idx === selectedIdx);
-      if (row) paletteListEl.appendChild(row);
-    });
+    let idx = 0;
+    if (matchedCockpits.length > 0) {
+      const group = document.createElement("div");
+      group.className = "cockpits-palette-group";
+      const lbl = document.createElement("p");
+      lbl.className = "lc-group-label";
+      lbl.textContent = "Live cockpits";
+      const nav = document.createElement("nav");
+      nav.className = "lc-row-list file-list";
+      nav.setAttribute("aria-label", "Live cockpits");
+      for (const item of matchedCockpits) {
+        const row = makeRow(item, idx === selectedIdx);
+        if (row) nav.appendChild(row);
+        idx += 1;
+      }
+      group.appendChild(lbl);
+      group.appendChild(nav);
+      paletteListEl.appendChild(group);
+    }
+    if (matchedActions.length > 0) {
+      const group = document.createElement("div");
+      group.className = "cockpits-palette-group";
+      const lbl = document.createElement("p");
+      lbl.className = "lc-group-label";
+      lbl.textContent = "Quick actions";
+      const list = document.createElement("div");
+      list.className = "lc-row-list file-list";
+      for (const act of matchedActions) {
+        list.appendChild(buildReqcoonPaletteActionRow(act, idx === selectedIdx, (chosen) => {
+          closePalette();
+          chosen.run();
+        }));
+        idx += 1;
+      }
+      group.appendChild(lbl);
+      group.appendChild(list);
+      paletteListEl.appendChild(group);
+    }
+    paletteListEl.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
   }
 
   async function refreshCockpits(force) {
+    if (!LIVE) return;
     try {
       const res = await fetch(force ? "/api/cockpits?refresh=1" : "/api/cockpits", { cache: "no-store" });
       if (!res.ok) return;
       const payload = await res.json();
       available = Array.isArray(payload.available) ? payload.available : [];
       renderPopover();
-      if (!layerEl.hidden) renderPalette();
+      if (dialogEl.open) renderPalette();
     } catch {
       /* fail open */
     }
@@ -223,7 +258,7 @@ export const SCRIPT_COCKPIT_SWITCHER = `(function initCockpitSwitcher() {
     searchEl.value = "";
     selectedIdx = 0;
     renderPalette();
-    layerEl.hidden = false;
+    if (!dialogEl.open) dialogEl.showModal();
     searchEl.focus();
     void refreshCockpits(true);
   }
@@ -239,7 +274,13 @@ export const SCRIPT_COCKPIT_SWITCHER = `(function initCockpitSwitcher() {
 
   openPaletteBtn?.addEventListener("click", () => openPalette());
   closePaletteBtn?.addEventListener("click", () => closePalette());
-  layerEl.querySelector("[data-cockpits-close]")?.addEventListener("click", () => closePalette());
+  dialogEl.addEventListener("cancel", (evt) => {
+    evt.preventDefault();
+    closePalette();
+  });
+  dialogEl.addEventListener("click", (evt) => {
+    if (evt.target === dialogEl) closePalette();
+  });
 
   searchEl.addEventListener("input", () => {
     selectedIdx = 0;
@@ -248,23 +289,27 @@ export const SCRIPT_COCKPIT_SWITCHER = `(function initCockpitSwitcher() {
   searchEl.addEventListener("keydown", (evt) => {
     if (evt.key === "ArrowDown") {
       evt.preventDefault();
-      if (filtered.length > 0) {
-        selectedIdx = (selectedIdx + 1) % filtered.length;
+      if (entries.length > 0) {
+        selectedIdx = (selectedIdx + 1) % entries.length;
         renderPalette();
       }
     } else if (evt.key === "ArrowUp") {
       evt.preventDefault();
-      if (filtered.length > 0) {
-        selectedIdx = (selectedIdx - 1 + filtered.length) % filtered.length;
+      if (entries.length > 0) {
+        selectedIdx = (selectedIdx - 1 + entries.length) % entries.length;
         renderPalette();
       }
     } else if (evt.key === "Enter") {
-      const chosen = filtered[selectedIdx];
-      const href = chosen ? safeHttpHref(chosen.url) : null;
-      if (href) {
-        evt.preventDefault();
-        window.location.assign(href);
+      const chosen = entries[selectedIdx];
+      if (!chosen) return;
+      evt.preventDefault();
+      if (chosen.kind === "action") {
+        closePalette();
+        chosen.run();
+        return;
       }
+      const href = safeHttpHref(chosen.item.url);
+      if (href) window.location.assign(href);
     }
   });
 
@@ -274,12 +319,12 @@ export const SCRIPT_COCKPIT_SWITCHER = `(function initCockpitSwitcher() {
   window.addEventListener("keydown", (evt) => {
     if ((evt.ctrlKey || evt.metaKey) && !evt.altKey && evt.key.toLowerCase() === "k") {
       evt.preventDefault();
-      if (!layerEl.hidden) closePalette();
+      if (dialogEl.open) closePalette();
       else openPalette();
       return;
     }
     if (evt.key === "Escape") {
-      if (!layerEl.hidden) {
+      if (dialogEl.open) {
         evt.stopImmediatePropagation();
         closePalette();
         return;

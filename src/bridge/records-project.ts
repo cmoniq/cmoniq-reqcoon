@@ -19,7 +19,7 @@ import { auditIsOutdated, newestAudit, projectAudits } from "./records-audit-mat
 /**
  * The state of one project, as the records of the service hold it.
  *
- * The bridge of Marvin answers from here and from nowhere else: the calculation of the
+ * The read-only bridge answers from here and from nowhere else: the calculation of the
  * checkout is not a source any more. Everything that the answers of the bridge claim —
  * the version, the time, what is outdated, what is missing — comes from the records of
  * the service, and a service that cannot be read leaves the answers unavailable.

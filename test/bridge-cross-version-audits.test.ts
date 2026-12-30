@@ -37,7 +37,7 @@ function versionOf(
     schemaVersion: RECORDS_SCHEMA_VERSION,
     kind: "system-version" as const,
     system,
-    commits: [{ repository: "simon-workbench", commit: commitHex }],
+    commits: [{ repository: "my-workspace", commit: commitHex }],
     snapshot: { nodes },
     committedAt,
     ...(name ? { name } : {}),

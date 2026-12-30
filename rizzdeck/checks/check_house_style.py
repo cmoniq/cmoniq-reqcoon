@@ -36,7 +36,6 @@ CMONIQ_TOOLS = (
     "converseal",
     "ide-adapter",
     "lockodile",
-    "pigeonhold",
     "quotapus-pro",
     "quotapus",
     "rattorney",

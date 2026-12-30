@@ -103,7 +103,7 @@ test("the agents and the command line may propose, only the developer decides", 
   await service.putRecord(SAMPLE_ACCESS.agents, proposal)
   const decision = aDecision(proposal)
 
-  for (const client of ["agents", "cli", "recorder", "reqoncile", "marvin"] as const) {
+  for (const client of ["agents", "cli", "recorder", "reqoncile", "reader"] as const) {
     await assert.rejects(
       () => service.putRecord(SAMPLE_ACCESS[client], decision),
       (error: unknown) => error instanceof RecordsForbiddenError,

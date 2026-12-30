@@ -288,7 +288,7 @@ function toast(msg, isError) {
 }
 function curSystem() { return report.systems.find(s => s.id === selectedSystemId) || report.systems[0] || null; }
 
-const BRAND_MARK_ALIAS = { simon_ide: "simon-workbench", "alignment-cockpit": "reqcoon", agentic_ide_adapter_interface: "ide-adapter", taskcbara: "taskybara" };
+const BRAND_MARK_ALIAS = { "alignment-cockpit": "reqcoon", agentic_ide_adapter_interface: "ide-adapter", taskcbara: "taskybara" };
 function resolveBrandSlug(id) { return BRAND_MARK_ALIAS[id] || id; }
 function systemDisplayName(sysOrId) {
   if (!sysOrId) return "";

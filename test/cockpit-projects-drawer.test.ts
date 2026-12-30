@@ -45,9 +45,9 @@ test("the projects drawer hangs from the top edge and docks the rizzstructions r
     assert.match(html, /\.top-bar \{[^}]*z-index: 90/)
     assert.match(html, /--top-bar-h/)
 
-    // Domain chips keep accessible target sizing (28px desktop/IDE pane, 44px on coarse touch pointers in core.css).
+    // Domain chips keep accessible target sizing (28px desktop/IDE pane, 44px on coarse touch pointers in projects/reqcoon.css).
     assert.match(html, /\.lc-domain-chip \{[^}]*min-height: 28px;/)
-    const coarseMedia = html.match(/@media \(pointer: coarse\) \{([\s\S]*?)\n\}/)?.[1] ?? ""
+    const coarseMedia = Array.from(html.matchAll(/@media \(pointer: coarse\) \{([\s\S]*?)\n\}/g), (m) => m[1]).join("\n")
     assert.match(coarseMedia, /\.lc-domain-chip[^{}]*\{[^}]*min-height: 44px;[^}]*min-width: 44px;/)
 
     // The client script still compiles: a stray backtick would kill the page.

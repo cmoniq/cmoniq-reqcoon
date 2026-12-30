@@ -3,7 +3,7 @@
   "name": "io.github.cmoniq/reqcoon",
   "title": "reqcoon (Cmoniq)",
   "description": "Local-first requirement traceability and drift detection",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "websiteUrl": "https://cmoniq.eu/#tool-reqcoon",
   "icons": [
     {
@@ -29,7 +29,7 @@
     {
       "registryType": "npm",
       "identifier": "@cmoniq/cmoniq-reqcoon",
-      "version": "0.10.0",
+      "version": "0.10.1",
       "transport": {
         "type": "stdio"
       },

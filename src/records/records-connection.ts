@@ -56,7 +56,7 @@ export interface RecordsConnectionOptions {
 /**
  * The accesses of the clients: the file of one client, or the directory of them all.
  *
- * A client that is given a file of its own — the bridge of Marvin on the board, which
+ * A client that is given a file of its own — such as a remote read-only bridge that
  * may not see the accesses of the others — reads that file alone.
  */
 function loadAccesses(options: RecordsConnectionOptions): RecordsAccessRegistry | undefined {

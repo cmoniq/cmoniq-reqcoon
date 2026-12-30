@@ -24,6 +24,7 @@ import { SCRIPT_NODE_DETAIL_ARTEFACTS } from "./node-detail-artefacts.js"
 import { SCRIPT_NODE_DETAIL } from "./node-detail.js"
 import { SCRIPT_OVERHEAD_PROJECTOR } from "./overhead-projector.js"
 import { SCRIPT_OVERVIEW } from "./overview.js"
+import { SCRIPT_PALETTE_ACTIONS } from "./palette-actions.js"
 import { SCRIPT_PANELS } from "./panels.js"
 import { SCRIPT_PROJECT_STRIP } from "./project-strip.js"
 import { SCRIPT_PROPOSALS } from "./proposals.js"
@@ -79,6 +80,7 @@ export function pageScript(
     SCRIPT_OVERVIEW,
     SCRIPT_INFO_DIALOG,
     SCRIPT_DEEP_LINK,
+    SCRIPT_PALETTE_ACTIONS,
     SCRIPT_COCKPIT_SWITCHER,
     SCRIPT_VIEW,
   ].join("")

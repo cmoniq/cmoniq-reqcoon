@@ -22,10 +22,10 @@ import { sampleAccess } from "./records-samples.js"
  * name a node of another project, and nothing is taken out of it.
  */
 
-/** The node of the project of Marvin. */
+/** The node of the project of scoped reader. */
 const OWN_NODE = "SRQ-REQ-001"
 
-/** The node of the project Marvin may not read. */
+/** The node of the project scoped reader may not read. */
 const FOREIGN_NODE = "SRQ-OTHER-002"
 
 /** A system version with the given nodes. */
@@ -107,7 +107,7 @@ const OWN_REVIEW = humanReviewOf("reqcoon", OWN_NODE)
 const WRITER = sampleAccess("recorder")
 const REQUERCIBLE = sampleAccess("reqoncile")
 const DEVELOPER = sampleAccess("developer")
-const MARVIN = sampleAccess("marvin", ["reqcoon"])
+const SCOPED_READER = sampleAccess("reader", ["reqcoon"])
 
 /** Start the service with the records of the test. */
 async function startService(): Promise<{ url: string; close: () => Promise<void> }> {
@@ -121,7 +121,7 @@ async function startService(): Promise<{ url: string; close: () => Promise<void>
   await service.putRecord(DEVELOPER, OWN_REVIEW)
   const server = await startRecordsHttpService({
     service,
-    accesses: recordsAccessRegistry([WRITER, REQUERCIBLE, DEVELOPER, MARVIN]),
+    accesses: recordsAccessRegistry([WRITER, REQUERCIBLE, DEVELOPER, SCOPED_READER]),
   })
   return { url: server.url, close: () => server.close() }
 }
@@ -147,8 +147,8 @@ async function readRecord(
 test("a record of another project is answered exactly as a record that does not exist", async () => {
   const { url, close } = await startService()
   try {
-    const missing = await readRecord(url, MARVIN.token, "there-is-no-such-record")
-    const hidden = await readRecord(url, MARVIN.token, FOREIGN_VERSION.id)
+    const missing = await readRecord(url, SCOPED_READER.token, "there-is-no-such-record")
+    const hidden = await readRecord(url, SCOPED_READER.token, FOREIGN_VERSION.id)
     assert.equal(hidden.status, missing.status)
     assert.deepEqual(hidden.body, missing.body)
     assert.equal(missing.status, 404)
@@ -160,7 +160,7 @@ test("a record of another project is answered exactly as a record that does not 
 test("an allowed snapshot is whole, with the nodes of another project in it", async () => {
   const { url, close } = await startService()
   try {
-    const { status, body } = await readRecord(url, MARVIN.token, OWN_VERSION.id)
+    const { status, body } = await readRecord(url, SCOPED_READER.token, OWN_VERSION.id)
     assert.equal(status, 200)
     const record = body.value as RecordsSystemVersionRecord
     const ids = record.snapshot?.nodes.map((node) => node.id) ?? []
@@ -175,7 +175,7 @@ test("an allowed snapshot is whole, with the nodes of another project in it", as
 test("an allowed audit report is whole, with the nodes of another project in it", async () => {
   const { url, close } = await startService()
   try {
-    const { status, body } = await readRecord(url, MARVIN.token, OWN_AUDIT.id)
+    const { status, body } = await readRecord(url, SCOPED_READER.token, OWN_AUDIT.id)
     assert.equal(status, 200)
     const record = body.value as RecordsAuditReportRecord
     assert.deepEqual(
@@ -190,12 +190,12 @@ test("an allowed audit report is whole, with the nodes of another project in it"
 test("a record about a node of another project is readable, because it belongs to the project", async () => {
   const { url, close } = await startService()
   try {
-    const audit = await readRecord(url, MARVIN.token, FOREIGN_AUDIT.id)
+    const audit = await readRecord(url, SCOPED_READER.token, FOREIGN_AUDIT.id)
     assert.equal(audit.status, 200)
     const report = audit.body.value as RecordsAuditReportRecord
     assert.equal(report.startNode, FOREIGN_NODE)
 
-    const review = await readRecord(url, MARVIN.token, FOREIGN_REVIEW.id)
+    const review = await readRecord(url, SCOPED_READER.token, FOREIGN_REVIEW.id)
     assert.equal(review.status, 200)
     const record = review.body.value as RecordsHumanAlignmentReviewRecord
     assert.equal(record.srq, FOREIGN_NODE)
@@ -210,7 +210,7 @@ test("the list of a client with a project scope holds nothing of the other proje
     const response = await fetch(`${url}/records/listRecords`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${MARVIN.token}`,
+        Authorization: `Bearer ${SCOPED_READER.token}`,
         [RECORDS_VERSION_HEADER]: String(RECORDS_PROTOCOL_VERSION),
         "Content-Type": "application/json",
       },

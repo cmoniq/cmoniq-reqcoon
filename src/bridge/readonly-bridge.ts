@@ -1,5 +1,5 @@
 /**
- * The read-only bridge of Marvin.
+ * The strictly read-only bridge of reqcoon.
  *
  * The bridge answers from the records of the service of reqcoon and from nowhere else: a
  * project that is not on the allowlist never gets into an answer.

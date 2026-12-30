@@ -45,12 +45,12 @@ describe("semantic [scope], multi-directory [paths], and docs_url", () => {
         "| SRQ-IDE-001 | Read allowlist only | Check deny | UC-MAR-028 | proposed |\n",
       )
 
-      const marvinToml = join(tmp, "marvin.json")
-      writeConfig(marvinToml, {
+      const mapleToml = join(tmp, "maple.json")
+      writeConfig(mapleToml, {
         system: {
-          id: "marvin",
-          name: "Marvin",
-          docs_url: "https://docs.example.test/marvin",
+          id: "maple",
+          name: "Maple",
+          docs_url: "https://docs.example.test/maple",
           root: "."
         },
         paths: {
@@ -83,24 +83,24 @@ describe("semantic [scope], multi-directory [paths], and docs_url", () => {
         }
       })
 
-      const marvinManifest = loadSystemManifest(marvinToml)
-      assert.equal(marvinManifest.docsUrl, "https://docs.example.test/marvin")
-      const marvin = evaluateSystem(marvinManifest)
-      assert.equal(marvin.docsUrl, "https://docs.example.test/marvin")
-      assert.deepEqual(marvin.prqs.map((p) => p.id), ["PRQ-PLT-001"])
-      assert.deepEqual(marvin.prqs[0]!.epics.map((e) => e.id), ["EPI-PLT-009"])
-      assert.deepEqual(marvin.prqs[0]!.epics[0]!.ucs.map((u) => u.id), ["UC-MAR-028", "UC-PLT-016"])
-      assert.deepEqual(marvin.srqs.map((s) => s.id).sort(), ["SRQ-AST-001", "SRQ-IDE-001", "SRQ-PLT-002"])
-      assert.equal(marvin.findings.filter((f) => f.kind === "unknown-uc").length, 0)
+      const mapleManifest = loadSystemManifest(mapleToml)
+      assert.equal(mapleManifest.docsUrl, "https://docs.example.test/maple")
+      const maple = evaluateSystem(mapleManifest)
+      assert.equal(maple.docsUrl, "https://docs.example.test/maple")
+      assert.deepEqual(maple.prqs.map((p) => p.id), ["PRQ-PLT-001"])
+      assert.deepEqual(maple.prqs[0]!.epics.map((e) => e.id), ["EPI-PLT-009"])
+      assert.deepEqual(maple.prqs[0]!.epics[0]!.ucs.map((u) => u.id), ["UC-MAR-028", "UC-PLT-016"])
+      assert.deepEqual(maple.srqs.map((s) => s.id).sort(), ["SRQ-AST-001", "SRQ-IDE-001", "SRQ-PLT-002"])
+      assert.equal(maple.findings.filter((f) => f.kind === "unknown-uc").length, 0)
 
       const board = evaluateSystem(loadSystemManifest(boardToml))
       assert.deepEqual(board.prqs.flatMap((p) => p.epics.map((e) => e.id)), ["EPI-PLT-001"])
       assert.deepEqual(board.srqs.map((s) => s.id).sort(), ["SRQ-PLT-001", "SRQ-PLT-002"])
       assert.equal(board.findings.filter((f) => f.kind === "unknown-uc").length, 0)
 
-      const ws = evaluateWorkspace(tmp, [boardToml, marvinToml])
+      const ws = evaluateWorkspace(tmp, [boardToml, mapleToml])
       const html = renderCockpitHtml(ws)
-      assert.ok(html.includes("https://docs.example.test/marvin"))
+      assert.ok(html.includes("https://docs.example.test/maple"))
       assert.ok(html.includes("docs-link"))
     } finally {
       rmSync(tmp, { recursive: true, force: true })

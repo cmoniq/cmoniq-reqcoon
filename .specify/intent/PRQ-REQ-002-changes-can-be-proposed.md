@@ -25,7 +25,7 @@ developer and agents can propose changes. **Only the developer can accept them.*
 an agent does not interrupt the developer, can be ignored, and blocks nothing.
 
 **Not in scope:** the work on an accepted change (`rattorney`); bringing it to `main` and publishing
-it (simon-workbench).
+it (the workspace release pipeline).
 
 ## Success evidence
 

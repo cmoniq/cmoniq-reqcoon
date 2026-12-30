@@ -2,6 +2,23 @@
 
 All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
+## 0.10.1 - 2026-12-30
+
+### Changed
+
+- Require `@cmoniq/cmoniq-rizzler` `^0.8.0`.
+
+### Fixed
+
+- Remove failed atomic temporary files and sweep orphaned snapshot temp files left behind by dead processes in offline mode.
+- Fix vision-linked use-case column layout, version chip sizing, and empty-project tier header reset in `reqcoon ui`.
+- Compare requirement table rows by ID in the requirement wording check.
+- Report concrete skill drift causes and non-looping remediation steps in `reqcoon doctor`.
+
+### Documentation
+
+- Document offline-mode atomic temporary-file orphan cleanup.
+
 ## 0.10.0 - 2026-12-28
 
 ### Added

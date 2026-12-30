@@ -140,24 +140,24 @@ test("the command line knows the command of the records of a landing", async () 
 
 test("the rules name the system, the workspace, the projects and the auditor", () => {
   const repo = makeRepo({
-    system: "simon-workbench",
+    system: "my-workspace",
     workspace: ".",
-    projects: ["simon-workbench", "reqcoon"],
+    projects: ["my-workspace", "reqcoon"],
     automatic_audits: "on",
     auditor: "08_devOps_projects/reqoncile/dist/src/cli.js",
   })
   const rules = readLandingRecordsRules(repo)
   assert.ok(rules)
-  assert.equal(rules.system, "simon-workbench")
+  assert.equal(rules.system, "my-workspace")
   assert.equal(rules.workspace, ".")
-  assert.deepEqual([...rules.projects], ["simon-workbench", "reqcoon"])
+  assert.deepEqual([...rules.projects], ["my-workspace", "reqcoon"])
   assert.equal(rules.automaticAudits, true)
   assert.equal(rules.auditor, "08_devOps_projects/reqoncile/dist/src/cli.js")
 })
 
 test("the audits are off unless the rules say on", () => {
   const repo = makeRepo({
-    system: "simon-workbench",
+    system: "my-workspace",
     workspace: ".",
     projects: [],
     automatic_audits: "off",
@@ -183,8 +183,8 @@ test("rules with projects that are no list are a refusal that names the file", (
 
 describe("the records of a landing (SRQ-HRN-111)", () => {
   test("SRQ-REQ-080 keeps a snapshot in the workspace when no service is configured", async t => {
-    const { root, commit } = makeLandedRepo("simon-workbench", {
-      system: "simon-workbench", workspace: ".", projects: [], automatic_audits: "off", auditor: "auditor.mjs",
+    const { root, commit } = makeLandedRepo("my-workspace", {
+      system: "my-workspace", workspace: ".", projects: [], automatic_audits: "off", auditor: "auditor.mjs",
     })
     t.after(() => rmSync(root, { recursive: true, force: true }))
     const before = process.env.REQCOON_RECORDS_URL
@@ -203,8 +203,8 @@ describe("the records of a landing (SRQ-HRN-111)", () => {
   })
 
   test("a landing stores the snapshot of exactly the landed commit", async () => {
-    const { root, commit } = makeLandedRepo("simon-workbench", {
-      system: "simon-workbench",
+    const { root, commit } = makeLandedRepo("my-workspace", {
+      system: "my-workspace",
       workspace: ".",
       projects: [],
       automatic_audits: "off",
@@ -228,7 +228,7 @@ describe("the records of a landing (SRQ-HRN-111)", () => {
       assert.equal(delivery.outcome, "stored")
       const record = delivery.record as unknown as { kind: string; system: string; commits: { commit: string }[] }
       assert.equal(record.kind, "system-version")
-      assert.equal(record.system, "simon-workbench")
+      assert.equal(record.system, "my-workspace")
       assert.equal(record.commits[0]?.commit, commit)
     } finally {
       if (before === undefined) delete process.env[RECORDS_ACCESS_DIRECTORY_ENV]
@@ -238,16 +238,16 @@ describe("the records of a landing (SRQ-HRN-111)", () => {
   })
 
   test("SRQ-HRN-111: the audits run in one serialized workspace-wide pass regardless of project count", async () => {
-    const { root } = makeLandedRepo("simon-workbench", {
-      system: "simon-workbench",
+    const { root } = makeLandedRepo("my-workspace", {
+      system: "my-workspace",
       workspace: ".",
-      projects: ["simon-workbench", "reqcoon", "rattorney"],
+      projects: ["my-workspace", "reqcoon", "rattorney"],
       automatic_audits: "on",
       auditor: "auditor.mjs",
     })
     const log = join(root, "the-audits.log")
     makeAuditor(root, log)
-    const rules = rulesOf(root, "simon-workbench", "auditor.mjs", ["simon-workbench", "reqcoon", "rattorney"])
+    const rules = rulesOf(root, "my-workspace", "auditor.mjs", ["my-workspace", "reqcoon", "rattorney"])
     const started = startLandingAudits(rules, root, "the-base", "the-commit")
     assert.equal(started, 1)
     const calls = await waitForAudits(log, 1)
@@ -268,10 +268,10 @@ describe("the records of a landing (SRQ-HRN-111)", () => {
   })
 
   test("SRQ-HRN-111: overlapping landings coalesce into one serialized follow-up pass", async () => {
-    const { root } = makeLandedRepo("simon-workbench", {
-      system: "simon-workbench",
+    const { root } = makeLandedRepo("my-workspace", {
+      system: "my-workspace",
       workspace: ".",
-      projects: ["simon-workbench", "reqcoon"],
+      projects: ["my-workspace", "reqcoon"],
       automatic_audits: "on",
       auditor: "auditor-slow.mjs",
     })
@@ -293,7 +293,7 @@ describe("the records of a landing (SRQ-HRN-111)", () => {
     const prevLog = process.env.COALESCE_LOG
     process.env.COALESCE_LOG = log
     try {
-      const rules = rulesOf(root, "simon-workbench", "auditor-slow.mjs", ["simon-workbench", "reqcoon"])
+      const rules = rulesOf(root, "my-workspace", "auditor-slow.mjs", ["my-workspace", "reqcoon"])
       const first = scheduleLandingAudits(rules, root, "sha-0", "sha-1")
       assert.deepEqual(first, { status: "started", spawned: 1 })
       // Wait until pass 1 has actually started running so pass 2 & 3 queue behind it.
@@ -323,8 +323,8 @@ describe("the records of a landing (SRQ-HRN-111)", () => {
   })
 
   test("storeLandingSnapshots reads existing snapshots as recorder when only a single-client recorder access file is configured", async (t) => {
-    const { root, commit: initialCommit } = makeLandedRepo("simon-workbench", {
-      system: "simon-workbench", workspace: ".", projects: ["simon-workbench", "alpha", "beta"],
+    const { root, commit: initialCommit } = makeLandedRepo("my-workspace", {
+      system: "my-workspace", workspace: ".", projects: ["my-workspace", "alpha", "beta"],
       automatic_audits: "off", auditor: "auditor.mjs",
     })
     t.after(() => rmSync(root, { recursive: true, force: true }))
@@ -355,9 +355,9 @@ describe("the records of a landing (SRQ-HRN-111)", () => {
       const rules = readLandingRecordsRules(root)
       assert.ok(rules)
       const seed = await storeLandingSnapshots(rules, root, initialCommit, baseCommit, { url: records.url })
-      assert.deepEqual([...seed.projects], ["simon-workbench", "alpha", "beta"])
+      assert.deepEqual([...seed.projects], ["my-workspace", "alpha", "beta"])
       const next = await storeLandingSnapshots(rules, root, baseCommit, landedCommit, { url: records.url })
-      assert.deepEqual([...next.projects], ["simon-workbench", "alpha"])
+      assert.deepEqual([...next.projects], ["my-workspace", "alpha"])
     } finally {
       if (prevDir === undefined) delete process.env[RECORDS_ACCESS_DIRECTORY_ENV]
       else process.env[RECORDS_ACCESS_DIRECTORY_ENV] = prevDir
@@ -368,8 +368,8 @@ describe("the records of a landing (SRQ-HRN-111)", () => {
   })
 
   test("re-sending an already stored system version with termsHash does not break a landing", async (t) => {
-    const { root, commit } = makeLandedRepo("simon-workbench", {
-      system: "simon-workbench",
+    const { root, commit } = makeLandedRepo("my-workspace", {
+      system: "my-workspace",
       workspace: ".",
       projects: [],
       automatic_audits: "off",
@@ -378,8 +378,8 @@ describe("the records of a landing (SRQ-HRN-111)", () => {
     t.after(() => rmSync(root, { recursive: true, force: true }))
     // Point manifest root to repository root so buildSystemVersionSnapshot reads .specify/system-requirements/harness.md.
     writeFileSync(
-      join(root, ".reqcoon", "projects", "simon-workbench.json"),
-      JSON.stringify({ system: { id: "simon-workbench", root: "../.." } }, null, 2),
+      join(root, ".reqcoon", "projects", "my-workspace.json"),
+      JSON.stringify({ system: { id: "my-workspace", root: "../.." } }, null, 2),
     )
     writeFileSync(
       join(root, ".specify", "system-requirements", "harness.md"),
@@ -405,9 +405,9 @@ describe("the records of a landing (SRQ-HRN-111)", () => {
 
     // Pre-populate the service with the legacy snapshot (same commit, without termsHash on its nodes).
     const fresh = buildSystemVersionSnapshot({
-      system: "simon-workbench",
+      system: "my-workspace",
       repositories: [{ name: "the project", path: root, commit: landedCommit }],
-      manifestPath: ".reqcoon/projects/simon-workbench.json",
+      manifestPath: ".reqcoon/projects/my-workspace.json",
     })
     const freshReq = fresh.snapshot?.nodes.find((node) => node.id === "SRQ-HRN-001")
     assert.ok(freshReq && typeof freshReq.termsHash === "string", "fresh snapshot must include termsHash on requirement node")
@@ -448,10 +448,10 @@ describe("the records of a landing (SRQ-HRN-111)", () => {
   })
 
   test("the audits do not run when the rules keep them off", async () => {
-    const { root } = makeLandedRepo("simon-workbench", {
-      system: "simon-workbench",
+    const { root } = makeLandedRepo("my-workspace", {
+      system: "my-workspace",
       workspace: ".",
-      projects: ["simon-workbench"],
+      projects: ["my-workspace"],
       automatic_audits: "off",
       auditor: "auditor.mjs",
     })

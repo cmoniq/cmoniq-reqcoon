@@ -1,10 +1,10 @@
 /**
  * Canonical Ligne Claire design-system stylesheets shipped with reqcoon.
  *
- * `tokens.css`, `core.css`, `components.css`, and `lockups.css` are exact copies
- * synced from `05_documentation/00_site/static/`. All visual surfaces, contours,
- * typography, shadows, and tones live in those stylesheets; reqcoon's own style
- * modules hold only layout, positioning, and responsive geometry.
+ * `tokens.css`, `core.css`, `components.css`, `reqcoon.css` (from `projects/reqcoon.css`), and
+ * `lockups.css` are exact copies synced from `05_documentation/00_site/static/`. All visual surfaces,
+ * contours, typography, shadows, and tones live in those stylesheets; reqcoon's own style modules
+ * hold only layout, positioning, and responsive geometry.
  */
 import { existsSync, readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
@@ -26,5 +26,6 @@ export const TOKENS_CSS = `/* TOKEN TABLE START */\n${readShared("tokens.css")}\
 export const SHARED_STYLES_CSS = `/* SHARED DESIGN SYSTEM START */\n${[
   readShared("core.css"),
   readShared("components.css"),
+  readShared("reqcoon.css"),
   readShared("lockups.css"),
 ].join("\n")}\n/* SHARED DESIGN SYSTEM END */\n`

@@ -29,38 +29,36 @@ function withAllowProjectsEnv(value: string | undefined, run: () => void): void 
 
 test("the allowlist of the caller wins over the environment and over the default", () => {
   withAllowProjectsEnv("board", () => {
-    const allowed = resolveAllowedProjectSet(["marvin", "rattorney"])
-    assert.deepEqual([...allowed].sort(), ["marvin", "rattorney"])
+    const allowed = resolveAllowedProjectSet(["maple", "rattorney"])
+    assert.deepEqual([...allowed].sort(), ["maple", "rattorney"])
   })
 })
 
 test("the environment names the projects when the caller names none", () => {
-  withAllowProjectsEnv("marvin, board", () => {
+  withAllowProjectsEnv("maple, board", () => {
     const allowed = resolveAllowedProjectSet()
-    assert.deepEqual([...allowed].sort(), ["board", "marvin"])
+    assert.deepEqual([...allowed].sort(), ["board", "maple"])
   })
 })
 
 test("a blank segment of the environment names no project and is dropped", () => {
-  withAllowProjectsEnv("marvin,,board", () => {
+  withAllowProjectsEnv("maple,,board", () => {
     const allowed = resolveAllowedProjectSet()
-    assert.deepEqual([...allowed].sort(), ["board", "marvin"])
+    assert.deepEqual([...allowed].sort(), ["board", "maple"])
   })
 })
 
-test("without a list the default allowlist serves the personal projects", () => {
+test("without a list the default allowlist fails closed and serves no project implicitly", () => {
   withAllowProjectsEnv(undefined, () => {
     const allowed = resolveAllowedProjectSet()
-    assert.ok(allowed.has("marvin"))
-    assert.ok(allowed.has("board"))
-    assert.ok(allowed.size > 1)
+    assert.equal(allowed.size, 0)
   })
 })
 
 test("a blank project id of the allowlist of the caller is refused, not dropped", () => {
   withAllowProjectsEnv(undefined, () => {
     assert.throws(
-      () => resolveAllowedProjectSet(["marvin", " ", "board"]),
+      () => resolveAllowedProjectSet(["maple", " ", "board"]),
       (error: unknown) => {
         assert.ok(error instanceof BridgeAccessError)
         assert.equal(error.code, "INVALID_ARGUMENT")
