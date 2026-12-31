@@ -52,7 +52,7 @@ function makeLocalWorkspace(): { root: string; commit: string } {
   return { root, commit }
 }
 
-describe("reqcoon-records test --status and landing record_test_reports", () => {
+describe("reqcoon-records test --status and landing record_test_reports (WF-REQ-10)", () => {
   it("records a pre-computed test verdict locally without re-running manifest.tests.command", async () => {
     const { root, commit } = makeLocalWorkspace()
     try {

@@ -86,7 +86,7 @@ function createProjectFixture(options: {
   }
 }
 
-test("TST-REQ-007: shows map connections and libraries with place (including uninstalled tools) alongside manifest-only deps", () => {
+test("TST-REQ-007: shows map connections and libraries with place (including uninstalled tools) alongside manifest-only deps (WF-REQ-08)", () => {
   const fx = createProjectFixture({
     id: "taskybara",
     prefix: "TKB",

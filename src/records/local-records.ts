@@ -120,7 +120,12 @@ export async function readLocalRecords(
     for (const record of records) merged.set(record.id, record)
     // The cache lies on top: a record that waited for a service is newer than the one
     // the service gave us before it went.
-    for (const record of readCachedRecords(cache)) merged.set(record.id, record)
+    // A system version of the cache may come without its snapshot: the local one stays.
+    for (const record of readCachedRecords(cache)) {
+      const local = merged.get(record.id)
+      const snapshot = local?.kind === "system-version" ? local.snapshot : undefined
+      merged.set(record.id, record.kind === "system-version" && snapshot ? { snapshot, ...record } : record)
+    }
     const all = [...merged.values()]
     if (all.length === 0) {
       return unavailableRecords(

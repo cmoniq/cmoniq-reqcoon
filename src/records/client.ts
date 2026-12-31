@@ -20,7 +20,8 @@ import {
 import type { RecordsIssue } from "./errors.js"
 import { RECORDS_VERSION_HEADER } from "./http-service.js"
 import type { RecordsHealth, RecordsPage } from "./store.js"
-import type { RecordsListRequest, RecordsPutResult, RecordsServiceVersion } from "./service.js"
+import type { RecordsListRequest } from "./list-request.js"
+import type { RecordsPutResult, RecordsServiceVersion } from "./service.js"
 import {
   benchmarkListRequest,
   matchesBenchmarkRequest,

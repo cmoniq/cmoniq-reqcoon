@@ -34,7 +34,7 @@ function aToken(): string {
   return makeRecordsToken()
 }
 
-test("a directory that is not there is refused", () => {
+test("a directory that is not there is refused (WF-REQ-09)", () => {
   const missing = join(newDirectory(), "not-there")
   assert.throws(() => loadRecordsAccessDirectory(missing), RecordsAccessConfigError)
 })

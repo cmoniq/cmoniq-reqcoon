@@ -56,7 +56,7 @@ function makeToolRepo(packageVersion = "0.4.0"): { readonly path: string; readon
   return { path, commit }
 }
 
-test("buildSystemVersionSnapshot captures committed packageName and packageVersion without changing identity", () => {
+test("buildSystemVersionSnapshot captures committed packageName and packageVersion without changing identity (WF-REQ-10)", () => {
   const repo = makeToolRepo("0.4.0")
   try {
     const first = buildSystemVersionSnapshot({

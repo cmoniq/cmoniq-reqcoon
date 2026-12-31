@@ -8,18 +8,34 @@ export const SCRIPT_WINDOW_CONTROLS = `/**
  * The controls of a window belong to that window: a second window of another
  * entity must never answer for them.
  */
+function resolveJumpSystem(fallbackSys, projectId) {
+  if (!projectId || (fallbackSys && fallbackSys.id === projectId)) return fallbackSys;
+  const found = (report && report.systems || []).find(x => x.id === projectId);
+  return found || fallbackSys;
+}
+
 function wireWindowActions(el, sys, win) {
   el.querySelectorAll("[data-jump-srq]").forEach(node => node.addEventListener("click", () => {
-    openEntityWindow("SRQ", sys, node.dataset.jumpSrq, false);
+    openEntityWindow("SRQ", resolveJumpSystem(sys, node.dataset.jumpProject), node.dataset.jumpSrq, false);
   }));
   el.querySelectorAll("[data-jump-uc]").forEach(node => node.addEventListener("click", () => {
-    openEntityWindow("UC", sys, node.dataset.jumpUc, false);
+    openEntityWindow("UC", resolveJumpSystem(sys, node.dataset.jumpProject), node.dataset.jumpUc, false);
   }));
   el.querySelectorAll("[data-jump-prq]").forEach(node => node.addEventListener("click", () => {
-    openEntityWindow("PRQ", sys, node.dataset.jumpPrq, false);
+    openEntityWindow("PRQ", resolveJumpSystem(sys, node.dataset.jumpProject), node.dataset.jumpPrq, false);
   }));
   el.querySelectorAll("[data-jump-workflow]").forEach(node => node.addEventListener("click", () => {
-    openEntityWindow("WF", sys, node.dataset.jumpWorkflow, false);
+    openEntityWindow("WF", resolveJumpSystem(sys, node.dataset.jumpWorkflowProject), node.dataset.jumpWorkflow, false);
+  }));
+  el.querySelectorAll("[data-show-workflow-map]").forEach(node => node.addEventListener("click", () => {
+    if (typeof openSystemMapForWorkflow === "function") {
+      openSystemMapForWorkflow(
+        node.dataset.mapSys || (sys && sys.id) || "",
+        node.dataset.showWorkflowMap || "",
+        node.dataset.mapView || "",
+        node.dataset.mapHasConn === "1",
+      );
+    }
   }));
   el.querySelectorAll("[data-jump-file]").forEach(node => node.addEventListener("click", () => {
     openEntityWindow(node.dataset.jumpKind || "IMPL", sys, node.dataset.jumpFile, false);

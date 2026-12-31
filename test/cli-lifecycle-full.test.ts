@@ -38,7 +38,7 @@ function run(env: NodeJS.ProcessEnv, args: readonly string[]) {
   return spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8", env })
 }
 
-test("reqcoon init, doctor --json, update, and uninstall --purge obey the 4-command contract", () => {
+test("reqcoon init, doctor --json, update, and uninstall --purge obey the 4-command contract (WF-REQ-13)", () => {
   const machine = makeMachine()
   try {
     const beforeDoctor = run(machine.env, ["doctor", "--ide", "claude-code", "--json"])

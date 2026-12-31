@@ -117,6 +117,18 @@ export interface GeneralWorkflowStepRow {
   readonly next: string
 }
 
+/** Commands, or tools of an MCP server, that start steps of a workflow (`Step commands`, SRQ-REQ-098). */
+export interface WorkflowStepCommand {
+  readonly commands: readonly string[]
+  readonly steps: readonly string[]
+}
+
+/** Steps of a workflow that a step of another workflow names. */
+export interface WorkflowStepReference {
+  readonly workflow: string
+  readonly steps: readonly string[]
+}
+
 /** Union of UI Breadboard and general operational workflow step rows. */
 export type WorkflowStepRow = UiWorkflowStepRow | GeneralWorkflowStepRow
 
@@ -143,6 +155,7 @@ export interface ParsedWorkflowSection {
   readonly proofPaths: readonly string[]
   readonly connections: readonly WorkflowConnectionRef[]
   readonly mapView?: string
+  readonly stepCommands: readonly WorkflowStepCommand[]
   readonly steps: readonly WorkflowStepRow[]
   readonly moments: readonly string[]
   readonly recoveryBranches: readonly string[]
@@ -152,6 +165,8 @@ export interface ParsedWorkflowSection {
 /** Evaluated workflow attached to a `SystemAlignmentReport`. */
 export interface EvaluatedWorkflowNode {
   readonly id: string
+  /** Owning project ID that declares this workflow in `paths.workflows`. */
+  readonly project?: string
   readonly prefix: string
   readonly title: string
   readonly kind: string

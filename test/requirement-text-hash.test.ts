@@ -94,7 +94,7 @@ function withWorkspace(run: (ws: string) => void | Promise<void>): () => Promise
   }
 }
 
-test("the text hash is the id and the wording, whatever the line endings and the outer white space", () => {
+test("the text hash is the id and the wording, whatever the line endings and the outer white space (WF-REQ-05)", () => {
   const hash = hashRequirementText(SRQ_ID, SRQ_WORDING)
   assert.equal(hashRequirementText(SRQ_ID, `  ${SRQ_WORDING}\r\n`), hash)
   assert.notEqual(hashRequirementText(SRQ_ID, `${SRQ_WORDING} Also on Sundays.`), hash)

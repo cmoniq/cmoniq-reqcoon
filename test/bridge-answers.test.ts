@@ -24,7 +24,7 @@ import { auditOf, cedarVersion, emptyWorkspace, MAPLE_COMMIT, mapleVersion, reco
  * Proves TST-REQ-008, TST-REQ-022, TST-REQ-043 — the system requirements whose proof this suite carries.
  */
 
-test("every answer names the version of the project, its time, what is outdated and what is missing", () => {
+test("every answer names the version of the project, its time, what is outdated and what is missing (WF-REQ-05)", () => {
   const ws = emptyWorkspace()
   try {
     const summary = reqcoonProjectSummary({ workspaceRoot: ws, records: recordsOf(), allowProjects: ["maple"] }, "maple")

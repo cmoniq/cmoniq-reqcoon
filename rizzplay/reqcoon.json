@@ -3,7 +3,7 @@
   "tool": "reqcoon",
   "version": "0.1.0",
   "sourceRizzdeck": "rizzdeck/rizzdeck.json",
-  "inputHash": "3187e00f36e18ce43bfc0756c988e1d1dce7c62c2bc14c49b47b75a4e0c52fc9",
+  "inputHash": "79d1ed52cc8e491a41dfd0235cae29e837377268b1386ce37e40ee87f7046577",
   "readOnly": true,
   "skills": [
     {
@@ -68,59 +68,65 @@
         "brief": "Record post-implementation audits with reqcoon session-audit --project <id> --node <ID|path> --result <aligned|drifted> --confidence <0-100> --evidence <text> [--input <file.json|->] [--dry-run] --json; never pass forged nodes or unverified line quotes.",
         "nudge": "Use reqcoon session-audit [--dry-run] --json to report verified interactive post-implementation audits."
       }
+    },
+    {
+      "id": "workflow-house-style",
+      "title": "Workflows House Style",
+      "description": "House style for WORKFLOWS.md files of every kind (ui, agent, dev, ops, cli, custom): start from the job of a person or an agent, write each step as something the actor does and compare it with the real command, place journeys and tool workflows, show a draft before writing, trace tightly, and prove the steps with tagged tests. Use when a workflow (WF-*) or a WORKFLOWS.md file is written, changed or reviewed.",
+      "license": "Apache-2.0",
+      "always": false,
+      "priority": "high",
+      "triggers": [
+        {
+          "pathContains": [
+            "WORKFLOWS.md",
+            "user-workflows.md"
+          ]
+        },
+        {
+          "promptMatches": "\\bWF-[A-Z]{2,4}-[0-9]{2,3}\\b|\\bWORKFLOWS\\.md\\b|\\bpaths\\.workflows\\b|\\b(?:write|draft|author|onboard|review|shape|design)\\s+(?:a\\s+|the\\s+|new\\s+)?(?:user\\s+|agent\\s+|cross-project\\s+)?workflows?\\b"
+        }
+      ],
+      "followUpChecks": [
+        {
+          "commandMatches": "\\breqcoon\\s+workflows\\b[^\\n]*--check"
+        }
+      ],
+      "emphasis": [],
+      "forms": {
+        "full": "# Workflows House Style\n\n## Intro\n\nHouse rules for `WORKFLOWS.md` files (`paths.workflows`) of every kind: `ui`, `agent`, `dev`, `ops`, `cli` and\ncustom.\n\nThe requirements in `.specify/` name no interface. A workflow says how a person or an agent uses the UIs, CLIs, MCP\ntools and hooks to get one job done, so that the interfaces are built for the job and not the other way round.\n\n## 1. Start from the job\n\n- **Start from the job of a person or an agent**, never from an existing screen, route, subcommand list or\n  table. The heading is a verb phrase for that job.\n- **Question the friction before you document it:** what does the actor want to achieve, what is the shortest safe\n  way (`Interaction budget:`), and what shows the success (`Success criterion:`)?\n- **Report an interface that does not fit the job.** Name the gap in the proposal, so that the developer decides\n  whether to change the interface or to accept the flow. Never write down an accident as the intended use.\n- **Agents, operators and developers are actors too.** Write `agent`, `dev`, `ops` and `cli` workflows where the\n  order of the steps, a guardrail or a recovery matters.\n\n## 2. Write steps that are true\n\n- **A step is something the actor does.** What a tool does inside belongs in a step only when the actor has to\n  react to it.\n- **Compare every step with the real thing:** the source or `--help` of the command that the step names, and the\n  skill for the same job. An agent follows a wrong step word for word. When the two disagree, correct the wrong one.\n- **Keep a cell under about 150 characters.** Leave out CSS classes, selectors, function names and lists of\n  internal checks. A longer cell usually holds two steps, or a detail that belongs in a requirement.\n\n| | Action of a step that starts with `demo prepare` |\n|---|---|\n| Wrong | Derive the version, prepend the changelog, and verify all release gates |\n| Right | Run `demo prepare`, then rewrite the new changelog section for outside readers |\n\nThe wrong step retells the inside of the tool and hides what the agent has to do.\n\n## 3. Place and split workflows\n\n- **A journey across several tools** belongs in the `WORKFLOWS.md` of the workspace project. It may trace to\n  projects that the manifest lists in `dependencies[]`; its `Proof:` paths stay inside its own `rootDir`.\n- **A workflow of one tool** belongs in `<tool>/WORKFLOWS.md` and works without the workspace: own traces or\n  declared `dependencies[]`, own proofs, public `@cmoniq/cmoniq-map` connections. Do not copy the journeys of the\n  workspace into the tools.\n- **Generalize before you split.** One workflow serves every entity, channel or payload with the same interaction;\n  put the differences into a short **Variants** table.\n- **Split only for a real boundary:** another kind, surface or trust boundary; the opposite action or urgency\n  (approve by hand, or stop a countdown); another job or another recovery.\n- **Never add a workflow tier to `.specify/`**, and never list `WORKFLOWS.md` in `links[].docs`. Register the file\n  once under `paths.workflows`.\n\n## 4. Draft, approval, file\n\nWithout a review before the code, an agent documents whatever interface it happened to build.\n\n1. **Show the draft first**, marked **Not approved**: the jobs, the budgets, the steps, and every gap in today's\n   interfaces. Do this in the reply, before you write `WORKFLOWS.md` or change an interface.\n2. **Offer options** where a job needs a missing control, too many commands or a new entry in `dependencies[]`.\n3. **Write the file after the approval**, together with its registration (`paths.workflows`, and `paths.design`\n   for `ui`) and with real tagged tests. The check refuses `planned`, `TBD` and `TODO` as a proof.\n4. **Change the workflow together with the behaviour.** A change to a step, a recovery branch or a surface updates\n   the section and its test in the same branch.\n\n## 5. The form\n\n`reqcoon workflows --check` checks the form of every section:\n\n- **Heading:** `## \\`WF-<PREFIX>-NN\\` — <Verb phrase>`. `<PREFIX>` is `system.prefix` of the manifest. `NN` has 2-3\n  digits, is unique in the project and is never used again.\n- **Required bullets:**\n  - `- **Kind:**` `ui`, `agent`, `dev`, `ops`, `cli` or an own kebab-case word\n  - `- **Traces to:**` at least one `UC-*` or `SRQ-*` of the project or of a project in its `dependencies[]`\n  - `- **Actor & surfaces:**` who acts, and where\n  - `- **Trigger:**` the route, command, event or state that starts the workflow\n  - `- **Interaction budget:**` the most clicks, keys or tool calls\n  - `- **Success criterion:**` a result that can be observed\n  - `- **Proof:**` test files in backticks, relative to the project, that contain the `WF-<PREFIX>-NN` tag\n- **Step table** (no literal `|` in a cell):\n  - `ui`: `Step | Place | Affordance (Mouse / Keyboard) | UI State & Feedback | Moment | Next Place`. When\n    `DESIGN.md` has an `Attention & moment budget` table, each `Moment` is `—` or a name from that table, and\n    `DESIGN.md` links back to the workflow file.\n  - Every other kind: `Step | Surface | Action | State & Output | Next`, without a `DESIGN.md`.\n- **`- **Recovery & edge branches:**`** directly below the table: one indented bullet for each refusal, conflict,\n  offline or cancel case, with the step it rejoins or a clean end.\n- **Optional `Connections:` and `Map view:`:** edges of `@cmoniq/cmoniq-map` as `` `<from> -> <to> (<type>)` `` with\n  `hook`, `mcp`, `http`, `cli`, `file`, `git` or `net`. Never write hosts, ports or `place` values.\n- **Optional `Step commands:`:** the commands or MCP tools that start steps, as in\n  `` `git commit`, `demo commit` -> steps 1-2; `mcp__demo__close_task` -> step 3 ``. An agent that starts one gets\n  these steps and the recovery branches word for word. Write the program and the subcommand, without a path or\n  options.\n- **Point instead of repeating:** ``Land as in Steps 2-4 of `WF-DEM-07` ``; a recovery branch names the workflow.\n- **Optional Mermaid `stateDiagram-v2`:** only for flows with real states, such as a countdown, an undo or an\n  approval.\n\n## 6. Traces and proof\n\n- **Trace to a `UC-*` only when the workflow covers all of it**; otherwise name the `SRQ-*` that govern the steps.\n  Every trace too many sends a hint about this workflow to agents who work on something else.\n- **Declare a trace to another project** as `{ \"target\": \"<project>\" }` in `dependencies[]`. On\n  `undeclared-workflow-dependency`, add the entry, or remove a trace that was an accident.\n- **Tag the test, not the file.** Put the `WF-<PREFIX>-NN` tag into the title or the docstring of each test that\n  walks a step or a recovery branch. Test what the actor observes: roles and keyboard for `ui`; exit codes, JSON,\n  refusals and saved state for the others. Policy math stays in unit tests.\n- **Name what no test covers**, at the end of `Proof:`, as in \"No test covers Steps 2-4.\"\n- **Check before you commit:** `reqcoon workflows --project <id> --check`, and without `--project` when a trace\n  crosses projects. It has to report 0 findings. It checks the form and never whether a step is true.\n",
+        "brief": "Show a workflow draft and wait for the approval before you write WORKFLOWS.md. Each step is something the actor does, stays under about 150 characters, and agrees with the source or --help of the command it names and with the skill for the same job. Trace to a UC only when the workflow covers all of it, tag the tests themselves, name untested steps in Proof:, and run reqcoon workflows --project <id> --check.",
+        "nudge": "Workflows: draft first, steps the actor does, compared with the real command, tagged tests, reqcoon workflows --check."
+      }
     }
   ],
   "reminders": [],
   "conditionalInstructions": [
     {
-      "id": "reqcoon-before-mutating-commands",
-      "title": "Confirm approval and dry-run before mutating reqcoon requirements or records",
-      "purpose": "Guards stateful reqcoon mutations (propose, config migrate --apply, reqcoon-records snapshot/version set) before writing requirement drafts, config migrations, or versioned records.",
+      "id": "reqcoon-before-workflows-edit",
+      "title": "Check actor-job framing, approval, and contract before editing WORKFLOWS.md",
+      "purpose": "Guards WORKFLOWS.md edits so agents confirm approval for new intended actor jobs, keep Traces to scoped to local or declared dependencies[], attach real tagged proofs, and run reqcoon workflows --check.",
       "on": [
         "tool.before"
       ],
       "priority": "high",
       "trigger": {
         "when": {
-          "commandMatches": "\\breqcoon\\s+(?:propose\\b|config\\s+migrate\\b[^\\n]*--apply)|\\breqcoon-records\\s+(?:snapshot|version\\s+set)\\b"
+          "pathContains": [
+            "WORKFLOWS.md"
+          ]
         },
-        "followUpAction": "Dry-run config migrate before --apply, confirm requirement wording approval before proposing edits to .specify/, and verify target project/version before mutating reqcoon-records."
+        "followUpAction": "Verify actor-job framing and approval for new intended workflows, keep Traces to tight (local or declared dependencies[]), attach real tagged proof tests (never planned/TBD), and verify with reqcoon workflows --project <id> --check."
       },
       "until": "step-end",
       "forms": {
-        "full": "`reqcoon propose`, `reqcoon config migrate --apply`, and `reqcoon-records snapshot` / `version set` mutate requirement proposals, registry configs, or versioned CouchDB/SQLite records:\n\n- Run `reqcoon config migrate` without `--apply` first to inspect the exact diff.\n- For requirement edits under `.specify/`, show the full draft and obtain explicit approval before applying changes.\n- Verify the target project, branch, and version string before recording a `reqcoon-records` snapshot or version change.",
-        "brief": "Before reqcoon propose, config migrate --apply, or reqcoon-records snapshot/version set: preview without --apply first, follow the draft-and-approve loop for .specify/, and verify target project/version.",
-        "nudge": "Preview reqcoon migrations first and verify approval/version before mutating .specify/ or reqcoon-records."
+        "full": "Before editing any `WORKFLOWS.md` file:\n\n- Get the approval of the developer for a new or reshaped workflow before you write it.\n- Compare each new or changed step with the source or `--help` of the command it names, and with the skill for the same job. A step says what the actor does, in under about 150 characters per cell and without a literal `|`.\n- Keep `Traces to:` to the IDs that govern the steps (own `.specify/`, or projects in `dependencies[]`). Name a `UC-*` only when the workflow covers all of it.\n- Point `Proof:` only to test files that exist, tag the tests themselves with the `WF-<PREFIX>-NN` ID, and name the steps that no test covers. Never write `planned`, `TBD` or `TODO`.\n- After the edit, run `reqcoon workflows --project <id> --check`, and without `--project` when a trace crosses projects.",
+        "brief": "Before editing WORKFLOWS.md: get the approval for a new or reshaped workflow, compare each changed step with the real command and with the skill for the same job, keep Traces to narrow, never write planned/TBD proofs, and run reqcoon workflows --project <id> --check.",
+        "nudge": "Compare each step with the real command, keep traces tight, run reqcoon workflows --check."
       },
       "standaloneFallback": {
-        "skill": "req-house-style",
-        "section": "approve-loop",
-        "callout": "warning"
-      }
-    },
-    {
-      "id": "reqcoon-before-session-audit",
-      "title": "Verify chain on disk and dry-run before storing a session-audit",
-      "purpose": "Guards reqcoon session-audit writes so interactive agents read every connected artefact on disk, preview with --dry-run, and never forge hashes or line citations.",
-      "on": [
-        "tool.before"
-      ],
-      "priority": "high",
-      "trigger": {
-        "when": {
-          "commandMatches": "\\breqcoon\\s+session-audit\\b"
-        },
-        "followUpAction": "Preview with --dry-run --json first, confirm you directly read the connected requirement chain and linked files on disk before recording aligned, and omit nodes/id/kind/schemaVersion from --input."
-      },
-      "until": "step-end",
-      "forms": {
-        "full": "`reqcoon session-audit` stores an immutable `session-audit` stand-in record in `reqcoon`'s records store (`.reqcoon/records.db`, remote service, or offline outbox):\n\n- Preview first with `--dry-run --json` to confirm the resolved start node, computed disk hashes, and optional `systemVersionId`.\n- Record `aligned` only after directly reading the connected requirement chain (`SRQ`, ancestor `UC`/`PRQ`/`VIS`) and every linked implementation, test, doc, and reference file on disk.\n- Do not pass `nodes`, `id`, `kind`, or `schemaVersion` in `--input` — `reqcoon` hashes the connected chain deterministically from disk and refuses fabricated line citations in `codeQuality` or `auditPhases`.",
-        "brief": "Before reqcoon session-audit: preview with --dry-run --json first, inspect the full connected chain on disk before recording aligned, and let reqcoon compute hashes and verify line citations.",
-        "nudge": "Dry-run reqcoon session-audit first and verify all connected files and citations on disk."
-      },
-      "standaloneFallback": {
-        "skill": "record-session-audit",
-        "section": "record-session-audit",
+        "skill": "workflow-house-style",
+        "section": "draft-loop",
         "callout": "important"
       }
     }
@@ -200,6 +206,38 @@
         "nudge": "{{nudgeText}}"
       },
       "digest": "sha256:bc7b2dc75eb4aff49419789137ad67f5963328d9823a2307a15f1159c2b58ec4"
+    },
+    {
+      "id": "workflow-steps",
+      "ref": "reqcoon/workflow-steps",
+      "owner": "reqcoon",
+      "label": "workflow steps",
+      "purpose": "Gives the steps and the recovery branches of a workflow when the agent starts one of its step commands, once per session.",
+      "wireId": "workflow-steps",
+      "on": [
+        "tool.before",
+        "tool.after",
+        "prompt"
+      ],
+      "priority": "high",
+      "cadence": "step",
+      "factKeys": [
+        "lines",
+        "briefText",
+        "nudgeText"
+      ],
+      "factJoin": {
+        "lines": "\n"
+      },
+      "pace": {
+        "perRevision": true
+      },
+      "forms": {
+        "full": "{{lines}}",
+        "brief": "{{briefText}}",
+        "nudge": "{{nudgeText}}"
+      },
+      "digest": "sha256:2cb03401fd2e21d402bfdf3b7538ae39ba49b35b5aec78ff94a4a4355a80d53b"
     }
   ]
 }

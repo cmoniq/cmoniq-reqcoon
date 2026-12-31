@@ -48,7 +48,7 @@ function aReview(srq: string) {
   })
 }
 
-test("the records are read from the local store of the workspace when no service is named", async () => {
+test("the records are read from the local store of the workspace when no service is named (WF-REQ-09)", async () => {
   const workspace = makeWorkspace()
   try {
     const written = await writeRecordsRecord("developer", aReview("SRQ-REQ-080"), {

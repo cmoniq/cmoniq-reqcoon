@@ -17,6 +17,7 @@ import {
   evaluateWorkflowMapLinks,
   type WorkflowMapContext,
 } from "./workflow-map.js"
+import { checkWorkflowSteps, indexWorkflowSteps, type WorkflowStepIndex } from "./workflow-step-commands.js"
 import type { EvaluatedWorkflowNode, ParsedWorkflowSection } from "./workflow-types.js"
 import {
   collectDesignMoments,
@@ -32,10 +33,22 @@ export interface EvaluateWorkflowsInput {
   readonly manifest: SystemManifest
   /** All requirement IDs defined in this project (`VIS`, `PRQ`, `EPI`, `UC`, `SRQ`). */
   readonly definedSpecIds: ReadonlySet<string>
+  /** Optional workspace-wide map from requirement ID to owning project ID for cross-project `Traces to:` validation. */
+  readonly workspaceSpecOwners?: ReadonlyMap<string, string>
+  /** The steps of every workflow of the workspace, for pointers to another project (SRQ-REQ-099). */
+  readonly workspaceWorkflowSteps?: WorkflowStepIndex
   /** Optional pre-built `@cmoniq/cmoniq-map` context shared across a workspace evaluation. */
   readonly mapContext?: WorkflowMapContext
   /** Optional raw machine `ConnectionData` override (used by tests or single-system calls). */
   readonly connectionData?: ConnectionData
+  /** Skip proof-file hashing, DESIGN.md checks, and live map checks in lightweight Requirements-layer runs. */
+  readonly lightweight?: boolean
+}
+
+/** Cross-project workflow lookup maps keyed by target project's `SRQ-*` / `UC-*` IDs. */
+export interface CrossProjectWorkflowIndex {
+  readonly workflowsBySrq: ReadonlyMap<string, readonly EvaluatedWorkflowNode[]>
+  readonly workflowsByUc: ReadonlyMap<string, readonly EvaluatedWorkflowNode[]>
 }
 
 /** Evaluated workflows, findings, and per-UC / per-SRQ reverse indexes. */
@@ -44,22 +57,26 @@ export interface EvaluatedWorkflowsResult {
   readonly findings: readonly AlignmentFinding[]
   readonly workflowsBySrq: ReadonlyMap<string, readonly EvaluatedWorkflowNode[]>
   readonly workflowsByUc: ReadonlyMap<string, readonly EvaluatedWorkflowNode[]>
+  /** Permitted cross-project workflows grouped by target project ID (declared in `manifest.dependencies`). */
+  readonly crossProjectByTarget: ReadonlyMap<string, CrossProjectWorkflowIndex>
 }
 
 /**
  * Evaluate all workflow files declared in `manifest.paths.workflows`.
  *
- * Returns empty results with zero I/O when `manifest.paths.workflows` is empty.
+ * Returns empty results with zero I/O when `manifest.paths.workflows` is empty, and without a finding
+ * per file when the project folder does not exist (the report marks that project as missing).
  */
 export function evaluateSystemWorkflows(input: EvaluateWorkflowsInput): EvaluatedWorkflowsResult {
-  const { manifest, definedSpecIds } = input
+  const { manifest, definedSpecIds, workspaceSpecOwners } = input
   const workflowFiles = manifest.paths.workflows
-  if (!workflowFiles || workflowFiles.length === 0) {
+  if (!workflowFiles || workflowFiles.length === 0 || !existsSync(manifest.rootDir)) {
     return {
       workflows: [],
       findings: [],
       workflowsBySrq: new Map(),
       workflowsByUc: new Map(),
+      crossProjectByTarget: new Map(),
     }
   }
 
@@ -110,7 +127,7 @@ export function evaluateSystemWorkflows(input: EvaluateWorkflowsInput): Evaluate
       })
     }
 
-    if (hasUiSection && existsSync(designRef.absPath)) {
+    if (!input.lightweight && hasUiSection && existsSync(designRef.absPath)) {
       const linkKey = `${designRef.absPath}|${doc.file}`
       if (!checkedDesignBacklink.has(linkKey)) {
         checkedDesignBacklink.add(linkKey)
@@ -126,19 +143,26 @@ export function evaluateSystemWorkflows(input: EvaluateWorkflowsInput): Evaluate
     }
   }
 
-  const needsMapContext = parsedSections.some(
-    ({ section }) => section.connections.length > 0 || section.mapView !== undefined,
-  )
+  const needsMapContext =
+    !input.lightweight &&
+    parsedSections.some(({ section }) => section.connections.length > 0 || section.mapView !== undefined)
   const mapContext = needsMapContext
     ? (input.mapContext ?? createWorkflowMapContext(input.connectionData))
     : undefined
 
+  const knownSteps = input.workspaceWorkflowSteps ?? indexWorkflowSteps(parsedSections.map(({ section }) => section))
+  const declaredDependencyTargets = new Set(manifest.dependencies.map((dep) => dep.target))
   const evaluated: EvaluatedWorkflowNode[] = []
   const workflowsBySrq = new Map<string, EvaluatedWorkflowNode[]>()
   const workflowsByUc = new Map<string, EvaluatedWorkflowNode[]>()
+  const crossProjectAccum = new Map<
+    string,
+    { readonly workflowsBySrq: Map<string, EvaluatedWorkflowNode[]>; readonly workflowsByUc: Map<string, EvaluatedWorkflowNode[]> }
+  >()
 
   for (const { section, docRel, designAbs } of parsedSections) {
     const startFindingsCount = findings.length
+    const permittedCrossTraces: Array<{ readonly reqId: string; readonly targetProject: string }> = []
 
     if (manifest.prefix && section.prefix !== manifest.prefix) {
       findings.push({
@@ -151,18 +175,44 @@ export function evaluateSystemWorkflows(input: EvaluateWorkflowsInput): Evaluate
     }
 
     for (const reqId of section.tracesTo) {
-      if (!definedSpecIds.has(reqId)) {
+      if (definedSpecIds.has(reqId)) continue
+      if (workspaceSpecOwners !== undefined) {
+        const ownerProject = workspaceSpecOwners.get(reqId)
+        if (ownerProject && ownerProject !== manifest.id) {
+          if (declaredDependencyTargets.has(ownerProject)) {
+            permittedCrossTraces.push({ reqId, targetProject: ownerProject })
+          } else {
+            findings.push({
+              severity: "warning",
+              kind: "undeclared-workflow-dependency",
+              nodeId: section.id,
+              path: docRel,
+              message: `${section.id}: Traces to "${reqId}" owned by "${ownerProject}", which is not declared in "${manifest.id}" dependencies (add { "target": "${ownerProject}" } to dependencies or remove the trace)`,
+            })
+          }
+          continue
+        }
         findings.push({
           severity: "warning",
           kind: "unknown-workflow-trace",
           nodeId: section.id,
           path: docRel,
-          message: `${section.id}: Traces to unknown requirement ID "${reqId}" not found in project .specify/`,
+          message: `${section.id}: Traces to unknown requirement ID "${reqId}" not found in workspace .specify/`,
         })
+        continue
       }
+      findings.push({
+        severity: "warning",
+        kind: "unknown-workflow-trace",
+        nodeId: section.id,
+        path: docRel,
+        message: `${section.id}: Traces to unknown requirement ID "${reqId}" not found in project .specify/`,
+      })
     }
 
-    if (section.kind === "ui") {
+    findings.push(...checkWorkflowSteps(section, docRel, knownSteps))
+
+    if (!input.lightweight && section.kind === "ui") {
       const designMoments = getDesignMoments(designAbs)
       if (designMoments !== undefined) {
         const known = [...designMoments].sort().join(", ")
@@ -180,7 +230,9 @@ export function evaluateSystemWorkflows(input: EvaluateWorkflowsInput): Evaluate
       }
     }
 
-    const proofs = validateWorkflowProofs(manifest.rootDir, section, findings)
+    const proofs = input.lightweight
+      ? []
+      : validateWorkflowProofs(manifest.rootDir, section, findings)
     const mapResult = mapContext
       ? evaluateWorkflowMapLinks(section, mapContext, findings)
       : {}
@@ -194,6 +246,7 @@ export function evaluateSystemWorkflows(input: EvaluateWorkflowsInput): Evaluate
 
     const node: EvaluatedWorkflowNode = {
       id: section.id,
+      project: manifest.id,
       prefix: section.prefix,
       title: section.title,
       kind: section.kind,
@@ -220,6 +273,7 @@ export function evaluateSystemWorkflows(input: EvaluateWorkflowsInput): Evaluate
     evaluated.push(node)
 
     for (const reqId of section.tracesTo) {
+      if (!definedSpecIds.has(reqId)) continue
       if (reqId.startsWith("SRQ-")) {
         const list = workflowsBySrq.get(reqId) ?? []
         list.push(node)
@@ -230,7 +284,26 @@ export function evaluateSystemWorkflows(input: EvaluateWorkflowsInput): Evaluate
         workflowsByUc.set(reqId, list)
       }
     }
+
+    for (const { reqId, targetProject } of permittedCrossTraces) {
+      if (!reqId.startsWith("SRQ-") && !reqId.startsWith("UC-")) continue
+      let targetBucket = crossProjectAccum.get(targetProject)
+      if (!targetBucket) {
+        targetBucket = { workflowsBySrq: new Map(), workflowsByUc: new Map() }
+        crossProjectAccum.set(targetProject, targetBucket)
+      }
+      const targetMap = reqId.startsWith("SRQ-") ? targetBucket.workflowsBySrq : targetBucket.workflowsByUc
+      const list = targetMap.get(reqId) ?? []
+      if (!list.some((existing) => existing.id === node.id)) list.push(node)
+      targetMap.set(reqId, list)
+    }
   }
 
-  return { workflows: evaluated, findings, workflowsBySrq, workflowsByUc }
+  return {
+    workflows: evaluated,
+    findings,
+    workflowsBySrq,
+    workflowsByUc,
+    crossProjectByTarget: crossProjectAccum,
+  }
 }

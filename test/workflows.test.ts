@@ -199,7 +199,7 @@ function makeWorkflowWorkspace(options: {
   return { root, projectDir, manifestPath }
 }
 
-describe("multi-kind workflows and cmoniq-map integration (SRQ-REQ-097)", () => {
+describe("multi-kind workflows and cmoniq-map integration (SRQ-REQ-097) (WF-REQ-08)", () => {
   it("parses ui (6-col Breadboard + DESIGN.md) and non-ui (agent, custom 5-col, no DESIGN.md) across multiple files", () => {
     const fx = makeWorkflowWorkspace()
     try {
@@ -258,7 +258,7 @@ describe("multi-kind workflows and cmoniq-map integration (SRQ-REQ-097)", () => 
     }
   })
 
-  it("reports workflow contract violations strictly report-only (prefix, duplicate, kind, trace, moment, proof, DESIGN back-link)", () => {
+  it("WF-HRN-03: reports workflow contract violations strictly report-only (prefix, duplicate, kind, trace, moment, proof, DESIGN back-link)", () => {
     const badUi = [
       "# Bad Workflows",
       "",
@@ -548,6 +548,184 @@ describe("multi-kind workflows and cmoniq-map integration (SRQ-REQ-097)", () => 
       )
     } finally {
       rmSync(fx.root, { recursive: true, force: true })
+    }
+  })
+
+  it("validates cross-project Traces to: strictly via declared dependencies[], preserves --project checks, and wires show/search/impact", () => {
+    const root = mkdtempSync(join(tmpdir(), "reqcoon-wf-xproj-"))
+    try {
+      const hubDir = join(root, "projects", "hub")
+      const targetDir = join(root, "projects", "target")
+      const peerDir = join(root, "projects", "peer")
+      mkdirSync(join(root, ".reqcoon", "projects"), { recursive: true })
+      for (const dir of [hubDir, targetDir, peerDir]) {
+        mkdirSync(join(dir, ".specify", "intent"), { recursive: true })
+        mkdirSync(join(dir, ".specify", "use-cases"), { recursive: true })
+        mkdirSync(join(dir, ".specify", "system-requirements"), { recursive: true })
+        mkdirSync(join(dir, "src"), { recursive: true })
+        mkdirSync(join(dir, "test"), { recursive: true })
+      }
+
+      writeFileSync(join(hubDir, "src", "hub.ts"), "export const hub = true\n")
+      writeFileSync(join(hubDir, "test", "hub.test.ts"), "// WF-HUB-01\nexport const ok = true\n")
+      writeFileSync(join(hubDir, ".specify", "intent", "PRQ-HUB-001.md"), "# PRQ-HUB-001 — Hub orchestration\n")
+      writeFileSync(join(hubDir, ".specify", "use-cases", "UC-HUB-001.md"), "# UC-HUB-001 — Run workspace flow\n**Required by:** PRQ-HUB-001\n")
+      writeFileSync(join(hubDir, ".specify", "system-requirements", "hub.md"), `${SRQ_HEADER}| SRQ-HUB-001 | Hub shall orchestrate target. | Test — test/hub.test.ts | UC-HUB-001 | implemented |\n`)
+
+      writeFileSync(join(targetDir, "src", "target.ts"), "export const target = true\n")
+      writeFileSync(join(targetDir, "test", "target.test.ts"), "export const ok = true\n")
+      writeFileSync(join(targetDir, ".specify", "intent", "PRQ-TRG-001.md"), "# PRQ-TRG-001 — Target service\n")
+      writeFileSync(join(targetDir, ".specify", "use-cases", "UC-TRG-001.md"), "# UC-TRG-001 — Handle target request\n**Required by:** PRQ-TRG-001\n")
+      writeFileSync(
+        join(targetDir, ".specify", "system-requirements", "target.md"),
+        [
+          SRQ_HEADER.trimEnd(),
+          "| SRQ-TRG-001 | Target shall process orchestrated requests. | Test — test/target.test.ts | UC-TRG-001 | implemented |",
+          "| SRQ-TRG-002 | Target shall keep independent status isolated. | Test — test/target.test.ts | UC-TRG-001 | implemented |",
+        ].join("\n") + "\n",
+      )
+
+      writeFileSync(join(peerDir, "src", "peer.ts"), "export const peer = true\n")
+      writeFileSync(join(peerDir, ".specify", "intent", "PRQ-PER-001.md"), "# PRQ-PER-001 — Undeclared peer\n")
+      writeFileSync(join(peerDir, ".specify", "use-cases", "UC-PER-001.md"), "# UC-PER-001 — Peer flow\n**Required by:** PRQ-PER-001\n")
+      writeFileSync(join(peerDir, ".specify", "system-requirements", "peer.md"), `${SRQ_HEADER}| SRQ-PER-001 | Peer shall stay separate. | unit | UC-PER-001 | implemented |\n`)
+
+      const makeHubWf = (traces: string) =>
+        [
+          "# Hub Workflows",
+          "",
+          "## `WF-HUB-01` — Orchestrate target service",
+          "",
+          "- **Kind:** `agent`",
+          `- **Traces to:** ${traces}`,
+          "- **Actor & surfaces:** Agent · CLI",
+          "- **Trigger:** Hub run starts",
+          "- **Interaction budget:** `1` command",
+          "- **Success criterion:** Target updated",
+          "- **Proof:** `test/hub.test.ts` (`WF-HUB-01`)",
+          "",
+          "| Step | Surface | Action | State & Output | Next |",
+          "|---|---|---|---|---|",
+          "| 1 | CLI `hub run` | Dispatch target | Target completes | Done |",
+          "",
+          "- **Recovery & edge branches:**",
+          "  - **Target down:** Exits 2 -> retry.",
+        ].join("\n") + "\n"
+
+      writeFileSync(join(hubDir, "WORKFLOWS.md"), makeHubWf("`UC-HUB-001`, `UC-TRG-001`, `SRQ-TRG-001`"))
+      writeFileSync(
+        join(root, ".reqcoon", "projects", "hub.json"),
+        JSON.stringify(
+          {
+            system: { id: "hub", name: "Hub", prefix: "HUB", mode: "internal", root: "../../projects/hub" },
+            paths: { workflows: "WORKFLOWS.md" },
+            dependencies: [{ target: "target", kind: "other", reason: "Hub orchestrates target" }],
+            coverage: { tracked_impl: ["src"] },
+            links: [{ srq: "SRQ-HUB-001", impl: ["src/hub.ts"], unit_tests: ["test/hub.test.ts"] }],
+          },
+          null,
+          2,
+        ) + "\n",
+      )
+      writeFileSync(
+        join(root, ".reqcoon", "projects", "target.json"),
+        JSON.stringify(
+          {
+            system: { id: "target", name: "Target", prefix: "TRG", mode: "internal", root: "../../projects/target" },
+            coverage: { tracked_impl: ["src"] },
+            links: [
+              { srq: "SRQ-TRG-001", impl: ["src/target.ts"], unit_tests: ["test/target.test.ts"] },
+              { srq: "SRQ-TRG-002", impl: ["src/target.ts"], unit_tests: ["test/target.test.ts"] },
+            ],
+          },
+          null,
+          2,
+        ) + "\n",
+      )
+      writeFileSync(
+        join(root, ".reqcoon", "projects", "peer.json"),
+        JSON.stringify(
+          {
+            system: { id: "peer", name: "Peer", prefix: "PER", mode: "internal", root: "../../projects/peer" },
+            coverage: { tracked_impl: ["src"] },
+            links: [{ srq: "SRQ-PER-001", impl: ["src/peer.ts"] }],
+          },
+          null,
+          2,
+        ) + "\n",
+      )
+      writeFileSync(
+        join(root, ".reqcoon", "workspace.json"),
+        JSON.stringify({ projects: ["projects/hub.json", "projects/target.json", "projects/peer.json"] }, null, 2) + "\n",
+      )
+
+      // 1. Permitted cross-project trace: zero findings, single-owner workflows, reverse attachment on target
+      const ws = evaluateWorkspace(root, undefined, undefined, undefined, { connectionData: makeConnectionData() })
+      const hubSys = ws.systems.find((s) => s.id === "hub")!
+      const targetSys = ws.systems.find((s) => s.id === "target")!
+      assert.equal(hubSys.findings.filter((f) => f.kind.includes("workflow")).length, 0)
+      assert.equal(hubSys.workflows?.length, 1)
+      assert.equal(hubSys.workflows?.[0]!.project, "hub")
+      assert.equal(targetSys.workflows, undefined)
+      const trgSrq1 = targetSys.srqs.find((s) => s.id === "SRQ-TRG-001")!
+      const trgSrq2 = targetSys.srqs.find((s) => s.id === "SRQ-TRG-002")!
+      assert.deepEqual(trgSrq1.workflows, ["WF-HUB-01"])
+      assert.ok(trgSrq1.workflowHash)
+      assert.equal(trgSrq2.workflows, undefined)
+      assert.deepEqual(targetSys.prqs[0]!.directUcs[0]!.workflows, ["WF-HUB-01"])
+
+      // 2. --project filtering preserves workspace cross-project validation
+      const cliFiltered = JSON.parse(
+        execFileSync(process.execPath, [CLI_PATH, "workflows", "--root", root, "--project", "hub", "--check", "--json"], {
+          encoding: "utf8",
+        }),
+      ) as { ok: boolean; findings: unknown[] }
+      assert.equal(cliFiltered.ok, true)
+      assert.equal(cliFiltered.findings.length, 0)
+
+      // 3. Standalone single-project evaluateSystem falls back to local .specify/ only
+      const standalone = evaluateSystem(loadSystemManifest(join(root, ".reqcoon", "projects", "hub.json")), root)
+      assert.ok(standalone.findings.some((f) => f.kind === "unknown-workflow-trace" && f.message.includes("SRQ-TRG-001")))
+
+      // 4. Bidirectional show, search, and impact resolve owning project identity
+      const shownTarget = showRequirements(root, { ids: ["SRQ-TRG-001"], project: "target" })
+      assert.equal(shownTarget.items[0]!.workflows?.[0]!.id, "WF-HUB-01")
+      assert.equal(shownTarget.items[0]!.workflows?.[0]!.project, "hub")
+      assert.match(formatShowText(shownTarget), /WORKFLOWS: \[hub\] WF-HUB-01/)
+
+      const shownWf = showRequirements(root, { ids: ["WF-HUB-01"], chain: true })
+      assert.ok(shownWf.items[0]!.chain?.srqs.some((s) => s.id === "SRQ-TRG-001"))
+      assert.ok(shownWf.items[0]!.chain?.ucs.some((u) => u.id === "UC-TRG-001"))
+
+      const searched = searchRequirements(root, { path: "projects/hub/WORKFLOWS.md" })
+      assert.ok(searched.matches.some((m) => m.id === "WF-HUB-01"))
+      assert.ok(searched.matches.some((m) => m.id === "SRQ-TRG-001" && m.project === "target"))
+
+      const forwardImpact = lookupChangeStart(root, { paths: ["projects/hub/WORKFLOWS.md"], includeGit: false })
+      assert.ok(forwardImpact.affected.some((e) => e.id === "SRQ-TRG-001" && e.project === "target"))
+      assert.ok(forwardImpact.linkedArtefacts.workflows.some((w) => w.id === "WF-HUB-01" && w.project === "hub"))
+
+      const reverseImpact = lookupChangeStart(root, { paths: ["projects/target/src/target.ts"], includeGit: false })
+      assert.ok(reverseImpact.linkedArtefacts.workflows.some((w) => w.id === "WF-HUB-01" && w.project === "hub"))
+
+      // 5. Undeclared cross-project dependency emits undeclared-workflow-dependency; unknown emits unknown-workflow-trace
+      writeFileSync(join(hubDir, "WORKFLOWS.md"), makeHubWf("`UC-HUB-001`, `SRQ-PER-001`, `SRQ-NOPE-999`"))
+      const wsInvalid = evaluateWorkspace(root, undefined, undefined, undefined, { connectionData: makeConnectionData() })
+      const hubInvalid = wsInvalid.systems.find((s) => s.id === "hub")!
+      const peerSys = wsInvalid.systems.find((s) => s.id === "peer")!
+      assert.ok(
+        hubInvalid.findings.some(
+          (f) => f.kind === "undeclared-workflow-dependency" && f.message.includes("peer") && f.message.includes("dependencies"),
+        ),
+      )
+      assert.ok(hubInvalid.findings.some((f) => f.kind === "unknown-workflow-trace" && f.message.includes("SRQ-NOPE-999")))
+      assert.equal(peerSys.srqs[0]!.workflows, undefined)
+      assert.throws(
+        () => execFileSync(process.execPath, [CLI_PATH, "workflows", "--root", root, "--project", "hub", "--check"], { stdio: "pipe" }),
+        (err: { status?: number }) => err.status === 1,
+      )
+    } finally {
+      rmSync(root, { recursive: true, force: true })
     }
   })
 })

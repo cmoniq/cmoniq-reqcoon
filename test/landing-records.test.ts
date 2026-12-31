@@ -126,7 +126,7 @@ async function waitForAudits(log: string, expectedCalls: number): Promise<string
   throw new Error("the auditor did not run")
 }
 
-test("a repository without the rules makes no records of its landings", () => {
+test("a repository without the rules makes no records of its landings (WF-REQ-10)", () => {
   assert.equal(readLandingRecordsRules(makeRepo(undefined)), undefined)
 })
 
@@ -462,5 +462,102 @@ describe("the records of a landing (SRQ-HRN-111)", () => {
     assert.equal(startLandingAudits(rules, root, "the-base", "the-commit"), 0)
     await new Promise((resolve) => setTimeout(resolve, 100))
     assert.equal(existsSync(log), false)
+  })
+
+  test("storeLandingSnapshots queries filtered system-version existence instead of listing the entire store", async (t) => {
+    const { root, commit: initialCommit } = makeLandedRepo("my-workspace", {
+      system: "my-workspace",
+      workspace: ".",
+      projects: ["my-workspace", "alpha", "beta"],
+      automatic_audits: "off",
+      auditor: "auditor.mjs",
+    })
+    t.after(() => rmSync(root, { recursive: true, force: true }))
+    for (const [id, code] of [["alpha", "ALP"], ["beta", "BET"]] as const) {
+      mkdirSync(join(root, id, ".specify", "system-requirements"), { recursive: true })
+      writeFileSync(join(root, ".reqcoon", "projects", `${id}.json`), JSON.stringify({ system: { id, root: `../../${id}` } }))
+      writeFileSync(join(root, id, ".specify", "system-requirements", `${id}.md`), `| SRQ-${code}-001 | ${id} works. | UC-${code}-001 | verified |\n`)
+    }
+    const git = (args: string[]): string => execFileSync("git", ["-c", "core.hooksPath=", ...args], { cwd: root, encoding: "utf8" }).trim()
+    git(["add", "-A"])
+    git(["commit", "-q", "-m", "add alpha and beta"])
+    const baseCommit = git(["rev-parse", "HEAD"])
+    writeFileSync(join(root, "alpha", "changed.txt"), "updated\n")
+    git(["add", "-A"])
+    git(["commit", "-q", "-m", "change only alpha"])
+    const landedCommit = git(["rev-parse", "HEAD"])
+
+    const listCalls: Array<{ kind?: string; system?: string; limit?: number }> = []
+    const store = new MemoryRecordsStore()
+    const baseList = store.list.bind(store)
+    store.list = async (query) => {
+      listCalls.push({ kind: query.kind, system: query.system, limit: query.limit })
+      return baseList(query)
+    }
+
+    const access: RecordsAccess = { clientId: "recorder", token: makeRecordsToken() }
+    const records = await startRecordsHttpService({
+      service: new RecordsService({ store }),
+      accesses: recordsAccessRegistry([access]),
+    })
+    const accessDirectory = mkdtempSync(join(tmpdir(), "reqcoon-filtered-landing-"))
+    t.after(() => rmSync(accessDirectory, { recursive: true, force: true }))
+    const recorderFile = writeRecordsAccessFile(accessDirectory, access)
+    const prevDir = process.env[RECORDS_ACCESS_DIRECTORY_ENV]
+    const prevFile = process.env[RECORDS_ACCESS_FILE_ENV]
+    delete process.env[RECORDS_ACCESS_DIRECTORY_ENV]
+    process.env[RECORDS_ACCESS_FILE_ENV] = recorderFile
+    try {
+      const rules = readLandingRecordsRules(root)!
+      await storeLandingSnapshots(rules, root, initialCommit, baseCommit, { url: records.url })
+      listCalls.length = 0
+
+      const next = await storeLandingSnapshots(rules, root, baseCommit, landedCommit, { url: records.url })
+      assert.deepEqual([...next.projects], ["my-workspace", "alpha"])
+      assert.deepEqual(listCalls, [{ kind: "system-version", system: "beta", limit: 1 }])
+    } finally {
+      if (prevDir === undefined) delete process.env[RECORDS_ACCESS_DIRECTORY_ENV]
+      else process.env[RECORDS_ACCESS_DIRECTORY_ENV] = prevDir
+      if (prevFile === undefined) delete process.env[RECORDS_ACCESS_FILE_ENV]
+      else process.env[RECORDS_ACCESS_FILE_ENV] = prevFile
+      await records.close()
+    }
+  })
+
+  test("landing-records --snapshots-only stores snapshots without spawning background audits or test runs", async (t) => {
+    const { root, commit } = makeLandedRepo("my-workspace", {
+      system: "my-workspace",
+      workspace: ".",
+      projects: ["my-workspace"],
+      automatic_audits: "on",
+      record_test_reports: "on",
+      auditor: "auditor.mjs",
+    })
+    t.after(() => rmSync(root, { recursive: true, force: true }))
+    const log = join(root, "snapshots-only-audits.log")
+    makeAuditor(root, log)
+    const beforeUrl = process.env.REQCOON_RECORDS_URL
+    delete process.env.REQCOON_RECORDS_URL
+    try {
+      const result = await runCli([
+        "landing-records",
+        "--root",
+        root,
+        "--base",
+        commit,
+        "--commit",
+        commit,
+        "--snapshots-only",
+      ])
+      assert.equal(result.code, 0, result.stderr)
+      assert.match(result.stdout, /--snapshots-only/)
+      await new Promise((resolve) => setTimeout(resolve, 120))
+      assert.equal(existsSync(log), false)
+      const stored = await readRecordsAs("cli", { workspaceRoot: root })
+      assert.equal(stored.systemVersions.length, 1)
+      assert.equal(stored.systemVersions[0]?.commits[0]?.commit, commit)
+    } finally {
+      if (beforeUrl !== undefined) process.env.REQCOON_RECORDS_URL = beforeUrl
+    }
   })
 })

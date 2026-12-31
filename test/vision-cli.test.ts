@@ -87,7 +87,7 @@ function matchesOf(parsed: Record<string, unknown>): { kind: string; id: string;
   return (parsed.matches ?? []) as { kind: string; id: string; file: string }[]
 }
 
-test("the search finds the vision statements of the projects: --kind VIS", async () => {
+test("the search finds the vision statements of the projects: --kind VIS (WF-REQ-05)", async () => {
   const matches = matchesOf(await jsonOf(["search", "--kind", "VIS", "--json"]))
   assert.deepEqual(
     matches.map((m) => m.id).sort(),

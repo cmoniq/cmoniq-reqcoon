@@ -22,7 +22,7 @@ function sampleTestReportOf(versionId: string) {
   })
 }
 
-test("the view shows what the version has", () => {
+test("the view shows what the version has (WF-REQ-10)", () => {
   const version = sampleSystemVersion("the first version")
   const view = buildVersionView({
     systemVersion: version,

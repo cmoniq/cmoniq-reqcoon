@@ -84,7 +84,7 @@ function columnXOf(window: Window & typeof globalThis, key: string): number {
   return Number(holder.getAttribute("x"))
 }
 
-test("draws the card of a vision statement above the product requirement it serves", () => {
+test("draws the card of a vision statement above the product requirement it serves (WF-REQ-01)", () => {
   const dir = writeWorkspace()
   try {
     const window = renderCockpitInDom(dir)

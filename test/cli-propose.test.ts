@@ -101,7 +101,7 @@ async function storedProposals(workspaceRoot: string): Promise<readonly RecordsP
   return page.records as readonly RecordsProposalRecord[]
 }
 
-test("the command proposes a change and the proposal goes into the local store", async () => {
+test("the command proposes a change and the proposal goes into the local store (WF-REQ-07)", async () => {
   const workspace = setupWorkspace()
   try {
     const answer = await runCli([

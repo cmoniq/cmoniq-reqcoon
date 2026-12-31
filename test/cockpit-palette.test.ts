@@ -6,7 +6,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { renderBareCockpit, splitCockpit, tokenTable } from "./cockpit-markup.js"
 
-test("the palette is one token table with a Paper and an Ink theme", () => {
+test("the palette is one token table with a Paper and an Ink theme (WF-REQ-01)", () => {
   const html = renderBareCockpit()
   const { style } = splitCockpit(html)
 

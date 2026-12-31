@@ -106,7 +106,7 @@ function changeRequirementText(workspaceRoot: string): void {
   )
 }
 
-test("the Cockpit shows a proposal next to the current text with accept and reject", () => {
+test("the Cockpit shows a proposal next to the current text with accept and reject (WF-REQ-03, WF-REQ-12)", () => {
   const workspace = makeReviewWorkspace()
   try {
     const proposal = aProposal(workspace)

@@ -66,7 +66,7 @@ async function startStubServer(handler: (url: string) => { status: number; body:
   }
 }
 
-describe("reqcoon Workflows edge-lens emission and symmetric sibling map layers (t-e49c18)", () => {
+describe("reqcoon Workflows edge-lens emission and symmetric sibling map layers (t-e49c18) (WF-REQ-04)", () => {
   it("emits LayerDetail.lens for workflows with Connections and top-level lenses for cross-tool workspace projects", () => {
     const report = {
       generatedAt: "2026-12-30T23:00:00.000Z",

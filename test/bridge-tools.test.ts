@@ -16,7 +16,7 @@ beforeEach(() => {
  * Proves TST-REQ-022 — the system requirements whose proof this suite carries.
  */
 
-test("MCP handler exposes only 5 read-only tools and hard-refuses attest/test/write tools", () => {
+test("MCP handler exposes only 5 read-only tools and hard-refuses attest/test/write tools (WF-REQ-05)", () => {
   const ws = emptyWorkspace()
   try {
     const init = handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "initialize" }, { workspaceRoot: ws })

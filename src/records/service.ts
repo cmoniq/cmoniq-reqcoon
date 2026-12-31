@@ -3,11 +3,10 @@ import {
   RECORDS_PROTOCOL_VERSION,
   BENCHMARK_RECORDS_CAPABILITY,
   PROMPT_VERSIONS_CAPABILITY,
-  DEFAULT_LIST_LIMIT,
   MAX_LIST_LIMIT,
 } from "./protocol.js"
 import type { RecordsOperation } from "./protocol.js"
-import { RECORDS_SCHEMA_VERSION, RECORDS_RECORD_KINDS, mergeRecords } from "./model.js"
+import { RECORDS_SCHEMA_VERSION, mergeRecords } from "./model.js"
 import type { RecordsRecord, RecordsRecordKind } from "./model.js"
 import { validateRecordsRecord } from "./validation.js"
 import { buildReviewOfAcceptedProposal, checkProposalDecision } from "./proposal-rules.js"
@@ -24,7 +23,10 @@ import {
   RecordsInvalidRequestError,
   RecordsNotFoundError,
 } from "./errors.js"
-import type { RecordsHealth, RecordsPage, RecordsStore } from "./store.js"
+import { checkedListLimit } from "./list-request.js"
+import type { RecordsListRequest } from "./list-request.js"
+import type { RecordsHealth, RecordsListFilter, RecordsPage, RecordsStore } from "./store.js"
+import { SystemVersionList } from "./system-version-list.js"
 import { checkRecordsRead, checkRecordsWrite, isProjectScopedClient, recordSystem } from "./access.js"
 import { requireReadableBenchmarkParents } from "./benchmark-parents.js"
 import type { RecordsAccess } from "./access.js"
@@ -65,34 +67,6 @@ export interface RecordsServiceVersion {
   readonly capabilities: readonly string[]
 }
 
-/** What a client asks for when it wants a list. */
-export interface RecordsListRequest {
-  /** Only the records of this kind. */
-  readonly kind?: RecordsRecordKind
-  /** Only the records of this system. */
-  readonly system?: string
-  /** Only the system versions with this canonical release name. */
-  readonly name?: string
-  /** Only the prompt versions with this prompt identifier. */
-  readonly promptId?: string
-  /** Only the prompt versions with this SemVer version. */
-  readonly version?: string
-  /** Only the prompt versions with this profile. */
-  readonly profile?: string
-  /** Only the prompt versions targeting this IDE. */
-  readonly ide?: string
-  /** Only the records of this system version — its reports and its release notes. */
-  readonly systemVersionId?: string
-  /** Only the runs of this setup — the runs carry the setup they belong to. */
-  readonly setupId?: string
-  /** Only the events of this run — the events carry the run they belong to. */
-  readonly runId?: string
-  /** How many records the page may hold. */
-  readonly limit?: number
-  /** Where the page starts. */
-  readonly cursor?: string
-}
-
 /** The settings of the service. */
 export interface RecordsServiceOptions {
   /** The store of the records — the only way to the database. */
@@ -102,9 +76,16 @@ export interface RecordsServiceOptions {
 /** The service of the records of Reqcoon. */
 export class RecordsService {
   private readonly store: RecordsStore
+  private readonly versionList: SystemVersionList
 
   constructor(options: RecordsServiceOptions) {
     this.store = options.store
+    this.versionList = new SystemVersionList(options.store)
+  }
+
+  /** Read the list of the system versions ahead, so that no client waits for it. */
+  async prepareVersionList(): Promise<void> {
+    await this.versionList.load()
   }
 
   /** The health of the service and of its store. */
@@ -265,6 +246,7 @@ export class RecordsService {
   ): Promise<RecordsPutResult> {
     try {
       const written = await this.store.put(record, rev)
+      this.versionList.keep(written.value)
       return { outcome: "stored", record: written.value }
     } catch (error) {
       if (!(error instanceof RecordsConflictError)) throw error
@@ -341,32 +323,7 @@ export class RecordsService {
    * (SRQ-REQ-084).
    */
   async listRecords(access: RecordsAccess, request: RecordsListRequest = {}): Promise<RecordsPage> {
-    const limit = request.limit ?? DEFAULT_LIST_LIMIT
-    if (!Number.isInteger(limit) || limit < 1) {
-      throw new RecordsInvalidRequestError(`the limit of a page is a whole number from 1`)
-    }
-    if (limit > MAX_LIST_LIMIT) {
-      throw new RecordsInvalidRequestError(`the limit of a page is at most ${MAX_LIST_LIMIT}`)
-    }
-    if (request.kind !== undefined && !RECORDS_RECORD_KINDS.includes(request.kind)) {
-      throw new RecordsInvalidRequestError(
-        `the kind is one of ${RECORDS_RECORD_KINDS.join(", ")}`,
-      )
-    }
-    for (const [label, value] of [
-      ["cursor", request.cursor],
-      ["setupId", request.setupId],
-      ["runId", request.runId],
-      ["name", request.name],
-      ["promptId", request.promptId],
-      ["version", request.version],
-      ["profile", request.profile],
-      ["ide", request.ide],
-    ] as const) {
-      if (value !== undefined && value.trim().length === 0) {
-        throw new RecordsInvalidRequestError(`the ${label} filter of a page is not empty`)
-      }
-    }
+    const limit = checkedListLimit(request)
     const scope = await this.projectScope(access)
     if (scope && request.system !== undefined && !scope.systems.includes(request.system)) {
       throw new RecordsForbiddenError("the client may only read the records of its own projects")
@@ -374,7 +331,7 @@ export class RecordsService {
     await requireReadableBenchmarkParents(this.store, access, request)
     // The page holds the records of the projects the client may read — whole. Nothing is
     // taken out of a record because it names a node of another project.
-    return this.store.list({
+    const filter: RecordsListFilter = {
       kind: request.kind,
       system: request.system,
       limit,
@@ -388,7 +345,8 @@ export class RecordsService {
       ...(request.setupId ? { setupId: request.setupId } : {}),
       ...(request.runId ? { runId: request.runId } : {}),
       ...(scope ? { systems: scope.systems, systemVersionIds: scope.systemVersionIds } : {}),
-    })
+    }
+    return request.withoutSnapshots ? this.versionList.page(filter) : this.store.list(filter)
   }
 
 }

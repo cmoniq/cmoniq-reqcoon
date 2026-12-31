@@ -115,15 +115,23 @@ export function searchRequirements(
           ucIdsByPath.add(uc.id)
         }
       }
-      for (const wf of sys.workflows ?? []) {
-        const wfPathHit =
-          matchesSysPath(wf.file, pathNeedle) ||
-          wf.proofs.some((p) => matchesSysPath(p.path, pathNeedle))
-        if (!wfPathHit) continue
-        for (const reqId of wf.tracesTo) {
-          if (reqId.startsWith("SRQ-")) srqIdsByPath.add(reqId)
-          else if (reqId.startsWith("UC-")) ucIdsByPath.add(reqId)
-          else if (reqId.startsWith("PRQ-")) prqIdsByPath.add(reqId)
+      for (const ownerSys of report.systems) {
+        if (options.allowProjects && !options.allowProjects.has(ownerSys.id)) continue
+        const canTraceIntoSys =
+          ownerSys.id === sys.id || ownerSys.dependencies.some((dep) => dep.target === sys.id)
+        if (!canTraceIntoSys) continue
+        const matchesOwnerPath = (candidate: string, needle: string): boolean =>
+          pathMatches(candidate, needle, workspaceRelativePath(workspaceRoot, ownerSys.rootDir, candidate))
+        for (const wf of ownerSys.workflows ?? []) {
+          const wfPathHit =
+            matchesOwnerPath(wf.file, pathNeedle) ||
+            wf.proofs.some((p) => matchesOwnerPath(p.path, pathNeedle))
+          if (!wfPathHit) continue
+          for (const reqId of wf.tracesTo) {
+            if (reqId.startsWith("SRQ-")) srqIdsByPath.add(reqId)
+            else if (reqId.startsWith("UC-")) ucIdsByPath.add(reqId)
+            else if (reqId.startsWith("PRQ-")) prqIdsByPath.add(reqId)
+          }
         }
       }
     }

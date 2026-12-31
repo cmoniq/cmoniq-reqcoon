@@ -85,7 +85,7 @@ function makeReferenceWorkspace(): { root: string; projectDir: string; manifestP
   return { root, projectDir, manifestPath }
 }
 
-describe("normative reference files (SRQ-REQ-087)", () => {
+describe("normative reference files (SRQ-REQ-087) (WF-REQ-05)", () => {
   it("extracts deduplicated inline ref:<relative-path> declarations, strips sentence punctuation, and ignores placeholders", () => {
     const refs = extractInlineReferences(
       "Declares inline via `ref:<relative-path>`. Uses `ref:config/built-in-audit-catalog.json`, ref:config/other.json. Also ref:config/built-in-audit-catalog.json!",

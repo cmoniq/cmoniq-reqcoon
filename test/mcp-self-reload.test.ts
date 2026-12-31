@@ -118,7 +118,7 @@ function readProcEnv(pid: number): string {
   }
 }
 
-test("reqcoon MCP server replaces itself in place across a rebuild and answers two chunked tools/call lines from the same pid", async () => {
+test("reqcoon MCP server replaces itself in place across a rebuild and answers two chunked tools/call lines from the same pid (WF-REQ-05)", async () => {
   const dir = mkdtempSync(join(tmpdir(), "reqcoon-mcp-reload-"))
   let child: ChildProcessWithoutNullStreams | undefined
   try {

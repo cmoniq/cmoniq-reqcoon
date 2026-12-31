@@ -102,7 +102,7 @@ function setupWorkspace(): string {
   return ws
 }
 
-test("searchRequirements supports keyword query, kind filter, and reverse file-path lookup", () => {
+test("searchRequirements supports keyword query, kind filter, and reverse file-path lookup (WF-REQ-05)", () => {
   const ws = setupWorkspace()
   try {
     const byKeyword = searchRequirements(ws, { project: "rattorney", query: "block writes" })

@@ -150,6 +150,7 @@ export function resolveAuditStartNode(
 export function collectAuditChainNodes(
   system: SystemAlignmentReport,
   start: ResolvedAuditStartNode,
+  workspaceSystems?: readonly SystemAlignmentReport[],
 ): readonly RecordsAuditNode[] {
   const reqNodes: RecordsAuditNode[] = []
   const fileNodes: RecordsAuditNode[] = []
@@ -158,6 +159,11 @@ export function collectAuditChainNodes(
   const seenFiles = new Set<string>()
   const seenWorkflows = new Set<string>()
   const workflowById = new Map((system.workflows ?? []).map((wf) => [wf.id, wf]))
+  for (const other of workspaceSystems ?? []) {
+    for (const wf of other.workflows ?? []) {
+      if (!workflowById.has(wf.id)) workflowById.set(wf.id, wf)
+    }
+  }
 
   const addReq = (id: string, hash: string): void => {
     if (seenReq.has(id)) return

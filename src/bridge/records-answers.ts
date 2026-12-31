@@ -198,8 +198,13 @@ export interface RecordsShowEntry {
   readonly requirement: string
   /** The hash of the id and the wording alone, as the snapshot holds the wording (SRQ-REQ-088). */
   readonly textHash: string
-  /** The files the requirement claims. */
-  readonly files: readonly { readonly path: string; readonly kind: string; readonly hash: string }[]
+  /** The files the requirement claims (workflow entries carry owning `project` identity). */
+  readonly files: readonly {
+    readonly path: string
+    readonly kind: string
+    readonly hash: string
+    readonly project?: string
+  }[]
   /** The state of the requirement, as the audits of the records hold it. */
   readonly state: GapState | "aligned"
   readonly outdated: boolean

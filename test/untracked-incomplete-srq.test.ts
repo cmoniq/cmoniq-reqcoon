@@ -71,7 +71,7 @@ async function startOngoingServer(body: unknown): Promise<{ url: string; close()
   }
 }
 
-test("SRQ-REQ-091: warns only on untracked partial/open SRQs when rattorney ongoing work is available", async () => {
+test("SRQ-REQ-091: warns only on untracked partial/open SRQs when rattorney ongoing work is available (WF-REQ-08)", async () => {
   const dir = makeFixture()
   const server = await startOngoingServer({
     generatedAt: "2026-12-22T20:00:00.000Z",

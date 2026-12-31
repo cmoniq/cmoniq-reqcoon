@@ -47,7 +47,7 @@ function createAccessDirectory(): string {
   return directory
 }
 
-test("the service refuses to start without the login of the database", async () => {
+test("the service refuses to start without the login of the database (WF-REQ-09)", async () => {
   const directory = createAccessDirectory()
   try {
     await assert.rejects(

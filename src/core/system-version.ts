@@ -41,8 +41,8 @@ export interface SystemVersionView {
   readonly committedAt?: string
   /** The commits of the version — the exact state it describes. */
   readonly commits: readonly RecordsSystemCommit[]
-  /** The requirements of the snapshot of the version. */
-  readonly requirementCount: number
+  /** The requirements of the snapshot of the version — absent when the snapshot was not read. */
+  readonly requirementCount?: number
   /**
    * Whether the version speaks about the checkout of today.
    *
@@ -172,7 +172,7 @@ export function systemVersionViewFromRecord(
   checkoutHeadCache?: Map<string, string | undefined>,
 ): SystemVersionView | undefined {
   if (!version) return undefined
-  const nodes = version.snapshot?.nodes ?? []
+  const nodes = version.snapshot?.nodes
   const head = resolveCheckoutHead(checkoutRoot, checkoutHeadCache)
   const matchesCheckout =
     head !== undefined ? version.commits.some((commit) => commit.commit === head) : undefined
@@ -185,7 +185,7 @@ export function systemVersionViewFromRecord(
     configurationName: formatVersionConfigurationName(version),
     ...(version.committedAt ? { committedAt: version.committedAt } : {}),
     commits: version.commits,
-    requirementCount: nodes.filter((node) => node.kind === "requirement").length,
+    ...(nodes ? { requirementCount: nodes.filter((node) => node.kind === "requirement").length } : {}),
     ...(matchesCheckout !== undefined ? { matchesCheckout } : {}),
   }
 }

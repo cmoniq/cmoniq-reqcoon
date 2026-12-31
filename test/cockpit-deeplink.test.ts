@@ -74,7 +74,7 @@ function makeDeepLinkSandbox(hash: string) {
   return { sandbox, opened, toasts, framed, getRendered: () => rendered }
 }
 
-test("applyCockpitDeepLink resolves #project=&node= and cross-project #node= hashes", () => {
+test("applyCockpitDeepLink resolves #project=&node= and cross-project #node= hashes (WF-REQ-01)", () => {
   const direct = makeDeepLinkSandbox("#project=rattorney&node=SRQ-RAT-014")
   assert.equal((direct.sandbox.applyCockpitDeepLink as () => boolean)(), true)
   assert.equal(direct.sandbox.selectedSystemId, "rattorney")

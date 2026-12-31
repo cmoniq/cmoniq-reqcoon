@@ -98,7 +98,7 @@ function runClientFunctions(
   >
 }
 
-describe("session-audit record model, storage, and stand-in semantics (SRQ-REQ-095)", () => {
+describe("session-audit record model, storage, and stand-in semantics (SRQ-REQ-095) (WF-REQ-07)", () => {
   it("validates structured session-audit records and refuses drifted records without differences", () => {
     const valid = sampleSessionAudit("aligned", { withRequirementReview: true })
     const checked = validateRecordsRecord(valid)

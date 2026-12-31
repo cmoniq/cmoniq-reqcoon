@@ -11,7 +11,7 @@ import { evaluateWorkspace, renderCockpitHtml } from "../src/index.js"
 import { makeReviewWorkspace } from "./review-workspace.js"
 import { renderBareCockpit, splitCockpit } from "./cockpit-markup.js"
 
-test("the card tells its kind without a badge: the style of the card carries the kind", () => {
+test("the card tells its kind without a badge: the style of the card carries the kind (WF-REQ-01)", () => {
   const html = renderBareCockpit()
   const { style, script } = splitCockpit(html)
 

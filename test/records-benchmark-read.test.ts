@@ -47,7 +47,7 @@ import {
  * trials.
  */
 
-test("the runs of a setup come in pages through the service", async () => {
+test("the runs of a setup come in pages through the service (WF-REQ-11)", async () => {
   const setup = setupOf("paged")
   const runs = [runOf(setup.id, EXECUTION_KEYS[0]), runOf(setup.id, EXECUTION_KEYS[1]), runOf(setup.id, EXECUTION_KEYS[2])]
   const service = await serviceWith([setup, ...runs])

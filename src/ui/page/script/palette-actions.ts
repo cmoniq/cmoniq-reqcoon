@@ -27,12 +27,12 @@ function collectReqcoonPaletteActions() {
   }
   const systemMapBtn = document.getElementById("systemMapToggleBtn");
   if (systemMapBtn && !systemMapBtn.hidden) {
-    const isMapActive = systemMapBtn.getAttribute("aria-pressed") === "true";
+    const isMapActive = systemMapBtn.getAttribute("aria-expanded") === "true";
     actions.push({
       kind: "action",
-      label: isMapActive ? "Return to Topology view" : "Open System Map",
-      detail: "View · layered interface map with Requirements and Workflows",
-      keywords: "map system interface layers requirements workflows cmoniq-map",
+      label: isMapActive ? "Close System Map" : "Open System Map",
+      detail: "Modal · layered interface map with Requirements and Workflows",
+      keywords: "map system interface layers requirements workflows cmoniq-map modal",
       run: () => systemMapBtn.click(),
     });
   }

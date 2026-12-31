@@ -7,7 +7,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { renderBareCockpit, splitCockpit } from "./cockpit-markup.js"
 
-test("the section info triggers power a v1.4.0 breadcrumb drill-down dialog with live specimens and zero fake mocks", () => {
+test("the section info triggers power a v1.4.0 breadcrumb drill-down dialog with live specimens and zero fake mocks (WF-REQ-01)", () => {
   const html = renderBareCockpit()
   const { style, script } = splitCockpit(html)
 

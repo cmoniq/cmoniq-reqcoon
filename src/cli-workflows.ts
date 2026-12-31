@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs"
 import { readFlag } from "./cli-args.js"
 import type { AlignmentFinding } from "./core/findings.js"
 import { discoverWorkspaceManifests, loadSystemManifest } from "./core/manifest.js"
@@ -18,6 +19,7 @@ import { reportRefusal } from "./logging/output.js"
 const WORKFLOW_FINDING_KINDS: ReadonlySet<AlignmentFinding["kind"]> = new Set([
   "workflow-contract",
   "unknown-workflow-trace",
+  "undeclared-workflow-dependency",
   "unknown-workflow-connection",
   "unknown-workflow-map-view",
 ])
@@ -99,10 +101,14 @@ export async function runWorkflowsCommand(
   const manifestsById = new Map(allManifests.map((m) => [m.id, m]))
   const items: WorkflowListingItem[] = []
   const workflowFindings: Array<{ readonly project: string; readonly finding: AlignmentFinding }> = []
+  const notChecked: Array<{ readonly project: string; readonly reason: string }> = []
 
   for (const sys of report.systems) {
     const manifest = manifestsById.get(sys.id)
     const wfFiles = new Set((manifest?.paths.workflows ?? []).map((p) => p.replace(/\\/g, "/")))
+    if (wfFiles.size > 0 && manifest && !existsSync(manifest.rootDir)) {
+      notChecked.push({ project: sys.id, reason: `project folder does not exist: ${manifest.rootDir}` })
+    }
     const sysWorkflows = (sys.workflows ?? []).filter((wf) => !kindFilter || wf.kind === kindFilter)
     const matchedIds = new Set(sysWorkflows.map((wf) => wf.id))
     for (const wf of sysWorkflows) items.push({ project: sys.id, workflow: wf })
@@ -125,6 +131,7 @@ export async function runWorkflowsCommand(
     ok,
     totalWorkflows: items.length,
     workflows: items.map(({ project, workflow }) => ({ project, ...workflow })),
+    notChecked,
     findings: workflowFindings.map(({ project, finding }) => ({ project, ...finding })),
   }
 
@@ -152,6 +159,9 @@ export async function runWorkflowsCommand(
     lines.push(
       `  [${project}] ${wf.id} (${wf.kind}, ${status}) hash=${wf.workflowHash} — ${wf.title} [${wf.file}:${wf.startLine}]${connSuffix}`,
     )
+  }
+  for (const { project, reason } of notChecked) {
+    lines.push(`  [${project}] not checked: ${reason}`)
   }
   if (workflowFindings.length > 0) {
     lines.push("")

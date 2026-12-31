@@ -122,7 +122,7 @@ function buildWorkflowReport(workspaceRoot = "/workspace/repo"): ChainReport {
   }
 }
 
-test("reqcoon workflow hints index SRQ/UC/proof files, resolve linked worktrees, and match map edges", () => {
+test("reqcoon workflow hints index SRQ/UC/proof files, resolve linked worktrees, and match map edges (WF-REQ-06)", () => {
   const fixture = createTempGitRepoWithWorktree()
   try {
     const report = buildWorkflowReport(fixture.primaryDir)
@@ -184,4 +184,81 @@ test("reqcoon workflow hints summarize > 10 workflows compactly and stay silent 
   const inst = buildChainPropagationInstruction("src/api.ts", zeroReport, { mode: "read" })
   assert.ok(inst)
   assert.doesNotMatch(inst.text, /workflow/i)
+})
+
+test("reqcoon workflow hints surface cross-project workflows from declared dependencies with owner identity", () => {
+  const report: ChainReport = {
+    workspaceRoot: "/workspace/repo",
+    systems: [
+      {
+        id: "hub",
+        name: "hub",
+        mode: "internal",
+        rootDir: "/workspace/repo/projects/hub",
+        dependencies: [{ target: "target" }],
+        workflows: [
+          {
+            id: "WF-HUB-01",
+            title: "Orchestrate target",
+            kind: "agent",
+            file: "WORKFLOWS.md",
+            tracesTo: ["SRQ-TRG-001"],
+            proofs: [{ path: "test/hub.test.ts", exists: true, tagged: true }],
+            connections: [],
+          },
+        ],
+      },
+      {
+        id: "rogue",
+        name: "rogue",
+        mode: "internal",
+        rootDir: "/workspace/repo/projects/rogue",
+        dependencies: [],
+        workflows: [
+          {
+            id: "WF-ROG-01",
+            title: "Undeclared cross trace",
+            kind: "agent",
+            file: "WORKFLOWS.md",
+            tracesTo: ["SRQ-TRG-001"],
+            proofs: [{ path: "test/rogue.test.ts", exists: true, tagged: true }],
+            connections: [],
+          },
+        ],
+      },
+      {
+        id: "target",
+        name: "target",
+        mode: "internal",
+        rootDir: "/workspace/repo/projects/target",
+        prqs: [
+          {
+            id: "PRQ-TRG-001",
+            title: "Target",
+            directUcs: [
+              { id: "UC-TRG-001", title: "Handle request", file: ".specify/use-cases/UC-TRG-001.md", prqs: ["PRQ-TRG-001"] },
+            ],
+          },
+        ],
+        srqs: [
+          {
+            id: "SRQ-TRG-001",
+            requirement: "Target handles orchestrated requests.",
+            alignmentState: "aligned",
+            serves: ["UC-TRG-001"],
+            impl: [{ path: "src/target.ts", exists: true }],
+          },
+        ],
+        workflows: [],
+      },
+    ],
+  }
+
+  const inst = buildChainPropagationInstruction("projects/target/src/target.ts", report, { mode: "edit" })
+  assert.ok(inst)
+  assert.deepEqual(inst.workflows.map((w) => w.id), ["WF-HUB-01"])
+  assert.equal(inst.workflows[0]!.systemId, "hub")
+  assert.match(inst.text, /WF-HUB-01 \[agent\] \(hub\)/)
+  assert.match(inst.text, /proof test\(s\) \(hub\): test\/hub\.test\.ts/)
+  assert.doesNotMatch(inst.text, /WF-ROG-01/)
 })

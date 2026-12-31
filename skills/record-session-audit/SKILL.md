@@ -37,7 +37,3 @@ reqcoon session-audit \
 ## Full structured payload (`--input <file.json|->`)
 
 For `drifted` verdicts with multi-node `differences`, `requirementReview` (`sound` / `flawed`), `codeQuality` reviews, or declarative `auditPhases`, pass a JSON object via `--input <file.json>` (or `--input -` on stdin). Do **not** include `nodes`, `id`, `kind`, or `schemaVersion` in `--input` — `reqcoon` computes all requirement and file hashes deterministically from disk, auto-binds `systemVersionId` when a clean post-land snapshot matches, omits `systemVersionId` cleanly pre-land, and verifies every line citation in `codeQuality` and `auditPhases` against the files on disk before storing.
-
-> [!IMPORTANT]
->
-> **Verify chain on disk and dry-run before storing a session-audit**: Before reqcoon session-audit: preview with --dry-run --json first, inspect the full connected chain on disk before recording aligned, and let reqcoon compute hashes and verify line citations.

@@ -104,17 +104,25 @@ export function lookupChangeStart(
     for (const w of bundle.workflows) allWorkflows.set(w.id, w)
   }
 
-  for (const sys of systems) {
-    const manifest = manifestsById.get(sys.id)
-    const ucs = collectSystemUcs(sys)
-    const epics = collectSystemEpics(sys)
-    const ratIds = rattorneySignals.idsByProject.get(sys.id) ?? new Set<string>()
+  const systemEntries = systems.map((sys) => ({
+    sys,
+    manifest: manifestsById.get(sys.id),
+    ucs: collectSystemUcs(sys),
+    epics: collectSystemEpics(sys),
+    reasons: {
+      srqReasons: new Map<string, Set<string>>(),
+      ucReasons: new Map<string, Set<string>>(),
+      epiReasons: new Map<string, Set<string>>(),
+      prqReasons: new Map<string, Set<string>>(),
+      visReasons: new Map<string, Set<string>>(),
+    },
+  }))
+  const entryByProject = new Map(systemEntries.map((entry) => [entry.sys.id, entry]))
 
-    const srqReasons = new Map<string, Set<string>>()
-    const ucReasons = new Map<string, Set<string>>()
-    const epiReasons = new Map<string, Set<string>>()
-    const prqReasons = new Map<string, Set<string>>()
-    const visReasons = new Map<string, Set<string>>()
+  for (const entry of systemEntries) {
+    const { sys, manifest, ucs, epics, reasons } = entry
+    const { srqReasons, ucReasons, epiReasons, prqReasons, visReasons } = reasons
+    const ratIds = rattorneySignals.idsByProject.get(sys.id) ?? new Set<string>()
 
     const pathHitsFor = (candidate: string): string[] =>
       matchesAnyPath(candidate, workspaceRelativePath(workspaceRoot, sys.rootDir, candidate), changedPaths)
@@ -234,18 +242,33 @@ export function lookupChangeStart(
         if (matchesTokens(hay, tokens)) wfReasons.push(`workflow-query:${wf.id}:${options.query}`)
       }
       if (wfReasons.length === 0) continue
+      const declaredDeps = new Set(sys.dependencies.map((d) => d.target))
+      const candidateTargets = [
+        entry,
+        ...systemEntries.filter((other) => other.sys.id !== sys.id && declaredDeps.has(other.sys.id)),
+      ]
       for (const reqId of wf.tracesTo) {
+        const targetEntry = candidateTargets.find((candidate) => {
+          if (reqId.startsWith("SRQ-")) return candidate.sys.srqs.some((s) => s.id === reqId)
+          if (reqId.startsWith("UC-")) return candidate.ucs.some((u) => u.id === reqId)
+          if (reqId.startsWith("EPI-")) return candidate.epics.some((e) => e.id === reqId)
+          if (reqId.startsWith("PRQ-")) return candidate.sys.prqs.some((p) => p.id === reqId)
+          if (reqId.startsWith("VIS-")) return candidate.sys.visions.some((v) => v.id === reqId)
+          return false
+        }) ?? entryByProject.get(sys.id)!
+        const targetReasons = targetEntry.reasons
         for (const reason of wfReasons) {
-          if (reqId.startsWith("SRQ-")) addMatchReason(srqReasons, reqId, reason)
-          else if (reqId.startsWith("UC-")) addMatchReason(ucReasons, reqId, reason)
-          else if (reqId.startsWith("EPI-")) addMatchReason(epiReasons, reqId, reason)
-          else if (reqId.startsWith("PRQ-")) addMatchReason(prqReasons, reqId, reason)
-          else if (reqId.startsWith("VIS-")) addMatchReason(visReasons, reqId, reason)
+          if (reqId.startsWith("SRQ-")) addMatchReason(targetReasons.srqReasons, reqId, reason)
+          else if (reqId.startsWith("UC-")) addMatchReason(targetReasons.ucReasons, reqId, reason)
+          else if (reqId.startsWith("EPI-")) addMatchReason(targetReasons.epiReasons, reqId, reason)
+          else if (reqId.startsWith("PRQ-")) addMatchReason(targetReasons.prqReasons, reqId, reason)
+          else if (reqId.startsWith("VIS-")) addMatchReason(targetReasons.visReasons, reqId, reason)
         }
       }
     }
+  }
 
-    const reasons = { srqReasons, ucReasons, epiReasons, prqReasons, visReasons }
+  for (const { sys, manifest, epics, ucs, reasons } of systemEntries) {
     propagateChainReasons(sys, epics, ucs, reasons)
     emitAffectedEntries({ report, sys, manifest, epics, ucs, reasons, affected, mergeBundle })
   }

@@ -99,9 +99,9 @@ ${buildBrandLockupsTemplatesHtml()}
 
       <div class="top-zone top-zone-right">
         <div id="extSwitchBar" class="ext-bar" role="group" aria-label="Connected extensions" hidden></div>
-        <button id="systemMapToggleBtn" class="lc-button lc-button-small" type="button" aria-pressed="false" aria-controls="systemMapPanel"${liveMode ? "" : " hidden"}>System Map</button>
         ${authEnabled ? `<button id="authActionBtn" class="lc-button lc-button-small lc-pane-hide" type="button">${authLoggedIn ? "Sign out" : "Sign in"}</button>` : ""}
         <a id="openFullBtn" class="lc-button lc-button-small lc-pane-only" target="_blank" rel="noopener noreferrer">Open full</a>
+        <button id="systemMapToggleBtn" class="lc-map-trigger" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="systemMapDialog" title="Open System Map"${liveMode ? "" : " hidden"}><svg class="lc-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="4" r="1.6"/><circle cx="12.5" cy="4" r="1.6"/><circle cx="8" cy="12" r="1.6"/><line x1="5.1" y1="4" x2="10.9" y2="4"/><line x1="4.4" y1="5.4" x2="7.1" y2="10.6"/><line x1="11.6" y1="5.4" x2="8.9" y2="10.6"/></svg><span class="lc-top-bar-label">Map</span></button>
         <button id="themeToggleBtn" class="lc-theme-toggle theme-toggle" type="button" role="switch" aria-checked="true" aria-label="Toggle dark mode" title="Switch between Light and Dark theme">
           <svg class="lc-theme-ico lc-ico-sun theme-ico theme-ico-sun" viewBox="0 0 18 18" width="14" height="14" aria-hidden="true"><circle cx="9" cy="9" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 1.8v2M9 14.2v2M1.8 9h2M14.2 9h2M3.9 3.9l1.4 1.4M12.7 12.7l1.4 1.4M14.1 3.9l-1.4 1.4M5.3 12.7l-1.4 1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
           <span class="lc-theme-track theme-track" aria-hidden="true"><span class="lc-theme-thumb theme-thumb"></span></span>
@@ -116,19 +116,6 @@ ${buildBrandLockupsTemplatesHtml()}
         <span class="lc-loading-icon" aria-hidden="true"></span>
         <span class="lc-loading-label" id="stageLoadingLabel">Re-scanning workspace files…</span>
       </div>
-      <section id="systemMapPanel" class="system-map-panel" aria-label="Shared System Map" hidden>
-        <header class="lc-panel-head system-map-head">
-          <div class="system-map-head-left">
-            <h2 class="drawer-title">System Map</h2>
-            <span id="systemMapMeta" class="lc-small-print muted"></span>
-          </div>
-          <div class="system-map-head-actions">
-            <button id="systemMapRefreshBtn" class="lc-button lc-button-small" type="button">Refresh</button>
-            <button id="systemMapBackBtn" class="lc-button lc-button-small" type="button">Topology</button>
-          </div>
-        </header>
-        <div id="systemMapMount" class="system-map-mount"></div>
-      </section>
       ${zoneOpen("graph", zones)}<div id="graphViewport" class="lc-drafting-grid graph-viewport">
         <svg id="chainSvg" role="group" aria-label="Requirement topology"></svg>
         <div id="canvasWorldHeader" class="canvas-world-header" hidden>
@@ -226,6 +213,25 @@ ${zoneOpen("detail", zones)}<div id="floatingWindowsLayer" class="floating-layer
     <div class="lc-window-body float-win-body" role="tabpanel"></div>
   </section>
 </template>
+
+<div id="systemMapModal" class="lc-modal-layer" hidden>
+  <div id="systemMapScrim" class="lc-modal-scrim"></div>
+  <section id="systemMapDialog" class="lc-map-dialog" role="dialog" aria-modal="true" aria-labelledby="systemMapHeading" tabindex="-1">
+    <header class="lc-map-dialog-head">
+      <div class="lc-map-dialog-title-wrap">
+        <h2 id="systemMapHeading" class="lc-map-dialog-title">System Map</h2>
+        <span id="systemMapMeta" class="lc-small-print lc-mono muted">Loading map…</span>
+      </div>
+      <div class="lc-map-dialog-actions">
+        <button id="systemMapRefreshBtn" class="lc-button lc-button-small" type="button">Refresh</button>
+        <button id="systemMapCloseBtn" class="lc-icon-button is-quiet" type="button" aria-label="Close System Map">✕</button>
+      </div>
+    </header>
+    <div class="lc-map-dialog-body">
+      <div id="systemMapMount" class="system-map-mount"></div>
+    </div>
+  </section>
+</div>
 
 <!-- V1.4.0 BREADCRUMB DRILL-DOWN INFO DIALOG: full breadcrumbs starting with project name,
      full-height Left live specimen + scrollable Right explanation & clickable parts. -->

@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs"
 import {
   loadRecordsAccessDirectoryIfAny,
   loadRecordsAccessFile,
@@ -8,20 +9,24 @@ import type { RecordsAccessRegistry } from "./access-config.js"
 import type { RecordsClientId } from "./access.js"
 import { RecordsClient } from "./client.js"
 import type { RecordsDelivery } from "./client.js"
-import { openLocalRecords, readLocalRecords } from "./local-records.js"
+import { RecordsError } from "./errors.js"
+import { localRecordsPath, openLocalRecords, readLocalRecords } from "./local-records.js"
 import {
   cacheRecords,
   offlineStore,
   queueRecord,
   readCachedRecords,
+  readPendingRecords,
   replayQueuedRecords,
 } from "./offline-cache.js"
 import type { RecordsReplayGuard } from "./offline-cache.js"
 import type { RecordsRecord } from "./model.js"
 import { WRITER_CLIENT_BY_KIND } from "./records-sync.js"
+import { readNeededRecords } from "./needed-records.js"
+import type { HeldSystemVersions, ShownSystemVersions } from "./needed-records.js"
 import {
+  allRecords,
   groupRecords,
-  readWorkspaceRecords,
   unavailableRecords,
   type WorkspaceRecords,
 } from "./workspace-records.js"
@@ -108,6 +113,13 @@ export interface ReadRecordsOptions extends RecordsConnectionOptions {
   readonly env?: NodeJS.ProcessEnv
   /** The guard that holds a queued record back when it no longer fits. */
   readonly guard?: RecordsReplayGuard
+  /**
+   * The system versions the reader already has. Such a reader keeps its records in its own
+   * memory and reads often, so its reading does not write the local cache.
+   */
+  readonly heldVersions?: HeldSystemVersions
+  /** The system versions the reader shows beside the newest ones (`shownSystemVersions`). */
+  readonly shownVersions?: ShownSystemVersions
 }
 
 /**
@@ -175,6 +187,13 @@ export interface ReadRecordsFallbackOptions {
   readonly reason?: string
   /** The guard that holds a queued record back when it no longer fits. */
   readonly guard?: RecordsReplayGuard
+  /**
+   * The system versions the reader already has. Such a reader keeps its records in its own
+   * memory and reads often, so its reading does not write the local cache.
+   */
+  readonly heldVersions?: HeldSystemVersions
+  /** The system versions the reader shows beside the newest ones (`shownSystemVersions`). */
+  readonly shownVersions?: ShownSystemVersions
 }
 
 /**
@@ -235,18 +254,16 @@ export async function readRecordsWithFallback(
     },
     options.guard,
   )
-  const records = await readWorkspaceRecords({
-    endpoint: options.endpoint,
-    access: options.access,
-    timeoutMs: options.timeoutMs ?? RECORDS_TIMEOUT_MS,
-    ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
-  })
+  const records = await readNeededRecords(
+    { endpoint: options.endpoint, access: options.access, timeoutMs, fetchImpl: options.fetchImpl },
+    { held: options.heldVersions, shown: options.shownVersions },
+  )
   if (!records.available) {
     return cachedRecords(store, records.reason ?? "the records service cannot answer")
   }
   // The service answered: keep what it gave us, and let the service of the older plan
   // catch up with the records it holds.
-  cacheRecords(store, allRecords(records))
+  if (!options.heldVersions) cacheRecords(store, allRecords(records))
   await store.tryAutoSync()
   return records
 }
@@ -300,6 +317,69 @@ export async function writeRecordsRecord(
 }
 
 /**
+ * Whether at least one `system-version` record already exists for `system`.
+ *
+ * Uses a targeted `listRecords({ kind: "system-version", system, limit: 1 })` query
+ * rather than downloading and caching the entire workspace store, keeping landing hooks
+ * bounded in heap and bandwidth as record history grows.
+ */
+export async function hasStoredSystemVersion(
+  clientId: RecordsClientId,
+  system: string,
+  options: ReadRecordsOptions = {},
+): Promise<boolean> {
+  const workspaceRoot = options.workspaceRoot ?? process.cwd()
+  const cache = offlineStore({
+    workspaceRoot,
+    ...(options.env ? { env: options.env } : {}),
+  })
+  const hasSystem = (records: readonly RecordsRecord[]): boolean =>
+    records.some((record) => record.kind === "system-version" && record.system === system)
+
+  const endpoint = options.endpoint ?? process.env[RECORDS_SERVICE_URL_ENV]
+  if (!endpoint) {
+    if (existsSync(localRecordsPath(workspaceRoot))) {
+      const local = await openLocalRecords({ workspaceRoot, clientId })
+      try {
+        const page = await local.service.listRecords(local.access, {
+          kind: "system-version",
+          system,
+          limit: 1,
+        })
+        if (page.records.length > 0) return true
+      } finally {
+        local.close()
+      }
+    }
+    return hasSystem(readCachedRecords(cache))
+  }
+
+  let connection: RecordsConnection | undefined
+  try {
+    connection = recordsConnection(clientId, options)
+  } catch {
+    return hasSystem(readCachedRecords(cache))
+  }
+  if (!connection) return hasSystem(readCachedRecords(cache))
+
+  const client = new RecordsClient({
+    endpoint: connection.endpoint,
+    access: connection.access,
+    cache,
+    timeoutMs: options.timeoutMs ?? RECORDS_TIMEOUT_MS,
+    ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+  })
+  try {
+    const page = await client.listRecords({ kind: "system-version", system, limit: 1 })
+    if (page.records.length > 0) return true
+    return hasSystem(readPendingRecords(cache))
+  } catch (error) {
+    if (error instanceof RecordsError) return hasSystem(readCachedRecords(cache))
+    throw error
+  }
+}
+
+/**
  * The records of the local cache, or the answer that there are none.
  *
  * A cache that holds nothing is not an empty list of records: the records stay
@@ -309,19 +389,4 @@ function cachedRecords(store: CachedReqcoonStore, reason: string): WorkspaceReco
   const records = readCachedRecords(store)
   if (records.length === 0) return unavailableRecords(reason)
   return { ...groupRecords(records), reason: `read from the local cache: ${reason}` }
-}
-
-/** Every record of an answer, in one list. */
-function allRecords(records: WorkspaceRecords): readonly RecordsRecord[] {
-  return [
-    ...records.systemVersions,
-    ...records.alignmentReviews,
-    ...records.requirementReviews,
-    ...records.auditReports,
-    ...(records.sessionAudits ?? []),
-    ...records.testReports,
-    ...records.releaseNotes,
-    ...records.proposals,
-    ...records.proposalDecisions,
-  ]
 }

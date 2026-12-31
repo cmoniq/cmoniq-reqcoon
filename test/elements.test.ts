@@ -145,7 +145,7 @@ function makeTempDir(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix))
 }
 
-test("a glob element is named after the directory that holds it", () => {
+test("a glob element is named after the directory that holds it (WF-REQ-08)", () => {
   const dir = makeTempDir("reqcoon-elements-glob-")
   try {
     writeElementTree(dir)

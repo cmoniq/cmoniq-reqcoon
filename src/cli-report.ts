@@ -4,6 +4,7 @@ import { MAPPED_DEPENDENCY_KIND } from "./core/map-connections.js"
 import { loadRattorneyOngoing } from "./core/rattorney-bridge.js"
 import { evaluateWorkspace } from "./core/report.js"
 import { rollupDocumentedStateLine, rollupReviewLines, rollupTestResultLine } from "./core/rollup-lines.js"
+import { shownSystemVersions } from "./core/shown-versions.js"
 import { readRecordsAs } from "./records/records-connection.js"
 import { eventOf } from "./logging/events.js"
 import { printResult, reportRefusal } from "./logging/output.js"
@@ -59,17 +60,22 @@ export async function runReportCommand(
   const rattorney = await loadRattorneyOngoing(root)
   // The records live in the service of reqcoon: the reviews and the audit reports are
   // read from there, and they are unavailable when the service cannot be reached.
-  const records = await readRecordsAs("cli", { workspaceRoot: root })
+  const versionOptions =
+    selectedVersion === undefined
+      ? {}
+      : projectFilter
+        ? { selectedVersions: { [projectFilter]: selectedVersion } }
+        : { selectedVersion }
+  const records = await readRecordsAs("cli", {
+    workspaceRoot: root,
+    shownVersions: shownSystemVersions(root, versionOptions),
+  })
   const report = evaluateWorkspace(
     root,
     targetManifestPaths,
     rattorney,
     records,
-    selectedVersion !== undefined
-      ? projectFilter
-        ? { selectedVersions: { [projectFilter]: selectedVersion } }
-        : { selectedVersion }
-      : undefined,
+    versionOptions,
   )
 
   const systems = report.systems

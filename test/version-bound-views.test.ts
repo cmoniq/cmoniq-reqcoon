@@ -264,7 +264,7 @@ function seedVersionRecords(v1: RecordsSystemVersionRecord, v2: RecordsSystemVer
   }
 }
 
-test("SRQ-REQ-038 & SRQ-REQ-057: choosing a system version shows its configuration name and both latest unit and deployment test results in CLI text, JSON, and Web UI", async () => {
+test("SRQ-REQ-038 & SRQ-REQ-057: choosing a system version shows its configuration name and both latest unit and deployment test results in CLI text, JSON, and Web UI (WF-REQ-01)", async () => {
   const { ws, v1, v2, commit1, commit2 } = makeVersionedWorkspace()
   try {
     const seeded = seedVersionRecords(v1, v2)

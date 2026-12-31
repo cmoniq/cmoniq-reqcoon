@@ -1,7 +1,8 @@
 import { BENCHMARK_RECORDS_CAPABILITY } from "./protocol.js"
 import type { RecordsAccess } from "./access.js"
 import type { RecordsRecord, RecordsRecordKind } from "./model.js"
-import type { RecordsListRequest, RecordsService, RecordsServiceVersion } from "./service.js"
+import type { RecordsListRequest } from "./list-request.js"
+import type { RecordsService, RecordsServiceVersion } from "./service.js"
 import type { RecordsPage } from "./store.js"
 
 /**

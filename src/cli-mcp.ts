@@ -16,6 +16,7 @@ import {
   recordsAccessFile,
 } from "./records/access-config.js"
 import { localRecordsPath } from "./records/local-records.js"
+import type { HeldSystemVersions } from "./records/needed-records.js"
 import { readRecordsAs, RECORDS_SERVICE_URL_ENV } from "./records/records-connection.js"
 import { unavailableRecords, type WorkspaceRecords } from "./records/workspace-records.js"
 import { reportRefusal } from "./logging/output.js"
@@ -72,15 +73,15 @@ export async function runMcpCommand(rest: string[], root: string): Promise<numbe
       ? resolveWorkspaceAllowlist(root)
       : undefined
   // The clients read the records only from the service: a service that cannot be
-  // reached leaves them unavailable, never empty.
+  // reached leaves them unavailable, never empty. The first tool call reads them, not the
+  // start: a reading takes many calls to the service, an agentic IDE gives up on a server that
+  // does not answer in time, and a new build restarts the servers of all sessions at once.
   const typedClient = clientId as RecordsClientId
-  const records = await readRecordsAs(typedClient, { workspaceRoot: root })
   const refreshRecords = process.env[RECORDS_SERVICE_URL_ENV]
-    ? createRemoteRecordsRefresher(typedClient, root, records)
-    : createLocalRecordsRefresher(typedClient, root, records)
+    ? createRemoteRecordsRefresher(typedClient, root)
+    : createLocalRecordsRefresher(typedClient, root)
   await startReadOnlyMcpServer({
     workspaceRoot: root,
-    records,
     ...(allowProjects ? { allowProjects } : {}),
     refreshRecords,
   })
@@ -98,25 +99,25 @@ function remoteRefreshTtlMs(): number {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : DEFAULT_REMOTE_REFRESH_TTL_MS
 }
 
-/** Reload remote records after `ttlMs` has elapsed so long-lived MCP sessions see new landings. */
+/** Read the remote records on the first call and again after `ttlMs` has elapsed, so long-lived MCP sessions see new landings. */
 function createRemoteRecordsRefresher(
   clientId: RecordsClientId,
   workspaceRoot: string,
-  initial: WorkspaceRecords,
 ): () => Promise<WorkspaceRecords> {
-  let cached = initial
-  let lastLoadedAt = Date.now()
+  let cached: WorkspaceRecords | undefined
+  const heldVersions: HeldSystemVersions = new Map()
+  let lastLoadedAt = 0
   const ttlMs = remoteRefreshTtlMs()
   return async () => {
     const now = Date.now()
-    if (now - lastLoadedAt < ttlMs) return cached
+    if (cached && now - lastLoadedAt < ttlMs) return cached
     try {
-      cached = await readRecordsAs(clientId, { workspaceRoot })
+      cached = await readRecordsAs(clientId, { workspaceRoot, heldVersions })
       lastLoadedAt = Date.now()
       return cached
     } catch (error) {
       return unavailableRecords(
-        `could not reload remote records: ${error instanceof Error ? error.message : String(error)}`,
+        `could not read the remote records: ${error instanceof Error ? error.message : String(error)}`,
       )
     }
   }
@@ -132,24 +133,23 @@ function localRecordsSignature(workspaceRoot: string): string {
   return `${part(db)}|${part(wal)}`
 }
 
-/** Reload local `.reqcoon/records.db` only when its file stat signature changes. */
+/** Read local `.reqcoon/records.db` on the first call and again when its file stat signature changes. */
 function createLocalRecordsRefresher(
   clientId: RecordsClientId,
   workspaceRoot: string,
-  initial: WorkspaceRecords,
 ): () => Promise<WorkspaceRecords> {
-  let cached = initial
-  let lastSignature = localRecordsSignature(workspaceRoot)
+  let cached: WorkspaceRecords | undefined
+  let lastSignature: string | undefined
   return async () => {
     const nextSignature = localRecordsSignature(workspaceRoot)
-    if (nextSignature === lastSignature) return cached
+    if (cached && nextSignature === lastSignature) return cached
     try {
       cached = await readRecordsAs(clientId, { workspaceRoot })
       lastSignature = nextSignature
       return cached
     } catch (error) {
       return unavailableRecords(
-        `could not reload local records: ${error instanceof Error ? error.message : String(error)}`,
+        `could not read the local records: ${error instanceof Error ? error.message : String(error)}`,
       )
     }
   }

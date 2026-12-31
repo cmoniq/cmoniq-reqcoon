@@ -151,7 +151,7 @@ function setupImpactWorkspace(): { readonly ws: string; readonly projDir: string
   return { ws, projDir }
 }
 
-test("SRQ-REQ-022: reverse lookup resolves changed test and documentation files, and change-start lookup automatically resolves Git changes and active rattorney work with full chains and artefacts", async () => {
+test("SRQ-REQ-022: reverse lookup resolves changed test and documentation files, and change-start lookup automatically resolves Git changes and active rattorney work with full chains and artefacts (WF-REQ-05)", async () => {
   const fx = setupImpactWorkspace()
   try {
     // 1. Reverse lookup for changed test files (unit + deployment) and documentation pages (project-relative and workspace-relative).

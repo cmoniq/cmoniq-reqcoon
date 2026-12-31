@@ -96,7 +96,7 @@ async function newService(options: {
   return { service: new RecordsService({ store }), store, database }
 }
 
-test("every kind of record is stored and read through the service", async (t) => {
+test("every kind of record is stored and read through the service (WF-REQ-09)", async (t) => {
   if (!fixture) {
     t.skip("docker is not installed")
     return

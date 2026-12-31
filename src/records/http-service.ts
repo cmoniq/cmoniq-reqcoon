@@ -10,7 +10,8 @@ import type { RecordsOperation } from "./protocol.js"
 import { RecordsError, RecordsInvalidRequestError, RecordsSchemaVersionError } from "./errors.js"
 import type { RecordsAccess } from "./access.js"
 import type { RecordsAccessRegistry } from "./access-config.js"
-import type { RecordsListRequest, RecordsService } from "./service.js"
+import type { RecordsListRequest } from "./list-request.js"
+import type { RecordsService } from "./service.js"
 import { inRequestContext, openRequestOutcome, pathOf } from "../logging/http-request.js"
 
 /**

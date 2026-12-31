@@ -18,6 +18,7 @@ export const REQCOON_CONTRIBUTION_CONTRACT_VERSION = 1
 /** Canonical contribution IDs compiled in `reqcoon/rizzplay/reqcoon.json`. */
 export const REQUIREMENT_IDENTIFICATION_CONTRIBUTION_REF = "reqcoon/requirement-identification"
 export const CHAIN_PROPAGATION_CONTRIBUTION_REF = "reqcoon/chain-propagation-instruction"
+export const WORKFLOW_STEPS_CONTRIBUTION_REF = "reqcoon/workflow-steps"
 
 const DEFAULT_TIMEOUT_MS = 1000
 const MAX_LEVELS_UP = 6
@@ -32,6 +33,7 @@ export interface ReqcoonContributionContentRef {
 export interface ReqcoonContributionRefs {
   readonly requirementIdentification?: ReqcoonContributionContentRef
   readonly chainPropagation?: ReqcoonContributionContentRef
+  readonly workflowSteps?: ReqcoonContributionContentRef
 }
 
 /** Generic `POST /state` contribution publication payload. */
@@ -66,8 +68,6 @@ export interface RizzstructionsServiceInfo {
 /** Contribution status returned by `GET /state?program=...&session=...&contribution=...`. */
 export interface RizzstructionsContributionStatus {
   readonly deliveredRevision?: number
-  readonly currentRevision?: number
-  readonly withdrawn?: boolean
 }
 
 let cachedRefs: ReqcoonContributionRefs | undefined
@@ -107,6 +107,9 @@ export function loadBundledReqcoonContributionRefs(
       ...(findRef(CHAIN_PROPAGATION_CONTRIBUTION_REF)
         ? { chainPropagation: findRef(CHAIN_PROPAGATION_CONTRIBUTION_REF) }
         : {}),
+      ...(findRef(WORKFLOW_STEPS_CONTRIBUTION_REF)
+        ? { workflowSteps: findRef(WORKFLOW_STEPS_CONTRIBUTION_REF) }
+        : {}),
     }
     if (!rizzplayPath) cachedRefs = refs
     return refs
@@ -115,8 +118,8 @@ export function loadBundledReqcoonContributionRefs(
   }
 }
 
-/** Build a `POST /state` contribute or withdraw payload for `reqcoon/requirement-identification`. */
-export function buildRequirementIdentificationContributionRequest(input: {
+/** What one publication of a Reqcoon contribution carries; without facts it withdraws the contribution. */
+export interface ReqcoonContributionInput {
   readonly program: string
   readonly session: string
   readonly revision: number
@@ -127,82 +130,48 @@ export function buildRequirementIdentificationContributionRequest(input: {
     readonly nudgeText: string
   }
   readonly observedAt?: string
-}): ReqcoonContributionStateRequest {
-  if (!input.facts) {
-    return {
-      program: input.program,
-      session: input.session,
-      contribute: {
-        owner: "reqcoon",
-        id: "requirement-identification",
-        revision: input.revision,
-        contract: REQCOON_CONTRIBUTION_CONTRACT_VERSION,
-        withdraw: true,
-      },
-    }
-  }
+}
+
+function buildContributionRequest(ref: string, input: ReqcoonContributionInput): ReqcoonContributionStateRequest {
+  const { program, session, revision, contentRef, facts } = input
+  const envelope = {
+    owner: "reqcoon",
+    id: ref.replace(/^reqcoon\//, ""),
+    revision,
+    contract: REQCOON_CONTRIBUTION_CONTRACT_VERSION,
+  } as const
+  if (!facts) return { program, session, contribute: { ...envelope, withdraw: true } }
   return {
-    program: input.program,
-    session: input.session,
+    program,
+    session,
     contribute: {
-      owner: "reqcoon",
-      id: "requirement-identification",
-      revision: input.revision,
-      contract: REQCOON_CONTRIBUTION_CONTRACT_VERSION,
-      content: input.contentRef,
-      facts: {
-        lines: input.facts.lines,
-        briefText: input.facts.briefText,
-        nudgeText: input.facts.nudgeText,
-      },
+      ...envelope,
+      content: contentRef,
+      facts: { lines: facts.lines, briefText: facts.briefText, nudgeText: facts.nudgeText },
       observedAt: input.observedAt ?? new Date().toISOString(),
     },
   }
 }
 
+/** Build a `POST /state` contribute or withdraw payload for `reqcoon/requirement-identification`. */
+export function buildRequirementIdentificationContributionRequest(
+  input: ReqcoonContributionInput,
+): ReqcoonContributionStateRequest {
+  return buildContributionRequest(REQUIREMENT_IDENTIFICATION_CONTRIBUTION_REF, input)
+}
+
 /** Build a `POST /state` contribute or withdraw payload for `reqcoon/chain-propagation-instruction`. */
-export function buildChainPropagationContributionRequest(input: {
-  readonly program: string
-  readonly session: string
-  readonly revision: number
-  readonly contentRef: ReqcoonContributionContentRef
-  readonly facts?: {
-    readonly lines: readonly string[]
-    readonly briefText: string
-    readonly nudgeText: string
-  }
-  readonly observedAt?: string
-}): ReqcoonContributionStateRequest {
-  if (!input.facts) {
-    return {
-      program: input.program,
-      session: input.session,
-      contribute: {
-        owner: "reqcoon",
-        id: "chain-propagation-instruction",
-        revision: input.revision,
-        contract: REQCOON_CONTRIBUTION_CONTRACT_VERSION,
-        withdraw: true,
-      },
-    }
-  }
-  return {
-    program: input.program,
-    session: input.session,
-    contribute: {
-      owner: "reqcoon",
-      id: "chain-propagation-instruction",
-      revision: input.revision,
-      contract: REQCOON_CONTRIBUTION_CONTRACT_VERSION,
-      content: input.contentRef,
-      facts: {
-        lines: input.facts.lines,
-        briefText: input.facts.briefText,
-        nudgeText: input.facts.nudgeText,
-      },
-      observedAt: input.observedAt ?? new Date().toISOString(),
-    },
-  }
+export function buildChainPropagationContributionRequest(
+  input: ReqcoonContributionInput,
+): ReqcoonContributionStateRequest {
+  return buildContributionRequest(CHAIN_PROPAGATION_CONTRIBUTION_REF, input)
+}
+
+/** Build a `POST /state` contribute or withdraw payload for `reqcoon/workflow-steps`. */
+export function buildWorkflowStepsContributionRequest(
+  input: ReqcoonContributionInput,
+): ReqcoonContributionStateRequest {
+  return buildContributionRequest(WORKFLOW_STEPS_CONTRIBUTION_REF, input)
 }
 
 /** Read `rizzstructions` service address and negotiated contribution contract version. */
@@ -307,13 +276,9 @@ export function createReqcoonContributionPublisher(options: {
       const res = await fetchWithTimeout(`${svc.url}/state?${qs.toString()}`, timeoutMs)
       if (!res?.ok) return undefined
       try {
-        const body = (await res.json()) as {
-          status?: { deliveredRevision?: number; currentRevision?: number; withdrawn?: boolean }
-          deliveredRevision?: number
-        }
-        if (body.status) return body.status
-        return typeof body.deliveredRevision === "number"
-          ? { deliveredRevision: body.deliveredRevision }
+        const { contribution } = (await res.json()) as { contribution?: { deliveredRevision?: unknown } }
+        return typeof contribution?.deliveredRevision === "number"
+          ? { deliveredRevision: contribution.deliveredRevision }
           : undefined
       } catch {
         return undefined

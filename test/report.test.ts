@@ -51,7 +51,7 @@ const MATRIX: Row[] = [
   { name: "the requirement is not built yet", srq: "SRQ-ALP-003", state: "unimplemented" },
 ]
 
-test("reports the truthful state of every situation in the matrix", () => {
+test("reports the truthful state of every situation in the matrix (WF-REQ-08)", () => {
   for (const row of MATRIX) {
     const fx = setupFixture()
     try {

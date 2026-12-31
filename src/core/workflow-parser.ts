@@ -11,6 +11,7 @@ import { isAbsolute, resolve } from "node:path"
 import { PUBLIC_INTERFACE_TYPES } from "@cmoniq/cmoniq-map"
 import type { AlignmentFinding } from "./findings.js"
 import { hashNodeContent } from "./hash.js"
+import { parseStepCommandsField, STEP_COMMANDS_FIELD } from "./workflow-step-commands.js"
 import {
   EMPTY_MOMENT_TOKENS,
   GENERAL_FLOW_HEADER_PREFIXES,
@@ -341,6 +342,7 @@ export function parseWorkflowDocumentText(relPath: string, rawText: string): Par
     const connectionsRaw = meta.get("Connections") ?? ""
     const connections = connectionsRaw ? parseConnectionsField(connectionsRaw, rawId, normalizedRel, findings) : []
     const mapView = parseMapViewField(meta.get("Map view") ?? "")
+    const stepCommands = parseStepCommandsField(meta.get(STEP_COMMANDS_FIELD) ?? "", rawId, normalizedRel, findings)
     const proofRaw = meta.get("Proof") ?? ""
     const proofPaths = proofRaw && !WORKFLOW_PROOF_PLACEHOLDER_RE.test(proofRaw) ? extractProofPaths(proofRaw, rawId) : []
     const { steps, moments } = parseStepTable(bodyLines, kind, rawId, normalizedRel, findings)
@@ -364,6 +366,7 @@ export function parseWorkflowDocumentText(relPath: string, rawText: string): Par
       proofPaths,
       connections,
       ...(mapView ? { mapView } : {}),
+      stepCommands,
       steps,
       moments,
       recoveryBranches,

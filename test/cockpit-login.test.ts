@@ -94,7 +94,7 @@ test.after(() => {
   for (const directory of directories) rmSync(directory, { recursive: true, force: true })
 })
 
-test("the login page asks for the name and the password, and shows no access", async () => {
+test("the login page asks for the name and the password, and shows no access (WF-REQ-02)", async () => {
   const cockpit = await startCockpit()
   try {
     const page = await (await fetch(`${cockpit.url}/login`)).text()

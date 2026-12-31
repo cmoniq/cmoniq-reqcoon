@@ -100,7 +100,7 @@ test.after(() => {
   for (const directory of directories) rmSync(directory, { recursive: true, force: true })
 })
 
-test("a missing access file gives a Cockpit without a login, before and after the switch", async () => {
+test("a missing access file gives a Cockpit without a login, before and after the switch (WF-REQ-02)", async () => {
   const workspaceRoot = newWorkspace()
   // Before the switch the Cockpit has no service of the records: it starts and shows the
   // requirements and the links of the workspace.

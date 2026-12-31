@@ -65,7 +65,7 @@ function makePaneDeepLinkSandbox(opts: { href: string; innerWidth: number }) {
   return { sandbox, opened, attrs, openFullBtn }
 }
 
-test("reqcoon #node= deep link docks inspector on ?embed=pane and <760px, floats at 1280px", () => {
+test("reqcoon #node= deep link docks inspector on ?embed=pane and <760px, floats at 1280px (WF-REQ-01)", () => {
   const pane = makePaneDeepLinkSandbox({
     href: "http://127.0.0.1:4173/?embed=pane#project=rattorney&node=SRQ-RAT-014",
     innerWidth: 520,

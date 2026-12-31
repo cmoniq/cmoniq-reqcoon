@@ -2,6 +2,30 @@
 
 All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
+## 0.12.0 - 2026-12-31
+
+### Added
+
+- An agent gets the steps of a workflow at the moment when it starts one of them. Name the commands or MCP tools under `Step commands:` in `WORKFLOWS.md`; the agent then gets these steps and the ways to recover, word for word. This needs `rizzstructions`. Its version 0.16.0 takes at most 4 KB for one text, so longer steps need a newer version.
+- A workflow can point to steps of another workflow instead of repeating them. `reqcoon workflows --check` reports a pointer or a step command that leads nowhere.
+- A workflow can cover several projects: it may trace to the requirements of every project that the manifest lists under `dependencies`.
+- The new skill `workflow-house-style` helps agents to write workflows that are short and true.
+- The Cockpit opens the map of connected tools from a button in its header.
+- `reqcoon landing-records --snapshots-only` stores the version of a landing without starting audits in the background.
+
+### Changed
+
+- Reading from a records service is much faster when it holds many versions. `reqcoon` now fetches the content of only those versions that an answer needs. Update the service and the clients: a new client works with an older service, but stays slow.
+- The local cache is much smaller for the same reason. An older version that you select while you are offline is shown without its content, and the view says so.
+- `reqcoon workflows --check` names a project whose folder is missing on this computer as not checked, and no longer reports its files as missing.
+- For programs that use the package: `requirementCount` of a listed system version is missing when the content of that version was not read.
+
+### Fixed
+
+- The MCP server starts at once and reads the records at the first tool call. Before, an editor with a time limit for the start could drop the server.
+- Files of a project inside another project no longer cause the warning that they are not linked to a requirement.
+- `reqcoon` now recognizes that `rizzstructions` has delivered a hint. Before, no hint ever counted as delivered.
+
 ## 0.11.1 - 2026-12-31
 
 ### Changed

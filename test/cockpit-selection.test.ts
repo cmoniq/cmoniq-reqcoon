@@ -14,7 +14,7 @@ import { click, renderCockpitInDom } from "./dom.js"
 import { makeReviewWorkspace } from "./review-workspace.js"
 import { writeConfig } from "./write-config.js"
 
-test("a click on a node selects it; the button of the card opens its window", () => {
+test("a click on a node selects it; the button of the card opens its window (WF-REQ-01)", () => {
   const dir = makeReviewWorkspace()
   try {
     const html = renderCockpitHtml(evaluateWorkspace(dir))

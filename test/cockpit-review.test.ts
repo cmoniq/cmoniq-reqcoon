@@ -1,17 +1,19 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { rmSync } from "node:fs"
+import { existsSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { evaluateWorkspace, writeTestResultFile } from "../src/index.js"
-import { startCockpitWithRecords } from "./records-service-fixture.js"
+import { localRecordsPath } from "../src/records/local-records.js"
+import { startCockpitWithLocalRecords, startCockpitWithRecords } from "./records-service-fixture.js"
 import { makeReviewWorkspace } from "./review-workspace.js"
 
 /**
- * The review of a human, as the Cockpit writes it.
+ * The review of a human, as the Cockpit writes it (WF-REQ-02).
  *
- * The review goes into the service of the records — never into a file of the workspace —
+ * The review goes into the service of the records (or `.reqcoon/records.db` when no
+ * service is configured, SRQ-REQ-080) — never into a spec file of the workspace —
  * and only the developer that is logged in may record one.
- * Proves TST-REQ-020, TST-REQ-043 — the system requirements whose proof this suite carries.
+ * Proves TST-REQ-020, TST-REQ-043, TST-REQ-080 — the system requirements whose proof this suite carries.
  */
 
 type ReviewResponse = {
@@ -192,6 +194,45 @@ test("POST /api/review refuses a payload above the size cap", async () => {
     const res = await postReview(server.url, server.csrfToken, undefined, { raw: huge, cookie })
     assert.equal(res.status, 413)
     assert.equal(res.body.error, "Request body too large.")
+  } finally {
+    await server.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("Cockpit writes and reads back human reviews in local .reqcoon/records.db when no service is configured (SRQ-REQ-080, WF-REQ-02)", async () => {
+  const dir = makeReviewWorkspace()
+  const server = await startCockpitWithLocalRecords(dir)
+  try {
+    const cookie = await server.login()
+
+    const reqRev = await fetch(`${server.url}/api/requirement-review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": server.csrfToken, Cookie: cookie },
+      body: JSON.stringify({ systemId: "demo", targetId: "SRQ-DEM-001", status: "accepted" }),
+    })
+    const reqRevText = await reqRev.text()
+    assert.equal(reqRev.status, 200, reqRevText)
+    const reqRevBody = JSON.parse(reqRevText) as { ok: boolean; report?: ReturnType<typeof evaluateWorkspace> }
+    assert.equal(reqRevBody.ok, true)
+    assert.equal(reqRevBody.report!.systems[0]!.srqs.find((s) => s.id === "SRQ-DEM-001")!.requirementReview.human, "accepted")
+
+    const alignRev = await postReview(
+      server.url,
+      server.csrfToken,
+      { systemId: "demo", status: "fulfilled", srqIds: ["SRQ-DEM-001"] },
+      { cookie },
+    )
+    assert.equal(alignRev.status, 200)
+    assert.equal(alignRev.body.ok, true)
+    assert.equal(existsSync(localRecordsPath(dir)), true, "local .reqcoon/records.db must be created")
+
+    const reread = (await (
+      await fetch(`${server.url}/api/report`, { headers: { Cookie: cookie } })
+    ).json()) as ReturnType<typeof evaluateWorkspace>
+    const srq = reread.systems[0]!.srqs.find((s) => s.id === "SRQ-DEM-001")!
+    assert.equal(srq.requirementReview.human, "accepted")
+    assert.equal(srq.alignmentReview.human, "fulfilled")
   } finally {
     await server.close()
     rmSync(dir, { recursive: true, force: true })

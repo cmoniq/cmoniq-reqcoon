@@ -41,7 +41,7 @@ function run(args: readonly string[], cwd?: string) {
   return { code: result.status ?? -1, stdout: result.stdout, stderr: result.stderr }
 }
 
-describe("reqcoon init and reqcoon uninstall lifecycle", () => {
+describe("reqcoon init and reqcoon uninstall lifecycle (WF-REQ-13)", () => {
   it("previews init without --yes and writes nothing", () => {
     const preview = run(["init", "--ide", "opencode", "--json"])
     assert.equal(preview.code, 0, preview.stderr)
@@ -173,15 +173,30 @@ describe("reqcoon init and reqcoon uninstall lifecycle", () => {
     assert.deepEqual(againReport.removed, [])
   })
 
-  it("ships neutral developer wording without hardcoded personal names in CLI help and req-house-style", () => {
+  it("ships neutral developer wording without hardcoded personal names in CLI help, req-house-style, and workflow-house-style", () => {
     const help = run(["--help"])
     assert.equal(help.code, 0, help.stderr)
     assert.doesNotMatch(help.stdout, /\bSimon\b/)
-    const compiledSkill = readFileSync(
-      fileURLToPath(new URL("../../skills/req-house-style/SKILL.md", import.meta.url)),
-      "utf8",
-    )
-    assert.doesNotMatch(compiledSkill, /\bSimon\b/)
-    assert.doesNotMatch(compiledSkill, /06_agents_working_directory/)
+    for (const skillId of ["req-house-style", "workflow-house-style"] as const) {
+      const compiledSkill = readFileSync(
+        fileURLToPath(new URL(`../../skills/${skillId}/SKILL.md`, import.meta.url)),
+        "utf8",
+      )
+      assert.doesNotMatch(compiledSkill, /\bSimon\b/)
+      assert.doesNotMatch(compiledSkill, /06_agents_working_directory/)
+      if (skillId === "workflow-house-style") {
+        assert.doesNotMatch(compiledSkill, /05_documentation|08_devOps_projects/)
+        assert.match(compiledSkill, /dependencies\[\]/)
+        assert.match(compiledSkill, /reqcoon workflows/)
+      }
+    }
+    const compiledRizzplay = JSON.parse(
+      readFileSync(fileURLToPath(new URL("../../rizzplay/reqcoon.json", import.meta.url)), "utf8"),
+    ) as {
+      skills?: Array<{ id: string }>
+      conditionalInstructions?: Array<{ id: string }>
+    }
+    assert.ok(compiledRizzplay.skills?.some((s) => s.id === "workflow-house-style"))
+    assert.ok(compiledRizzplay.conditionalInstructions?.some((c) => c.id === "reqcoon-before-workflows-edit"))
   })
 })

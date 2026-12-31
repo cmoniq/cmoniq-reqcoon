@@ -92,7 +92,7 @@ function srqOf(review: OldHumanReview): string {
   return review.srq
 }
 
-test("the import reads the old reviews and leaves the old attestations and audits alone", () => {
+test("the import reads the old reviews and leaves the old attestations and audits alone (WF-REQ-09)", () => {
   const dir = mkdtempSync(join(tmpdir(), "reqcoon-import-mixed-"))
   try {
     writeFileSync(join(dir, "alpha.json"), oldReviewFile({ "SRQ-ALP-001": oldReview() }))

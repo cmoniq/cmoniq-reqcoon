@@ -5,8 +5,9 @@
 import {
   CARRIES_THE_REQUIREMENT,
   canonicalFileKey,
-  indexSystem,
+  indexWorkspaceSystems,
   isInTrackedSurface,
+  isOwnedByNestedSystem,
   manifestOf,
   resolveInSystem,
   workflowsForFile,
@@ -186,13 +187,14 @@ export function buildChainPropagationInstruction(
   if (files.length === 0) return undefined
 
   const parsed = parseReport(report)
-  const indexes = (parsed.systems ?? []).map(indexSystem)
+  const indexes = indexWorkspaceSystems(parsed.systems ?? [])
   const links: ChainLink[] = []
   const workflows: ChainWorkflowRef[] = []
   const orphans: ChainOrphan[] = []
   const seenLinks = new Set<string>()
   const seenWorkflows = new Set<string>()
   const seenOrphans = new Set<string>()
+  const touchedSystemIds = new Set<string>()
   const excludeWorkflowKeys = options.excludeWorkflowKeys
 
   for (const file of files) {
@@ -201,6 +203,7 @@ export function buildChainPropagationInstruction(
       if (!resolved) continue
 
       if (resolved.known) {
+        touchedSystemIds.add(index.id)
         const claims = index.byFile.get(resolved.known) ?? []
         for (const claim of claims) {
           const carries = [...claim.kinds].some((kind) => CARRIES_THE_REQUIREMENT.has(kind))
@@ -233,6 +236,7 @@ export function buildChainPropagationInstruction(
       const rel =
         resolved.known ?? resolved.candidates.find((c) => isInTrackedSurface(index, c))
       if (!rel) continue
+      if (isOwnedByNestedSystem(index, rel, indexes)) continue
       const key = `${index.id}|${rel}`
       if (seenOrphans.has(key)) continue
       seenOrphans.add(key)
@@ -269,7 +273,7 @@ export function buildChainPropagationInstruction(
     bodyLines.push(`- ${kind} file in the internal project ${orphan.system}: ${orphan.path} — ${why}`)
     bodyLines.push(`  link it in ${orphan.manifest} (impl / test / doc) or document why it exists.`)
   }
-  bodyLines.push(...formatWorkflowHintLines(workflows).lines)
+  bodyLines.push(...formatWorkflowHintLines(workflows, { touchedSystemIds }).lines)
 
   const touchedList = files.join(", ")
   const heading =

@@ -20,7 +20,7 @@ afterEach(() => {
   while (tempDirs.length > 0) rmSync(tempDirs.pop()!, { recursive: true, force: true })
 })
 
-describe("reqcoon scripts/install_systemd_unit.sh", () => {
+describe("reqcoon scripts/install_systemd_unit.sh (WF-REQ-13)", () => {
   it("prints a Restart=always loopback unit on port 4173 with --no-open and optional REQCOON_RECORDS_URL", () => {
     const dir = makeTempDir()
     const workspace = join(dir, "workspace")

@@ -54,13 +54,15 @@ function syncEmbedPaneChrome() {
 function parseCockpitHash(rawHash) {
   const text = String(rawHash || "").replace(/^#/, "").trim();
   if (!text) return null;
-  if (text === "map") return { project: "", node: "", view: "map" };
+  if (text === "map") return { project: "", node: "", view: "map", part: "", lens: "" };
   const params = new URLSearchParams(text);
   const view = (params.get("view") || "").trim();
   const project = (params.get("project") || "").trim();
   const node = (params.get("node") || "").trim();
+  const part = (params.get("part") || "").trim();
+  const lens = (params.get("lens") || "").trim();
   if (!project && !node && view !== "map") return null;
-  return { project, node, view };
+  return { project, node, view, part, lens };
 }
 
 function findNodeInSystem(sys, nodeId) {
@@ -123,7 +125,14 @@ function applyCockpitDeepLink() {
   const parsed = parseCockpitHash(rawHash);
   if (!parsed) return false;
   if (parsed.view === "map" && !parsed.project && !parsed.node) {
-    if (typeof setSystemMapOpen === "function") setSystemMapOpen(true);
+    if (typeof setSystemMapOpen === "function") {
+      const focus = parsed.lens
+        ? { activateLayers: ["reqcoon-workflows"], lensId: parsed.lens }
+        : parsed.part
+          ? { component: parsed.part }
+          : undefined;
+      setSystemMapOpen(true, focus);
+    }
     return true;
   }
   if (typeof setSystemMapOpen === "function" && typeof systemMapOpen !== "undefined" && systemMapOpen) {

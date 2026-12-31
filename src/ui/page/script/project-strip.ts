@@ -83,6 +83,7 @@ export const SCRIPT_PROJECT_STRIP = `function renderProjectStrip() {
         <button type="button" class="lc-icon-button strip-btn" data-strip-tab="detail" title="Project overview dossier" aria-label="Overview"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.2 6h5.6M5.2 8.5h5.6M5.2 11h3.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
         <button type="button" class="lc-icon-button strip-btn" data-strip-tab="gaps" title="Gaps & to-do" aria-label="Gaps"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M8 2.4 L14 13.2 L2 13.2 Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 6.4v3.2M8 11.4v.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
         <button type="button" class="lc-icon-button strip-btn" data-strip-tab="coverage" title="Code coverage" aria-label="Coverage"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="2.5" y="9" width="2.8" height="4.5" rx=".6" fill="currentColor"/><rect x="6.6" y="6" width="2.8" height="7.5" rx=".6" fill="currentColor"/><rect x="10.7" y="3" width="2.8" height="10.5" rx=".6" fill="currentColor"/></svg></button>
+        \${LIVE ? \`<button type="button" class="lc-icon-button strip-btn" data-strip-map="\${esc(sys.id)}" title="Show on System Map" aria-label="Show on System Map"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.5" cy="4" r="1.6"/><circle cx="12.5" cy="4" r="1.6"/><circle cx="8" cy="12" r="1.6"/><line x1="5.1" y1="4" x2="10.9" y2="4"/><line x1="4.4" y1="5.4" x2="7.1" y2="10.6"/><line x1="11.6" y1="5.4" x2="8.9" y2="10.6"/></svg></button>\` : ""}
       </div>
     </div>\`;
   host.querySelectorAll("[data-strip-tab]").forEach(b => b.addEventListener("click", () => {
@@ -100,6 +101,10 @@ export const SCRIPT_PROJECT_STRIP = `function renderProjectStrip() {
   host.querySelectorAll("[data-strip-domain]").forEach(b => b.addEventListener("click", () => {
     inspectOhpDomain(b.dataset.stripDomain);
   }));
+  host.querySelector("[data-strip-map]")?.addEventListener("click", (ev) => {
+    const id = ev.currentTarget.dataset.stripMap;
+    if (typeof openSystemMapForPart === "function") openSystemMapForPart(id);
+  });
 }
 
 /**

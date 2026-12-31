@@ -72,8 +72,8 @@ Agents editing code in a Reqcoon-tracked workspace face two recurring failure mo
   - Surfaces `PRQ -> EPI -> UC -> SRQ`, linked tests/docs, and affected `WF-*` workflows once
     per canonical file and once per workflow per session.
   - Reconciles in-flight batches strictly against confirmed `deliveredRevision` from
-    `rizzstructions` so observe-only `tool.after` hooks (such as Antigravity `PostToolUse`) and
-    failed handoffs retain pending files and flush cleanly on the next speakable `prompt`.
+    `rizzstructions` so failed handoffs retain pending files and flush cleanly on the next
+    speakable `prompt`.
   - Warns once per canonical file on unlinked/orphan implementation files edited inside
     `internal` projects' tracked surfaces, naming the project manifest path.
 - **Silence rules:**
@@ -81,9 +81,23 @@ Agents editing code in a Reqcoon-tracked workspace face two recurring failure mo
   - Read-only inspection stays silent on unlinked/orphan files.
   - `external` projects stay silent on unlinked files; paths outside tracked surfaces stay
     silent.
+  - Enclosing projects stay silent on unlinked/orphan files that fall inside a more specific
+    nested registered project root.
   - Missing workspaces or broken manifests fail open to silence.
   - Real `session.end` deletes persisted per-session state (`turn-complete` and `subagent-stop`
     preserve it).
+
+### 3. `reqcoon/workflow-steps` (`tool.before`, `tool.after`, `prompt`, `priority: high`, `pace: { perRevision: true }`)
+
+- **Evidence:** The agent starts a command, or a tool of an MCP server, that a workflow names under
+  `Step commands:`. The comparison reads the program and the subcommand, so `git -C <path> commit` counts as
+  `git commit`.
+- **Intervention:** The title of the workflow, the named steps, the steps of other workflows to which they
+  point, and every recovery branch, word for word from the workflow files. When two started workflows describe
+  the same work, only the one that points to the other speaks.
+- **Silence:** A session gets the same steps once. They come again when rizzstructions did not confirm the
+  delivery, and after a summary.
+- **Size:** At most 32 lines and 7000 bytes; a longer text ends with the file and the line of the workflow.
 
 ## Concrete Case Requiring Information Absent from Ordinary Source Inspection
 

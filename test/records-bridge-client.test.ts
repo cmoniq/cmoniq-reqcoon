@@ -77,7 +77,7 @@ function bridgeEnvironment(home: string, url: string, accessFile: string): NodeJ
   }
 }
 
-/** Run the bridge of the CLI with the arguments that are named and wait for its end. */
+/** Run the bridge of the CLI with the arguments that are named, call one tool, and wait for its end. */
 async function runBridge(
   args: readonly string[],
   env: NodeJS.ProcessEnv,
@@ -90,9 +90,13 @@ async function runBridge(
   child.stderr.on("data", (chunk: Buffer) => {
     stderr += chunk.toString()
   })
-  child.stdout.resume()
-  // The end of the input closes the bridge; it has read the records by then.
-  child.stdin.end()
+  // The bridge reads the records for a tool call. The end of the input closes the bridge once
+  // the answer is there; a refused start closes the output without one.
+  child.stdout.once("data", () => child.stdin.end())
+  child.stdin.on("error", () => {})
+  child.stdin.write(
+    `${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "reqcoon_project_summary", arguments: {} } })}\n`,
+  )
   const code = await new Promise<number>((resolve) => {
     child.on("close", (value) => resolve(value ?? 0))
   })
@@ -164,7 +168,7 @@ test("the records are read with the token of the file", async () => {
       },
     })
     assert.equal(records.available, true, "the records came from the service")
-    assert.deepEqual(seen, [`Bearer ${READER_TOKEN}`], "the service saw the token of the scoped reader")
+    assert.deepEqual([...new Set(seen)], [`Bearer ${READER_TOKEN}`], "the service saw the token of the scoped reader and no other")
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
@@ -214,7 +218,8 @@ test("the bridge without a client asks for no access", async () => {
   const home = mkdtempSync(join(tmpdir(), "reqcoon-bridge-home-"))
   try {
     const accessFile = writeReaderAccess(home)
-    await runBridge(["--readonly"], bridgeEnvironment(home, service.url, accessFile))
+    const run = await runBridge(["--readonly"], bridgeEnvironment(home, service.url, accessFile))
+    assert.equal(run.code, 0, `the bridge ended with ${run.stderr}`)
     assert.deepEqual(service.tokens, [], "the service was not asked: the file is not for that client")
   } finally {
     rmSync(home, { recursive: true, force: true })

@@ -7,9 +7,11 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 import { rizzplayPath, writeStoredRizzplay, type Rizzplay } from "@cmoniq/cmoniq-rizzler"
 import {
   buildChainPropagationInstruction,
+  canonicalFileKey,
   chainStateFilePath,
   createReqcoonSessionTool,
   evaluateRequirementIdentification,
+  indexWorkspaceSystems,
   isRequirementLookupEnabled,
   loadBundledReqcoonContributionRefs,
   readRequirementOntologyConcepts,
@@ -91,7 +93,7 @@ function writeToolsRegistry(
   }
 }
 
-test("t-ab0e6d Check 1: lookup and stale citation policy respects absent/disabled/enabled Reqcoon and Rattorney toggles", () => {
+test("t-ab0e6d Check 1: lookup and stale citation policy respects absent/disabled/enabled Reqcoon and Rattorney toggles (WF-REQ-06)", () => {
   const dir = mkdtempSync(join(tmpdir(), "reqcoon-lookup-toggles-"))
   try {
     writeOntology(dir, [LANDING_CONCEPT, PR_READY_CONCEPT])
@@ -305,6 +307,152 @@ test("t-ab0e6d Check 2: chain-propagation preserves source selection, evidence s
 
   // Broken report JSON fails open to undefined.
   assert.equal(buildChainPropagationInstruction("src/core.ts", "{ broken json", { mode: "edit" }), undefined)
+})
+
+test("t-7074ed: chain-propagation suppresses enclosing-project unlinked warnings for nested registered projects while preserving direct enclosing warnings", () => {
+  const report: ChainReport = {
+    workspaceRoot: "/repo",
+    systems: [
+      {
+        id: "monorepo",
+        name: "monorepo",
+        mode: "internal",
+        rootDir: "/repo",
+        manifestPath: "/repo/.reqcoon/projects/monorepo.json",
+        srqs: [
+          {
+            id: "SRQ-MNR-010",
+            requirement: "Workspace hooks guard commits.",
+            alignmentState: "aligned",
+            impl: [
+              { path: "configs/git/hooks/pre-commit.sh", exists: true },
+              { path: "packages/nested-cli/src/land.ts", exists: true },
+            ],
+          },
+        ],
+      },
+      {
+        id: "nested-app",
+        name: "nested-app",
+        mode: "internal",
+        rootDir: "/repo/packages/nested-app",
+        manifestPath: "/repo/.reqcoon/projects/nested-app.json",
+        srqs: [
+          {
+            id: "SRQ-APP-008",
+            requirement: "App UI renders skills view.",
+            alignmentState: "aligned",
+            impl: [
+              { path: "src/ui/page.ts", exists: true },
+              { path: "src/ui/skills-view.ts", exists: true },
+            ],
+          },
+        ],
+        reverseImpl: [
+          { path: "src/ui/page.ts", exists: true, srqs: ["SRQ-APP-008"], orphan: false },
+          { path: "src/ui/skills-view.ts", exists: true, srqs: ["SRQ-APP-008"], orphan: false },
+        ],
+      },
+      {
+        id: "nested-cli",
+        name: "nested-cli",
+        mode: "internal",
+        rootDir: "/repo/packages/nested-cli",
+        manifestPath: "/repo/.reqcoon/projects/nested-cli.json",
+        srqs: [
+          {
+            id: "SRQ-CLI-001",
+            requirement: "Land branch safely.",
+            alignmentState: "aligned",
+            impl: [{ path: "src/land.ts", exists: true }],
+          },
+        ],
+      },
+      {
+        id: "ext-pkg",
+        name: "ext-pkg",
+        mode: "external",
+        rootDir: "/repo/packages/ext-pkg",
+        manifestPath: "/repo/.reqcoon/projects/ext-pkg.json",
+        srqs: [{ id: "SRQ-EXT-001", impl: [{ path: "src/entry.ts", exists: true }] }],
+      },
+    ],
+  }
+
+  // 1. Linked file inside nested registered project: surfaces nested chain, zero enclosing orphans.
+  for (const touched of [
+    "packages/nested-app/src/ui/page.ts",
+    "/repo/packages/nested-app/src/ui/page.ts",
+  ]) {
+    const inst = buildChainPropagationInstruction(touched, report, { mode: "edit" })
+    assert.ok(inst, `expected chain instruction for ${touched}`)
+    assert.deepEqual(
+      inst.links.map((l) => l.srq.id),
+      ["SRQ-APP-008"],
+    )
+    assert.deepEqual(inst.orphans, [], `expected zero unlinked-file warnings for ${touched}`)
+    assert.doesNotMatch(inst.text, /monorepo/)
+  }
+
+  // 2. Unlinked file inside nested internal project: warns ONLY for nested project, never enclosing.
+  const nestedUnlinked = buildChainPropagationInstruction(
+    "packages/nested-app/src/ui/new-panel.ts",
+    report,
+    { mode: "edit" },
+  )
+  assert.ok(nestedUnlinked)
+  assert.equal(nestedUnlinked.orphans.length, 1)
+  assert.equal(nestedUnlinked.orphans[0]!.system, "nested-app")
+  assert.equal(nestedUnlinked.orphans[0]!.path, "src/ui/new-panel.ts")
+  assert.equal(nestedUnlinked.orphans[0]!.manifest, ".reqcoon/projects/nested-app.json")
+  assert.doesNotMatch(nestedUnlinked.text, /monorepo/)
+
+  // 3. Unlinked file inside nested external project: stays completely silent.
+  assert.equal(
+    buildChainPropagationInstruction("packages/ext-pkg/src/helper.ts", report, { mode: "edit" }),
+    undefined,
+  )
+
+  // 4. File explicitly linked by BOTH enclosing and nested project still surfaces both chains.
+  const sharedLink = buildChainPropagationInstruction(
+    "packages/nested-cli/src/land.ts",
+    report,
+    { mode: "edit" },
+  )
+  assert.ok(sharedLink)
+  assert.deepEqual(
+    sharedLink.links.map((l) => l.srq.id),
+    ["SRQ-MNR-010", "SRQ-CLI-001"],
+  )
+  assert.deepEqual(sharedLink.orphans, [])
+
+  // 5. Genuinely unlinked file owned directly by enclosing project still emits unlinked-file warning.
+  for (const touched of [
+    "configs/git/hooks/new-hook.sh",
+    "/repo/configs/git/hooks/new-hook.sh",
+  ]) {
+    const enclosingUnlinked = buildChainPropagationInstruction(touched, report, { mode: "edit" })
+    assert.ok(enclosingUnlinked, `expected enclosing unlinked warning for ${touched}`)
+    assert.equal(enclosingUnlinked.orphans.length, 1)
+    assert.equal(enclosingUnlinked.orphans[0]!.system, "monorepo")
+    assert.equal(enclosingUnlinked.orphans[0]!.path, "configs/git/hooks/new-hook.sh")
+    assert.equal(enclosingUnlinked.orphans[0]!.manifest, ".reqcoon/projects/monorepo.json")
+  }
+
+  // 6. Canonical file keys pick the most specific nested project for both absolute and relative paths.
+  const indexes = indexWorkspaceSystems(report.systems)
+  assert.equal(
+    canonicalFileKey("/repo/packages/nested-app/src/ui/page.ts", indexes, "/repo"),
+    "nested-app|src/ui/page.ts",
+  )
+  assert.equal(
+    canonicalFileKey("packages/nested-app/src/ui/page.ts", indexes, "/repo"),
+    "nested-app|src/ui/page.ts",
+  )
+  assert.equal(
+    canonicalFileKey("/repo/configs/git/hooks/new-hook.sh", indexes, "/repo"),
+    "monorepo|configs/git/hooks/new-hook.sh",
+  )
 })
 
 test(

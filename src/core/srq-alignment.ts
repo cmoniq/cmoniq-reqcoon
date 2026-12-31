@@ -7,6 +7,8 @@
  * of every requirement.
  */
 
+import { existsSync } from "node:fs"
+import { resolve } from "node:path"
 import type { WorkspaceRecords } from "../records/workspace-records.js"
 import type { LatestVersionTestReports } from "../records/version-view.js"
 import { srqStatusFromTestReport } from "./system-version.js"
@@ -20,6 +22,7 @@ import type { SrqLinkIndexEntry } from "./link-index.js"
 import type { SystemManifest } from "./manifest-types.js"
 import { UNBUILT_DOC_STATES, VALID_DOC_STATES } from "./parser.js"
 import { agenticAuditSummaryFrom } from "./audit-freshness.js"
+import { getRecordsLookupIndex } from "./records-index.js"
 import { auditState, type AuditChanges } from "./records-state.js"
 import type { RattorneyWipRequest } from "./rattorney-types.js"
 import { alignmentReviewState, requirementReviewView } from "./review-states.js"
@@ -63,7 +66,22 @@ export interface SrqEvaluationInput {
   readonly workflows?: readonly EvaluatedWorkflowNode[]
   /** Optional per-project file hash cache avoiding repeated disk reads across linked SRQs. */
   readonly fileHashCache?: Map<string, FileHashEntry>
+  /** When true, skip content SHA-256 reads on unaudited/unreviewed SRQs while keeping identical verdicts. */
+  readonly lightweight?: boolean
   readonly wipRequests: readonly RattorneyWipRequest[]
+}
+
+function checkRelativeFilesExist(
+  rootDir: string,
+  paths: readonly string[],
+  hashCache?: Map<string, FileHashEntry>,
+): { readonly entries: FileHashEntry[]; readonly combinedHash: string } {
+  const entries = paths.map((p) => {
+    const cached = hashCache?.get(p)
+    if (cached) return cached
+    return { path: p, exists: existsSync(resolve(rootDir, p)) }
+  })
+  return { entries, combinedHash: "" }
 }
 
 /** The judgement of one requirement, with the findings it produced. */
@@ -81,7 +99,7 @@ export interface SrqEvaluation {
  * truthfully and states the state the evidence supports.
  */
 export function evaluateSrq(input: SrqEvaluationInput): SrqEvaluation {
-  const { manifest, raw, declared, ucs, testResults, versionTestReports, explicitVersionSelected, records, chainNodeHashes, workflows = [], fileHashCache, wipRequests } = input
+  const { manifest, raw, declared, ucs, testResults, versionTestReports, explicitVersionSelected, records, chainNodeHashes, workflows = [], fileHashCache, lightweight, wipRequests } = input
   const findings: AlignmentFinding[] = []
 
   if (!VALID_DOC_STATES.has(raw.docState as RequirementDocState)) {
@@ -103,17 +121,34 @@ export function evaluateSrq(input: SrqEvaluationInput): SrqEvaluation {
   // are already hashed per SRQ via `srqHash` (SRQ-REQ-006).
   const docPaths = declared.docs.filter((docPath) => docPath !== raw.file)
 
+  const recordsIndex = records?.available ? getRecordsLookupIndex(records) : undefined
+  const needsContentHashes =
+    !lightweight ||
+    Boolean(
+      recordsIndex &&
+        (recordsIndex.auditsCoveringSrq(manifest.id, raw.id).length > 0 ||
+          recordsIndex.alignmentReviewsBySrq.has(raw.id)),
+    )
   const srqHash = hashSrqDefinition(raw)
-  const implHashed = hashRelativeFiles(manifest.rootDir, declared.impl, fileHashCache)
-  const testHashed = hashRelativeFiles(manifest.rootDir, declared.tests, fileHashCache)
+  const implHashed = needsContentHashes
+    ? hashRelativeFiles(manifest.rootDir, declared.impl, fileHashCache)
+    : checkRelativeFilesExist(manifest.rootDir, declared.impl, fileHashCache)
+  const testHashed = needsContentHashes
+    ? hashRelativeFiles(manifest.rootDir, declared.tests, fileHashCache)
+    : checkRelativeFilesExist(manifest.rootDir, declared.tests, fileHashCache)
   // The linked test artefacts carry their class: the report says which proof is the
   // code proof and which one needs the running board.
   const classedTestEntries = testHashed.entries.map((e) => {
     const cls = declared.testClasses.get(e.path)
     return cls ? { ...e, class: cls } : e
   })
-  const docHashed = hashRelativeFiles(manifest.rootDir, docPaths, fileHashCache)
-  const referenceHashed = hashReferenceFiles(manifest.rootDir, raw.references)
+  const docHashed = needsContentHashes
+    ? hashRelativeFiles(manifest.rootDir, docPaths, fileHashCache)
+    : checkRelativeFilesExist(manifest.rootDir, docPaths, fileHashCache)
+  const referenceHashed =
+    raw.references.length > 0
+      ? hashReferenceFiles(manifest.rootDir, raw.references)
+      : { entries: [] as FileHashEntry[], combinedHash: "", escaped: [] as string[] }
   const escapedReferences = new Set(referenceHashed.escaped)
 
   // The functional proof of this requirement. Version-bound unit and deployment test

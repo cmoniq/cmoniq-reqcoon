@@ -71,7 +71,7 @@ function contentOf(record: unknown): unknown {
   return JSON.parse(JSON.stringify(record))
 }
 
-test("a proposal and a decision are stored and never change", async () => {
+test("a proposal and a decision are stored and never change (WF-REQ-03, WF-REQ-07)", async () => {
   const service = newService()
   const proposal = aProposal()
 

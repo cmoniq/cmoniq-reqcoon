@@ -142,7 +142,7 @@ function requirementReview(): RecordsHumanRequirementReviewRecord {
   return { id: expectedRecordId(content), ...content }
 }
 
-test("the run imports the old reviews, reaches the cutover and closes the window", async () => {
+test("the run imports the old reviews, reaches the cutover and closes the window (WF-REQ-09)", async () => {
   const world = scratchWorld()
   const service = await startService()
   try {

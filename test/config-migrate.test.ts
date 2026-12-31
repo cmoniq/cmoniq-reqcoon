@@ -43,7 +43,7 @@ function legacyWorkspace(): string {
   return dir
 }
 
-test("the reader of the configs of the past reads the TOML of a registration", () => {
+test("the reader of the configs of the past reads the TOML of a registration (WF-REQ-08)", () => {
   const parsed = parseLegacyToml(LEGACY_MANIFEST)
   const system = parsed.system as Record<string, unknown>
   assert.equal(system.id, "alpha")

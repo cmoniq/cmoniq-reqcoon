@@ -1,5 +1,6 @@
 import { RecordsClient } from "./client.js"
 import { RecordsError } from "./errors.js"
+import type { RecordsListRequest } from "./list-request.js"
 import type {
   RecordsAuditReportRecord,
   RecordsRecord,
@@ -93,6 +94,14 @@ export interface WorkspaceRecordsOptions {
  * no record out.
  */
 export async function readWorkspaceRecords(options: WorkspaceRecordsOptions = {}): Promise<WorkspaceRecords> {
+  return await readFromService(options, async (client) => groupRecords(await listEveryRecord(client)))
+}
+
+/** Read from the service, and answer with unavailable records when the service cannot answer. */
+export async function readFromService(
+  options: WorkspaceRecordsOptions,
+  read: (client: RecordsClient) => Promise<WorkspaceRecords>,
+): Promise<WorkspaceRecords> {
   if (!options.endpoint || !options.access) {
     return unavailableRecords("no records service is configured")
   }
@@ -103,7 +112,7 @@ export async function readWorkspaceRecords(options: WorkspaceRecordsOptions = {}
     ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
   })
   try {
-    return groupRecords(await readAllRecords(client))
+    return await read(client)
   } catch (error) {
     if (error instanceof RecordsError) {
       // The service could not answer. The records are unavailable — the client never
@@ -114,12 +123,16 @@ export async function readWorkspaceRecords(options: WorkspaceRecordsOptions = {}
   }
 }
 
-/** Read every page of the records. */
-async function readAllRecords(client: RecordsClient): Promise<readonly RecordsRecord[]> {
+/** Read every page of a list. */
+export async function listEveryRecord(
+  client: RecordsClient,
+  request: Omit<RecordsListRequest, "limit" | "cursor"> = {},
+): Promise<readonly RecordsRecord[]> {
   const all: RecordsRecord[] = []
   let cursor: string | undefined
   for (;;) {
     const page = await client.listRecords({
+      ...request,
       limit: MAX_LIST_LIMIT,
       ...(cursor ? { cursor } : {}),
     })
@@ -184,6 +197,21 @@ export function groupRecords(records: readonly RecordsRecord[]): WorkspaceRecord
     proposals,
     proposalDecisions,
   }
+}
+
+/** Every record of an answer, in one list. */
+export function allRecords(records: WorkspaceRecords): readonly RecordsRecord[] {
+  return [
+    ...records.systemVersions,
+    ...records.alignmentReviews,
+    ...records.requirementReviews,
+    ...records.auditReports,
+    ...(records.sessionAudits ?? []),
+    ...records.testReports,
+    ...records.releaseNotes,
+    ...records.proposals,
+    ...records.proposalDecisions,
+  ]
 }
 
 /** All semantic audits (automated `audit-report` and parallel `session-audit` stand-ins). */

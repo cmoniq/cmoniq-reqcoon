@@ -26,6 +26,8 @@ export interface CurrentSnapshotContext {
     readonly testReports?: readonly RecordsTestReportRecord[]
     readonly systemVersionIds?: ReadonlySet<string>
   }
+  /** Workflow hashes from latest stored snapshots of sibling projects (SRQ-REQ-097). */
+  readonly externalWorkflowHashes?: ReadonlyMap<string, string>
 }
 
 /**
@@ -53,6 +55,7 @@ export function newestAudit(
             current.byId,
             current.systemVersions,
             current.testContext,
+            current.externalWorkflowHashes,
           )
       : undefined,
   )
@@ -105,6 +108,7 @@ export function auditIsOutdated(
     readonly testReports?: readonly RecordsTestReportRecord[]
     readonly systemVersionIds?: ReadonlySet<string>
   },
+  externalWorkflowHashes?: ReadonlyMap<string, string>,
 ): boolean {
   const linkIds = node.links !== undefined ? new Set(node.links) : undefined
   const matchedLinks = new Set<string>()
@@ -140,8 +144,8 @@ export function auditIsOutdated(
     if (named.kind === "workflow") {
       auditHasWorkflows = true
       if (linkIds?.has(named.id)) matchedLinks.add(named.id)
-      const currentWorkflow = byId.get(named.id)
-      if (currentWorkflow && currentWorkflow.hash !== named.hash) return true
+      const currentWorkflowHash = byId.get(named.id)?.hash ?? externalWorkflowHashes?.get(named.id)
+      if (currentWorkflowHash !== undefined && currentWorkflowHash !== named.hash) return true
       continue
     }
     if (NON_FILE_NODE_KINDS.has(named.kind)) continue

@@ -32,6 +32,7 @@ Stored outside the repository under `$XDG_CACHE_HOME/reqcoon/` (or `$REQCOON_CAC
 ```
 
 - **Snapshot** is shared across checkouts pointing at the same service URL (`snapshots/<service-fingerprint>/`).
+- **System versions in the snapshot** are kept the way the last reading brought them: every one with its project, commits, name and date, and the content only of the ones that the answers need ([records-clients.md](records-clients.md) §4.1). An older system version that is selected offline is therefore shown without its content, and the view names that as missing.
 - **Shared outbox** lives at `~/.cache/reqcoon/outbox/` (100% parity with `rattorney`'s shared work-item outbox, and works seamlessly even when `REQCOON_SERVICE_URL` is unset while offline and set later on reconnect): a new offline session in another worktree immediately sees audits, tasks, reviews, and records queued offline by earlier sessions, with one file per record written atomically.
 - **Automatic lockfile-guarded sync:** `tryAutoSync()` uses single-flight + `.sync.lock` (matching `rattorney`) so concurrent processes never double-replay. `reqcoon sync`, `reqcoon cache-status`, and `replayQueuedRecords()` also scan any legacy `checkouts/*/outbox/` directories so nothing queued before this layout is ever stranded.
 - **Atomic temp-file cleanup:** `writeJsonAtomic()` unlinks its `.tmp-<pid>-*` staging file on error and sweeps dead-PID `.tmp-*` siblings on write while sparing live writers so crashed processes never leave orphaned multi-hundred-megabyte snapshot files behind.
@@ -62,7 +63,7 @@ local cache serves them while that service is not there:
 
 | Situation | What the client does |
 |---|---|
-| the service answers | it reads the records from the service, keeps a copy in the snapshot of the local cache, and replays the records that waited before it reads |
+| the service answers | it reads the records from the service, keeps a copy in the snapshot of the local cache, and replays the records that waited before it reads; the MCP server keeps its records in its own memory and writes no copy |
 | the service is not there or cannot be reached | it reads the snapshot of the local cache with the records of the outbox on top of it; the records are `available` and the reason says that they come from the cache |
 | no service is named at all | the records live in the local store of the workspace — `.reqcoon/records.db` — and the client reads and writes them there (SRQ-REQ-080) |
 | a service is configured, cannot be reached, and no local cache exists yet | the records are **unavailable** — never missing, never an empty list |

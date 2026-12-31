@@ -27,7 +27,7 @@ import {
  * The refusals of the rules of the lifecycle live in `records-benchmark-rules.test.ts`.
  */
 
-test("the id of a benchmark record is the hash of its whole body", () => {
+test("the id of a benchmark record is the hash of its whole body (WF-REQ-11)", () => {
   const fixture = sampleBenchmarkFixture(CONTRACT_VERSION_ID)
   assert.equal(fixture.setup.id, CONTRACT_EXAMPLE_IDS.setup)
   assert.equal(fixture.run.id, CONTRACT_EXAMPLE_IDS.run)

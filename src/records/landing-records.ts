@@ -3,7 +3,7 @@ import { dirname, join, relative, resolve } from "node:path"
 import { discoverWorkspaceManifests, loadSystemManifest } from "../core/manifest.js"
 import type { SystemManifest } from "../core/types.js"
 import { text } from "./cli-args.js"
-import { readRecordsAs, writeRecordsRecord } from "./records-connection.js"
+import { hasStoredSystemVersion, writeRecordsRecord } from "./records-connection.js"
 import type { Arguments } from "./cli-args.js"
 import type { RecordsDelivery } from "./client.js"
 import { changedPathsBetween, GitReadError, resolveRepositoryRoot } from "./git.js"
@@ -192,8 +192,7 @@ export async function storeLandingSnapshots(
   if (extraIds.length === 0) return { primary, projects: snapshotted, queuedCount }
 
   const changed = changedPathsBetween(primaryRepoRoot, base, commit)
-  const existing = await readRecordsAs("recorder", { workspaceRoot, endpoint: text(args, "url") })
-  const systemsWithVersion = new Set(existing.systemVersions.map((v) => v.system))
+  const endpoint = text(args, "url")
 
   for (const id of extraIds) {
     const manifest = byId.get(id)
@@ -209,9 +208,8 @@ export async function storeLandingSnapshots(
 
     const manifestRel = relative(primaryRepoRoot, realpathSync(manifest.manifestPath)).replace(/\\/g, "/")
     const projectRel = relative(primaryRepoRoot, realpathSync(manifest.rootDir)).replace(/\\/g, "/")
-    const touched =
+    const pathTouched =
       changed === undefined ||
-      !systemsWithVersion.has(id) ||
       changed.some(
         (path) =>
           path === manifestRel ||
@@ -220,7 +218,9 @@ export async function storeLandingSnapshots(
           path === projectRel ||
           path.startsWith(`${projectRel}/`),
       )
-    if (!touched) continue
+    if (!pathTouched && (await hasStoredSystemVersion("recorder", id, { workspaceRoot, endpoint }))) {
+      continue
+    }
 
     const delivery = await snapshotSystemAtCommit(workspaceRoot, manifest, primaryRepoRoot, commit, args)
     if (delivery.outcome === "queued") queuedCount += 1

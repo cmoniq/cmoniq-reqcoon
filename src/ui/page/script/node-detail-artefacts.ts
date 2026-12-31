@@ -85,25 +85,57 @@ function renderAgenticStateBadge(agentic) {
   return \`<span class="lc-telemetry-tag telemetry-tag \${cls}" data-agentic-state="\${esc(st)}"><span class="lc-telemetry-led telemetry-led" aria-hidden="true"></span><span>Agentic: \${esc(st)}\${esc(conf)}</span></span>\`;
 }
 
+function findWorkflowAcrossSystems(sys, wfId) {
+  const local = (sys && sys.workflows || []).find(w => w.id === wfId);
+  if (local) return { sys: sys, wf: local };
+  const systems = (typeof report !== "undefined" && report && report.systems) ? report.systems : [];
+  for (const other of systems) {
+    const found = (other.workflows || []).find(w => w.id === wfId);
+    if (found) return { sys: other, wf: found };
+  }
+  return null;
+}
+
+function findRequirementOwnerSystem(sys, reqId) {
+  const hasReq = (candidate) => {
+    if (!candidate) return false;
+    if (reqId.startsWith("SRQ-")) return (candidate.srqs || []).some(s => s.id === reqId);
+    if (reqId.startsWith("UC-")) return Boolean(findArtefact(candidate, "UC", reqId));
+    if (reqId.startsWith("PRQ-")) return (candidate.prqs || []).some(p => p.id === reqId);
+    if (reqId.startsWith("VIS-")) return (candidate.visions || []).some(v => v.id === reqId);
+    return false;
+  };
+  if (hasReq(sys)) return sys;
+  const systems = (typeof report !== "undefined" && report && report.systems) ? report.systems : [];
+  for (const other of systems) {
+    if (hasReq(other)) return other;
+  }
+  return sys;
+}
+
 function renderWorkflowsSection(sys, workflowIds) {
   if (!workflowIds || !workflowIds.length) return "";
-  const all = sys.workflows || [];
   const items = workflowIds
-    .map(id => all.find(w => w.id === id))
+    .map(id => findWorkflowAcrossSystems(sys, id))
     .filter(Boolean);
   if (!items.length) return "";
-  const rows = items.map(wf => {
+  const rows = items.map(entry => {
+    const wf = entry.wf;
+    const ownerSys = entry.sys;
+    const isCrossProject = ownerSys && sys && ownerSys.id !== sys.id;
     const missingProof = (wf.proofs || []).some(p => !p.exists);
     const untaggedProof = (wf.proofs || []).some(p => p.exists && !p.tagged);
     const tone = !wf.valid || missingProof ? "bad" : untaggedProof ? "warn" : "good";
     const statusLabel = !wf.valid || missingProof ? "Invalid" : untaggedProof ? "Untagged" : "Valid";
+    const ownerAttr = ownerSys ? \` data-jump-workflow-project="\${esc(ownerSys.id)}"\` : "";
     return \`
       <li>
-        <button type="button" class="lc-row file-item clickable" data-jump-workflow="\${esc(wf.id)}">
+        <button type="button" class="lc-row file-item clickable" data-jump-workflow="\${esc(wf.id)}"\${ownerAttr}>
           <span class="lc-row-main file-item-body">
             <span class="lc-row-name fname">\${esc(wf.title)}</span>
-            <span class="lc-row-detail quiet-id">\${esc(wf.id)} · \${esc(wf.file)}:\${esc(String(wf.startLine || 1))}</span>
+            <span class="lc-row-detail quiet-id">\${isCrossProject ? esc(ownerSys.id) + " · " : ""}\${esc(wf.id)} · \${esc(wf.file)}:\${esc(String(wf.startLine || 1))}</span>
           </span>
+          \${isCrossProject ? \`<span class="lc-meta-chip presence-tag">\${esc(ownerSys.id)}</span>\` : ""}
           <span class="lc-meta-chip presence-tag">\${esc(wf.kind)}</span>
           <span class="lc-meta-chip presence-tag" data-tone="\${tone}">\${esc(statusLabel)}</span>
         </button>
@@ -144,12 +176,15 @@ function renderWorkflowNodeDetail(sys, wfId) {
     : "";
 
   const tracedRows = (wf.tracesTo || []).map(reqId => {
+    const ownerSys = findRequirementOwnerSystem(sys, reqId);
+    const isCrossProject = ownerSys && sys && ownerSys.id !== sys.id;
+    const ownerAttr = ownerSys ? \` data-jump-project="\${esc(ownerSys.id)}"\` : "";
     const targetAttr = reqId.startsWith("SRQ-") ? \`data-jump-srq="\${esc(reqId)}"\`
       : reqId.startsWith("UC-") ? \`data-jump-uc="\${esc(reqId)}"\`
       : reqId.startsWith("PRQ-") ? \`data-jump-prq="\${esc(reqId)}"\`
       : "";
     if (!targetAttr) return \`<li class="lc-row file-item"><span class="lc-row-name fname lc-mono mono">\${esc(reqId)}</span></li>\`;
-    return \`<li><button type="button" class="lc-row file-item clickable" \${targetAttr}><span class="lc-row-main file-item-body"><span class="lc-row-name fname lc-mono mono">\${esc(reqId)}</span></span></button></li>\`;
+    return \`<li><button type="button" class="lc-row file-item clickable" \${targetAttr}\${ownerAttr}><span class="lc-row-main file-item-body"><span class="lc-row-name fname lc-mono mono">\${esc(reqId)}</span></span>\${isCrossProject ? \`<span class="lc-meta-chip presence-tag">\${esc(ownerSys.id)}</span>\` : ""}</button></li>\`;
   }).join("");
 
   const proofRows = (wf.proofs || []).map(p => {
@@ -167,6 +202,7 @@ function renderWorkflowNodeDetail(sys, wfId) {
         <span class="lc-meta-chip presence-tag" data-workflow-kind="\${esc(wf.kind)}">\${esc(wf.kind)}</span>
         \${wf.mapView ? \`<span class="lc-meta-chip presence-tag">Map view: \${esc(wf.mapView)}</span>\` : ""}
         <span class="lc-mono lc-small-print quiet-id">\${esc(wf.id)}</span>
+        \${LIVE && (connStates.length || wf.mapView) ? \`<button type="button" class="lc-button lc-button-small" data-show-workflow-map="\${esc(wf.id)}" data-map-sys="\${esc(sys.id)}" data-map-view="\${esc(wf.mapView || "")}" data-map-has-conn="\${connStates.length ? "1" : "0"}">Show on Map</button>\` : ""}
       </div>
       <h3>\${esc(wf.title)}</h3>
       \${wf.actorSurfaces ? \`<div class="detail-check-line"><strong>Actor &amp; surfaces</strong> \${formatInlineCode(wf.actorSurfaces)}</div>\` : ""}

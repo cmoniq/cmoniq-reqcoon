@@ -15,6 +15,7 @@ import { combineFileHashes } from "../core/hash.js"
 import { isHumanAlignmentReviewOutdated } from "../core/review-states.js"
 import { latestSystemVersion } from "../core/system-version.js"
 import { auditIsOutdated, newestAudit, projectAudits } from "./records-audit-matching.js"
+import { latestExternalWorkflowHashes } from "./records-workflows.js"
 
 /**
  * The state of one project, as the records of the service hold it.
@@ -184,6 +185,7 @@ export function projectState(
   const projectVersionIds = new Set(
     records.systemVersions.filter((entry) => entry.system === project).map((entry) => entry.id),
   )
+  const externalWorkflowHashes = latestExternalWorkflowHashes(records, project)
   const requirements = requirementStates(
     nodes,
     audits,
@@ -191,6 +193,7 @@ export function projectState(
     systemVersionsById,
     records.testReports,
     projectVersionIds,
+    externalWorkflowHashes,
   )
   const workflows: RecordsWorkflowState[] = nodes
     .filter((node) => node.kind === "workflow")
@@ -287,6 +290,7 @@ function requirementStates(
   systemVersions: ReadonlyMap<string, RecordsSystemVersionRecord>,
   testReports: readonly RecordsTestReportRecord[],
   projectVersionIds: ReadonlySet<string>,
+  externalWorkflowHashes: ReadonlyMap<string, string>,
 ): readonly RecordsRequirementState[] {
   const byId = new Map(nodes.map((node) => [node.id, node]))
   return nodes
@@ -300,7 +304,13 @@ function requirementStates(
         testReports,
         systemVersionIds: projectVersionIds,
       }
-      const audit = newestAudit(audits, node.id, { node, byId, systemVersions, testContext })
+      const audit = newestAudit(audits, node.id, {
+        node,
+        byId,
+        systemVersions,
+        testContext,
+        externalWorkflowHashes,
+      })
       const review = newestReview(reviews, node.id)
       return {
         id: node.id,
@@ -315,7 +325,14 @@ function requirementStates(
                 evidence: audit.evidence,
                 auditedAt: audit.auditedAt,
                 auditor: audit.auditor,
-                outdated: auditIsOutdated(audit, node, byId, systemVersions, testContext),
+                outdated: auditIsOutdated(
+                  audit,
+                  node,
+                  byId,
+                  systemVersions,
+                  testContext,
+                  externalWorkflowHashes,
+                ),
                 differences: audit.differences.map((difference) => ({
                   evidence: difference.evidence,
                   nodes: [...difference.nodes],

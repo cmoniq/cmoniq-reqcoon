@@ -44,7 +44,7 @@ function projectConfig(id: string, mode = "internal"): Record<string, unknown> {
   }
 }
 
-test("discovers the projects of the central .reqcoon registry", () => {
+test("discovers the projects of the central .reqcoon registry (WF-REQ-08)", () => {
   const ws = workspace()
   try {
     writeConfig(join(ws, ".reqcoon/projects/alpha.json"), PROJECT_CONFIG)

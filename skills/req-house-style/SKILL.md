@@ -115,7 +115,3 @@ below the table) stay.
 6. After the approval, write the rows exactly as approved, through a worktree, with the page marked
    `draft_state: ai-generated` until the developer has reviewed the page itself. Apply a correction from the approval
    before writing; the rest is not reworded.
-
-> [!WARNING]
->
-> **Confirm approval and dry-run before mutating reqcoon requirements or records**: Before reqcoon propose, config migrate --apply, or reqcoon-records snapshot/version set: preview without --apply first, follow the draft-and-approve loop for .specify/, and verify target project/version.

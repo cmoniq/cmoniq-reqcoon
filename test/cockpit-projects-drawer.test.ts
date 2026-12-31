@@ -11,7 +11,7 @@ import { evaluateWorkspace, renderCockpitHtml } from "../src/index.js"
 import { makeProjectorWorkspace } from "./cockpit-markup.js"
 import { makeReviewWorkspace } from "./review-workspace.js"
 
-test("the projects drawer hangs from the top edge and docks the rizzstructions rules bar cleanly above the graph", () => {
+test("the projects drawer hangs from the top edge and docks the rizzstructions rules bar cleanly above the graph (WF-REQ-01)", () => {
   const dir = makeProjectorWorkspace()
   try {
     const html = renderCockpitHtml(evaluateWorkspace(dir))

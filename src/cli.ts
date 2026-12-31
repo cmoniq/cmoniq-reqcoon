@@ -17,6 +17,7 @@ import {
 import { resolveWorkspaceAllowlist } from "./bridge/bridge-access.js"
 import { evaluateWorkspace } from "./core/report.js"
 import { loadRattorneyOngoing } from "./core/rattorney-bridge.js"
+import { shownSystemVersions } from "./core/shown-versions.js"
 import { readRecordsAs } from "./records/records-connection.js"
 import { tailOutput, TEST_RESULT_SCHEMA_VERSION, writeTestResultFile } from "./core/functional-test-results.js"
 import { readReleaseRecord } from "./core/release.js"
@@ -188,7 +189,7 @@ async function runCommand(argv: string[]): Promise<number> {
     const rattorney = await loadRattorneyOngoing(root)
     // The static Cockpit reads the records from the service as well: the file shows the
     // same records as the live Cockpit.
-    const records = await readRecordsAs("cli", { workspaceRoot: root })
+    const records = await readRecordsAs("cli", { workspaceRoot: root, shownVersions: shownSystemVersions(root) })
     const report = evaluateWorkspace(root, undefined, rattorney, records)
     const html = renderCockpitHtml(report, { liveMode: false })
     const absOut = resolve(outPath)

@@ -22,7 +22,7 @@ function makeWorkspace(manifest: Record<string, unknown>): string {
   return root
 }
 
-test("TST-REQ-066: reports a registered project as missing when its root folder does not exist", () => {
+test("TST-REQ-066: reports a registered project as missing when its root folder does not exist (WF-REQ-08)", () => {
   const root = makeWorkspace({
     system: {
       id: "ghost",
@@ -124,4 +124,26 @@ title: "Ghost SRQs"
   assert.ok(sys)
   assert.equal(sys.missing, undefined)
   assert.equal(sys.srqs[0]?.requirementReview.state, "unreviewed")
+})
+
+test("TST-REQ-100: the workflow check names a project without a folder as not checked and reports no finding for its workflow files", async () => {
+  const root = makeWorkspace({
+    system: { id: "ghost", name: "ghost", prefix: "GHT", root: "../../does-not-exist" },
+    paths: { workflows: "WORKFLOWS.md" },
+  })
+  const result = await runCli(["workflows", "--check", "--root", root])
+  assert.equal(result.code, 0)
+  assert.match(result.stdout, /\[ghost\] not checked: project folder does not exist/)
+  assert.doesNotMatch(result.stdout, /Declared workflow file missing/)
+})
+
+test("TST-REQ-100: a workflow file that is missing in an existing project folder stays a finding", async () => {
+  const root = makeWorkspace({
+    system: { id: "ghost", name: "ghost", prefix: "GHT", root: "../../empty-project" },
+    paths: { workflows: "WORKFLOWS.md" },
+  })
+  mkdirSync(join(root, "empty-project"), { recursive: true })
+  const result = await runCli(["workflows", "--check", "--root", root])
+  assert.equal(result.code, 1)
+  assert.match(result.stdout, /Declared workflow file missing: WORKFLOWS.md/)
 })

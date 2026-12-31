@@ -49,7 +49,7 @@ function sampleReview(srq: string): RecordsHumanAlignmentReviewRecord {
   })
 }
 
-describe("the records of the clients while the service of the records is away (SRQ-REQ-064)", () => {
+describe("the records of the clients while the service of the records is away (SRQ-REQ-064) (WF-REQ-12)", () => {
   it("reads the local cache when the service of the records is not configured", async () => {
     const workspace = makeTempDir("reqcoon-offline-ws-")
     const cacheRoot = makeTempDir("reqcoon-offline-cache-")

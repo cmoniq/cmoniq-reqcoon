@@ -216,7 +216,7 @@ function newService(): RecordsService {
   return new RecordsService({ store: new MemoryRecordsStore() })
 }
 
-test("every client may do what the table allows, and nothing more", async () => {
+test("every client may do what the table allows, and nothing more (WF-REQ-09)", async () => {
   for (const client of CLIENTS) {
     for (const kind of KINDS) {
       const service = newService()

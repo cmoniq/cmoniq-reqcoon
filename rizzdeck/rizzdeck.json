@@ -183,58 +183,131 @@
           ]
         }
       ]
+    },
+    {
+      "id": "workflow-house-style",
+      "license": "Apache-2.0",
+      "title": "Workflows House Style",
+      "description": {
+        "base": "House style for WORKFLOWS.md files of every kind (ui, agent, dev, ops, cli, custom): start from the job of a person or an agent, write each step as something the actor does and compare it with the real command, place journeys and tool workflows, show a draft before writing, trace tightly, and prove the steps with tagged tests. Use when a workflow (WF-*) or a WORKFLOWS.md file is written, changed or reviewed."
+      },
+      "rizzplay": {
+        "always": false,
+        "priority": "high",
+        "triggers": [
+          {
+            "pathContains": [
+              "WORKFLOWS.md",
+              "user-workflows.md"
+            ]
+          },
+          {
+            "promptMatches": "\\bWF-[A-Z]{2,4}-[0-9]{2,3}\\b|\\bWORKFLOWS\\.md\\b|\\bpaths\\.workflows\\b|\\b(?:write|draft|author|onboard|review|shape|design)\\s+(?:a\\s+|the\\s+|new\\s+)?(?:user\\s+|agent\\s+|cross-project\\s+)?workflows?\\b"
+          }
+        ],
+        "followUpChecks": [
+          {
+            "commandMatches": "\\breqcoon\\s+workflows\\b[^\\n]*--check"
+          }
+        ],
+        "forms": {
+          "brief": "Show a workflow draft and wait for the approval before you write WORKFLOWS.md. Each step is something the actor does, stays under about 150 characters, and agrees with the source or --help of the command it names and with the skill for the same job. Trace to a UC only when the workflow covers all of it, tag the tests themselves, name untested steps in Proof:, and run reqcoon workflows --project <id> --check.",
+          "nudge": "Workflows: draft first, steps the actor does, compared with the real command, tagged tests, reqcoon workflows --check."
+        }
+      },
+      "sections": [
+        {
+          "id": "intro",
+          "heading": "Intro",
+          "slices": [
+            {
+              "file": "slices/workflow-intro.md"
+            }
+          ]
+        },
+        {
+          "id": "actor-jobs",
+          "heading": "1. Start from the job",
+          "slices": [
+            {
+              "file": "slices/workflow-actor-jobs.md"
+            }
+          ]
+        },
+        {
+          "id": "steps",
+          "heading": "2. Write steps that are true",
+          "slices": [
+            {
+              "file": "slices/workflow-steps.md"
+            }
+          ]
+        },
+        {
+          "id": "placement",
+          "heading": "3. Place and split workflows",
+          "slices": [
+            {
+              "file": "slices/workflow-placement.md"
+            }
+          ]
+        },
+        {
+          "id": "draft-loop",
+          "heading": "4. Draft, approval, file",
+          "slices": [
+            {
+              "file": "slices/workflow-draft-loop.md"
+            }
+          ]
+        },
+        {
+          "id": "contract",
+          "heading": "5. The form",
+          "slices": [
+            {
+              "file": "slices/workflow-contract.md"
+            }
+          ]
+        },
+        {
+          "id": "scoping-and-proof",
+          "heading": "6. Traces and proof",
+          "slices": [
+            {
+              "file": "slices/workflow-scoping-and-proof.md"
+            }
+          ]
+        }
+      ]
     }
   ],
   "conditionalInstructions": [
     {
-      "id": "reqcoon-before-mutating-commands",
-      "label": "Confirm approval and dry-run before mutating reqcoon requirements or records",
-      "purpose": "Guards stateful reqcoon mutations (propose, config migrate --apply, reqcoon-records snapshot/version set) before writing requirement drafts, config migrations, or versioned records.",
+      "id": "reqcoon-before-workflows-edit",
+      "label": "Check actor-job framing, approval, and contract before editing WORKFLOWS.md",
+      "purpose": "Guards WORKFLOWS.md edits so agents confirm approval for new intended actor jobs, keep Traces to scoped to local or declared dependencies[], attach real tagged proofs, and run reqcoon workflows --check.",
       "on": [
         "tool.before"
       ],
       "priority": "high",
       "trigger": {
         "when": {
-          "commandMatches": "\\breqcoon\\s+(?:propose\\b|config\\s+migrate\\b[^\\n]*--apply)|\\breqcoon-records\\s+(?:snapshot|version\\s+set)\\b"
+          "pathContains": [
+            "WORKFLOWS.md"
+          ]
         },
-        "followUpAction": "Dry-run config migrate before --apply, confirm requirement wording approval before proposing edits to .specify/, and verify target project/version before mutating reqcoon-records."
+        "followUpAction": "Verify actor-job framing and approval for new intended workflows, keep Traces to tight (local or declared dependencies[]), attach real tagged proof tests (never planned/TBD), and verify with reqcoon workflows --project <id> --check."
       },
       "until": "step-end",
       "forms": {
-        "fullFile": "files/before-mutating-commands.md",
-        "brief": "Before reqcoon propose, config migrate --apply, or reqcoon-records snapshot/version set: preview without --apply first, follow the draft-and-approve loop for .specify/, and verify target project/version.",
-        "nudge": "Preview reqcoon migrations first and verify approval/version before mutating .specify/ or reqcoon-records."
+        "fullFile": "files/before-workflows-edit.md",
+        "brief": "Before editing WORKFLOWS.md: get the approval for a new or reshaped workflow, compare each changed step with the real command and with the skill for the same job, keep Traces to narrow, never write planned/TBD proofs, and run reqcoon workflows --project <id> --check.",
+        "nudge": "Compare each step with the real command, keep traces tight, run reqcoon workflows --check."
       },
       "standaloneFallback": {
-        "skill": "req-house-style",
-        "section": "approve-loop",
-        "callout": "warning"
-      }
-    },
-    {
-      "id": "reqcoon-before-session-audit",
-      "label": "Verify chain on disk and dry-run before storing a session-audit",
-      "purpose": "Guards reqcoon session-audit writes so interactive agents read every connected artefact on disk, preview with --dry-run, and never forge hashes or line citations.",
-      "on": [
-        "tool.before"
-      ],
-      "priority": "high",
-      "trigger": {
-        "when": {
-          "commandMatches": "\\breqcoon\\s+session-audit\\b"
-        },
-        "followUpAction": "Preview with --dry-run --json first, confirm you directly read the connected requirement chain and linked files on disk before recording aligned, and omit nodes/id/kind/schemaVersion from --input."
-      },
-      "until": "step-end",
-      "forms": {
-        "fullFile": "files/before-session-audit.md",
-        "brief": "Before reqcoon session-audit: preview with --dry-run --json first, inspect the full connected chain on disk before recording aligned, and let reqcoon compute hashes and verify line citations.",
-        "nudge": "Dry-run reqcoon session-audit first and verify all connected files and citations on disk."
-      },
-      "standaloneFallback": {
-        "skill": "record-session-audit",
-        "section": "record-session-audit",
+        "skill": "workflow-house-style",
+        "section": "draft-loop",
         "callout": "important"
       }
     }
@@ -305,6 +378,35 @@
       },
       "forms": {
         "fullFile": "files/contribution-chain-propagation.md",
+        "brief": "{{briefText}}",
+        "nudge": "{{nudgeText}}"
+      }
+    },
+    {
+      "id": "workflow-steps",
+      "label": "workflow steps",
+      "purpose": "Gives the steps and the recovery branches of a workflow when the agent starts one of its step commands, once per session.",
+      "wireId": "workflow-steps",
+      "on": [
+        "tool.before",
+        "tool.after",
+        "prompt"
+      ],
+      "priority": "high",
+      "cadence": "step",
+      "pace": {
+        "perRevision": true
+      },
+      "factKeys": [
+        "lines",
+        "briefText",
+        "nudgeText"
+      ],
+      "factJoin": {
+        "lines": "\n"
+      },
+      "forms": {
+        "fullFile": "files/contribution-workflow-steps.md",
         "brief": "{{briefText}}",
         "nudge": "{{nudgeText}}"
       }

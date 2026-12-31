@@ -23,7 +23,7 @@ import {
  * the events of the run are all refused (SRQ-REQ-083).
  */
 
-test("an event whose run is not stored is refused", async () => {
+test("an event whose run is not stored is refused (WF-REQ-11)", async () => {
   const service = await startService()
   const fixture = sampleBenchmarkFixture()
   await assert.rejects(

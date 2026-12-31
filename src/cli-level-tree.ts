@@ -282,8 +282,8 @@ const REQCOON_COMMANDS: readonly LevelNode[] = [
   {
     name: "landing-records",
     summary: "the records of a landing: the snapshot of the landed commit and the audits of the changed nodes",
-    usage: "[--root <dir>] --base <sha> --commit <sha> [--url <url>] [--json]",
-    flags: ["--root", "--base", "--commit", "--url", "--json"],
+    usage: "[--root <dir>] --base <sha> --commit <sha> [--url <url>] [--snapshots-only] [--json]",
+    flags: ["--root", "--base", "--commit", "--url", "--snapshots-only", "--json"],
     children: [],
   },
   {

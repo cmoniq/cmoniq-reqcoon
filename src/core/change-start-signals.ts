@@ -29,6 +29,8 @@ export interface LinkedFilePresence {
 /** Lightweight workflow reference included in change-start impact bundles (SRQ-REQ-097). */
 export interface LinkedWorkflowRef {
   readonly id: string
+  /** Owning project ID that declares this workflow in `paths.workflows`. */
+  readonly project?: string
   readonly kind: string
   readonly title: string
   readonly file: string
@@ -232,6 +234,7 @@ export function collectArtefactsFromSrqs(
   for (const wf of extraWorkflows) {
     workflows.set(wf.id, {
       id: wf.id,
+      ...(wf.project ? { project: wf.project } : {}),
       kind: wf.kind,
       title: wf.title,
       file: wf.file,
@@ -386,7 +389,10 @@ export function formatChangeStartText(result: ChangeStartResult): string {
       lines.push(`REFERENCES: ${item.artefacts.references.map((f) => `${f.path}${f.exists ? "" : " (MISSING)"}`).join(", ")}`)
     }
     if (item.artefacts.workflows.length) {
-      lines.push(`WORKFLOWS: ${item.artefacts.workflows.map((w) => `${w.id} [${w.kind}] (${w.file})`).join(", ")}`)
+      const wfList = item.artefacts.workflows.map(
+        (w) => `${w.project && w.project !== item.project ? `[${w.project}] ` : ""}${w.id} [${w.kind}] (${w.file})`,
+      )
+      lines.push(`WORKFLOWS: ${wfList.join(", ")}`)
     }
   }
   return `${lines.join("\n")}\n`

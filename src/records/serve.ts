@@ -93,6 +93,9 @@ export async function serveRecords(options: ServeRecordsOptions = {}): Promise<S
   await store.init()
   const service = new RecordsService({ store })
   const handle = await startRecordsHttpService({ service, accesses, host, port })
+  // The list takes seconds to read. A client that asks for it reads it again when this fails,
+  // and gets the reason then.
+  service.prepareVersionList().catch(() => undefined)
   return {
     url: handle.url,
     port: handle.port,

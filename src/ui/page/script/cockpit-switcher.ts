@@ -245,6 +245,7 @@ export const SCRIPT_COCKPIT_SWITCHER = `(function initCockpitSwitcher() {
       if (!res.ok) return;
       const payload = await res.json();
       available = Array.isArray(payload.available) ? payload.available : [];
+      window.__reqcoonAvailableCockpits = available;
       renderPopover();
       if (dialogEl.open) renderPalette();
     } catch {

@@ -74,6 +74,11 @@ export async function runLandingRecordsCommand(rest: string[], root: string): Pr
     return 1
   }
 
+  if (args["snapshots-only"] === true) {
+    printResult("background audits skipped (--snapshots-only)")
+    return 0
+  }
+
   const audits = scheduleLandingAudits(rules, root, base, commit, snapshottedProjects)
   printResult(
     audits.status === "started"

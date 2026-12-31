@@ -36,7 +36,7 @@ function captureStdout(fn: () => number | Promise<number>): Promise<{ code: numb
     })
 }
 
-test("reqcoon pushFunction (SRQ-REQ-092) and telemetry/feedback CLI (SRQ-REQ-093)", async () => {
+test("reqcoon pushFunction (SRQ-REQ-092) and telemetry/feedback CLI (SRQ-REQ-093) (WF-REQ-13)", async () => {
   const dir = mkdtempSync(join(tmpdir(), "reqcoon-telemetry-"))
   const env: NodeJS.ProcessEnv = {
     HOME: dir,

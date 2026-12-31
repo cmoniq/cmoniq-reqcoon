@@ -544,6 +544,20 @@ list is not complete.
 An **empty page** and a **page that could not be read** are different answers: an empty
 page is `records: []` with `hasMore: false`, an outage is the error `unavailable`.
 
+**The system versions without their snapshots.** Every landing stores the whole snapshot of a
+project again, so a reading of all system versions gets slower with every landing. A list of
+the kind `system-version` with `withoutSnapshots: true` leaves the snapshots out; for any other
+kind the flag is refused (`invalid_request`). The client reads the few snapshots it needs with
+`getRecord` ([records-clients.md](records-clients.md) §4.1).
+
+The service answers this list from its memory (`src/records/system-version-list.ts`). It reads
+the system versions once after its start and takes in every one that it writes afterwards. The
+service is the only writer of its database; **after a restore of the database the service needs
+a new start**. The rights, the filters, the order and the pages are the ones of every other list.
+
+A service of an older version ignores the flag and lists the system versions whole. The client
+gets the same answers then, only slower.
+
 ### 6.1 The filters of the benchmark records
 
 A list of the benchmark records is read by the parent it names:
@@ -655,12 +669,16 @@ The code of this page lives in `src/records/` and is written to it:
 | `validation.ts` | the checks of §3 in the order of the rules |
 | `errors.ts` | the failures of the service, one class per kind |
 | `store.ts` | the store of the records, the interface and its types |
+| `list-request.ts` | what a client asks for when it wants a list, and the checks of it (§6) |
+| `list-filter.ts` | the filter of a list, the same for the database and for the memory of the service (§6) |
+| `system-version-list.ts` | the system versions without their snapshots, in the memory of the service (§6) |
 | `couchdb-store.ts` | the store on the CouchDB of reqcoon, with its own database and login |
 | `sqlite-store.ts` | the workspace-local SQLite records store (`.reqcoon/records.db`) when no remote service is configured (`SRQ-REQ-080`) |
 | `offline-cache.ts` | client-side local snapshot and durable offline outbox while a configured service is unreachable (`SRQ-REQ-064`) |
 | `records-sync.ts` | client-side outbox replay and conflict parking when the remote service returns (`SRQ-REQ-064`) |
 | `service.ts` | the rules of §5 and §6, and nothing else |
 | `http-service.ts` | the transport of §4.2 |
+| `needed-records.ts` | the reading of the clients: the records with only the snapshots that the answers need ([records-clients.md](records-clients.md) §4.1) |
 | `client.ts` | the client that the Cockpit, the command line and the agents will use |
 | `serve.ts` | the service as a process: it holds the login of the database and gives nothing of it away |
 | `switch.ts` | the switch from the old reviews to the service, its steps and the way back |

@@ -152,6 +152,8 @@ export function buildVersionView(options: {
     .sort((left, right) => left.writtenAt.localeCompare(right.writtenAt))
 
   const missing: string[] = []
+  // Without its snapshot nobody can tell which requirements have no report.
+  if (!options.systemVersion.snapshot) missing.push("the version has no snapshot, or it could not be read")
   if (!options.systemVersion.name) missing.push("the version has no name")
   if (releaseNotes.length === 0) missing.push("the version has no release notes")
   if (testReports.length === 0) missing.push("the version has no test report")

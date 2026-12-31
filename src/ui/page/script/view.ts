@@ -158,6 +158,10 @@ window.addEventListener("keydown", (e) => {
     }
   }
   if (e.key !== "Escape") return;
+  if (mapActive) {
+    // Modal Escape is owned by createMapDialogController (two-stage clear-then-close).
+    return;
+  }
   // The info dialog has the first claim on Escape: it is the only modal of the Cockpit.
   const infoLayer = document.getElementById("infoLayer");
   if (infoLayer && !infoLayer.hidden) {
@@ -177,13 +181,6 @@ window.addEventListener("keydown", (e) => {
   }
   // The topmost window closes before anything else: it is the thing under the cursor.
   if (closeTopDetailWindow()) {
-    return;
-  }
-  if (mapActive) {
-    const openMapInspector = document.querySelector("#systemMapMount .lc-map-panel.is-open");
-    if (!openMapInspector && typeof setSystemMapOpen === "function") {
-      setSystemMapOpen(false);
-    }
     return;
   }
   const prevEscKey = selectedNode ? selectedNode.graphKey : null;
@@ -249,7 +246,7 @@ function hideStageLoading() {
     loading.hidden = true;
     loading.removeAttribute("aria-busy");
   }
-  if (vp) vp.hidden = typeof systemMapOpen !== "undefined" && systemMapOpen;
+  if (vp) vp.hidden = false;
 }
 
 if (LIVE) {

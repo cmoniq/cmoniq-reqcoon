@@ -6,6 +6,7 @@
  */
 import { hashRequirementText, wordingOfSnapshotText } from "../core/requirement-text.js"
 import { projectState } from "./records-project.js"
+import { resolveBridgeStatesWithWorkflows } from "./records-workflows.js"
 import { buildReqcoonNodeUiLink } from "./tool-ui-link.js"
 import type { BridgeOptions } from "./bridge-options.js"
 import {
@@ -292,10 +293,11 @@ export function reqcoonSearch(
 
   const hits: RecordsSearchHit[] = []
   let total = 0
-  for (const state of projectsOf(options, allowed, params.project)) {
+  const { states, filesFor } = resolveBridgeStatesWithWorkflows(projectsOf(options, allowed), params.project)
+  for (const state of states) {
     for (const requirement of state.requirements) {
       if (!matchesQuery(requirement.id, requirement.text, query)) continue
-      if (!claimsFile(requirement, params.path, kind)) continue
+      if (!claimsFile({ ...requirement, files: filesFor(state.project, requirement) }, params.path, kind)) continue
       total++
       if (hits.length < limit) {
         hits.push({
@@ -344,7 +346,7 @@ export function reqcoonShow(
   const wanted = new Set(params.ids)
   const found = new Set<string>()
   const kind = showFileKindOf(params.files)
-  const states = projectsOf(options, allowed, params.project)
+  const { states, filesFor } = resolveBridgeStatesWithWorkflows(projectsOf(options, allowed), params.project)
   const requirements: RecordsShowEntry[] = []
   const workflows: RecordsWorkflowShowEntry[] = []
   const stateList: { readonly project: string; readonly state: RecordsState }[] = []
@@ -360,7 +362,7 @@ export function reqcoonShow(
         project: state.project,
         requirement: requirement.text,
         textHash: textHashOf(requirement),
-        files: requirement.files.filter((file) => kind === "all" || file.kind === kind),
+        files: filesFor(state.project, requirement).filter((file) => kind === "all" || file.kind === kind),
         state: gapState(requirement),
         outdated: requirement.audit?.outdated ?? false,
         humanReviewStatus: reviewStatus(requirement),

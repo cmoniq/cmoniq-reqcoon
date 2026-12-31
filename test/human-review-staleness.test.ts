@@ -82,7 +82,7 @@ function evaluateAlpha(fx: Fixture) {
   return { report, srq }
 }
 
-test("TST-REQ-045: human requirement reviews go outdated when requirement text changes (SRQ, PRQ, EPI, UC) and stay current on code edits", (t) => {
+test("TST-REQ-045: human requirement reviews go outdated when requirement text changes (SRQ, PRQ, EPI, UC) and stay current on code edits (WF-REQ-02)", (t) => {
   const fx = setupFixture(t)
   const initial = evaluateAlpha(fx)
 

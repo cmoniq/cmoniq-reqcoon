@@ -45,6 +45,8 @@ const MIN_CITATION_SUBSTRING_LENGTH = 16
 /** Input accepted when building a `session-audit` record (hashes are computed internally). */
 export interface SessionAuditBuildInput {
   readonly system: SystemAlignmentReport
+  /** Optional sibling workspace systems for resolving cross-project workflow hashes (SRQ-REQ-097). */
+  readonly workspaceSystems?: readonly SystemAlignmentReport[]
   readonly startNode: string
   readonly result: "aligned" | "drifted"
   readonly confidence: number
@@ -239,6 +241,13 @@ function versionMatchesAuditedNodes(
       }
       continue
     }
+    if (node.kind === "workflow") {
+      const ownedLocally = (system.workflows ?? []).some((wf) => wf.id === node.id)
+      if (ownedLocally) {
+        return { ok: false, reason: `workflow node "${node.id}" is absent from stored snapshot` }
+      }
+      continue
+    }
     const suffix = `/${node.id}`
     const suffixMatches = snapshotNodes.filter((n) => n.id.endsWith(suffix))
     if (suffixMatches.length !== 1 || suffixMatches[0]!.hash !== node.hash) {
@@ -301,7 +310,7 @@ export function buildSessionAuditRecord(input: SessionAuditBuildInput): RecordsS
       `Unknown audit node "${input.startNode}" in project "${input.system.id}". Name the id of a requirement or a use case of that project.`,
     )
   }
-  const nodes = collectAuditChainNodes(input.system, start)
+  const nodes = collectAuditChainNodes(input.system, start, input.workspaceSystems)
   const codeQuality = input.codeQuality
     ? verifyCodeQualityReviews(input.system.rootDir, input.codeQuality)
     : undefined

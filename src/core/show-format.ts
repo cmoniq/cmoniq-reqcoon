@@ -111,7 +111,10 @@ export function formatShowText(result: ShowRequirementsResult): string {
     }
     if (item.workflows?.length) {
       lines.push(
-        `WORKFLOWS: ${item.workflows.map((w) => `${w.id} [${w.kind}] — ${w.title} (${w.file}${w.valid ? "" : ", INVALID"})`).join(" | ")}`,
+        `WORKFLOWS: ${item.workflows.map((w) => {
+          const ownerTag = w.project && w.project !== item.project ? `[${w.project}] ` : ""
+          return `${ownerTag}${w.id} [${w.kind}] — ${w.title} (${w.file}${w.valid ? "" : ", INVALID"})`
+        }).join(" | ")}`,
       )
     }
     if (item.content) {

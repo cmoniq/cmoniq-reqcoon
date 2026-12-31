@@ -29,7 +29,7 @@ function writeRegistry(registryPath: string, tools: Record<string, unknown>): vo
   writeFileSync(registryPath, JSON.stringify({ version: 1, tools }), "utf8")
 }
 
-test("the entry of reqcoon names the permissions an agent needs", () => {
+test("the entry of reqcoon names the permissions an agent needs (WF-REQ-13)", () => {
   const machine = newMachine()
   try {
     writeRegistry(machine.registryPath, { reqcoon: { governedBy: "rizzstructions" } })

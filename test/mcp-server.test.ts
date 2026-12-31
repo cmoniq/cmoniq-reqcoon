@@ -25,7 +25,7 @@ function answerOf(params: Record<string, unknown>): {
   return response
 }
 
-test("the bridge refuses the arguments of a call that do not fit the tool", () => {
+test("the bridge refuses the arguments of a call that do not fit the tool (WF-REQ-05)", () => {
   // An argument that the tool does not know.
   const unknown = answerOf({
     name: "reqcoon_list_gaps",

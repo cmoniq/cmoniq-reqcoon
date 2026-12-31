@@ -58,11 +58,50 @@ function addWorkflowToMap(
   map.set(key, list)
 }
 
+/** Workspace-wide workflow lookup supporting cross-project `Traces to:` hints (SRQ-REQ-097). */
+export interface WorkspaceWorkflowHintContext {
+  readonly byId: ReadonlyMap<string, ChainWorkflowRef>
+  readonly crossByTarget: ReadonlyMap<string, readonly ChainWorkflowRef[]>
+}
+
+/** Build a workspace-wide workflow index across all systems, respecting declared `dependencies[]`. */
+export function buildWorkspaceWorkflowHintContext(
+  systems: readonly ChainSystem[],
+): WorkspaceWorkflowHintContext {
+  const byId = new Map<string, ChainWorkflowRef>()
+  const crossAccum = new Map<string, Map<string, ChainWorkflowRef>>()
+
+  for (const sys of systems) {
+    const sysName = sys.name ?? sys.id
+    const depTargets = new Set((sys.dependencies ?? []).map((dep) => dep.target))
+    for (const wf of sys.workflows ?? []) {
+      const ref = toWorkflowRef(sys.id, sysName, wf)
+      if (!byId.has(ref.id)) byId.set(ref.id, ref)
+      for (const depTarget of depTargets) {
+        if (depTarget === sys.id) continue
+        let bucket = crossAccum.get(depTarget)
+        if (!bucket) {
+          bucket = new Map<string, ChainWorkflowRef>()
+          crossAccum.set(depTarget, bucket)
+        }
+        bucket.set(workflowSessionKey(ref), ref)
+      }
+    }
+  }
+
+  const crossByTarget = new Map<string, readonly ChainWorkflowRef[]>()
+  for (const [targetId, bucket] of crossAccum) {
+    crossByTarget.set(targetId, [...bucket.values()].sort(compareWorkflowRefs))
+  }
+  return { byId, crossByTarget }
+}
+
 /** Build per-project workflow indexes by traced SRQ, traced UC, and proof test files. */
 export function indexSystemWorkflows(
   system: ChainSystem,
   ucs: ReadonlyMap<string, ChainUc>,
   onKnownFile: (path: string | undefined) => void,
+  workspaceContext?: WorkspaceWorkflowHintContext,
 ): SystemWorkflowIndex {
   const index: SystemWorkflowIndex = {
     workflows: new Map(),
@@ -72,6 +111,7 @@ export function indexSystemWorkflows(
     workflowDocFiles: new Set(),
   }
   const sysName = system.name ?? system.id
+  const localSrqIds = new Set((system.srqs ?? []).map((srq) => srq.id))
 
   for (const wf of system.workflows ?? []) {
     const ref = toWorkflowRef(system.id, sysName, wf)
@@ -92,14 +132,24 @@ export function indexSystemWorkflows(
 
   for (const srq of system.srqs ?? []) {
     for (const wfId of srq.workflows ?? []) {
-      const ref = index.workflows.get(wfId)
+      const ref = index.workflows.get(wfId) ?? workspaceContext?.byId.get(wfId)
       if (ref) addWorkflowToMap(index.workflowsBySrq, srq.id, ref)
     }
   }
   for (const uc of ucs.values()) {
     for (const wfId of uc.workflows ?? []) {
-      const ref = index.workflows.get(wfId)
+      const ref = index.workflows.get(wfId) ?? workspaceContext?.byId.get(wfId)
       if (ref) addWorkflowToMap(index.workflowsByUc, uc.id, ref)
+    }
+  }
+
+  for (const crossRef of workspaceContext?.crossByTarget.get(system.id) ?? []) {
+    for (const traceId of crossRef.tracesTo) {
+      if (traceId.startsWith("SRQ-") && localSrqIds.has(traceId)) {
+        addWorkflowToMap(index.workflowsBySrq, traceId, crossRef)
+      } else if (traceId.startsWith("UC-") && ucs.has(traceId)) {
+        addWorkflowToMap(index.workflowsByUc, traceId, crossRef)
+      }
     }
   }
 
@@ -113,7 +163,14 @@ export function collectWorkflowsForFile(
   carryingSrqs: readonly ChainSrq[],
   fileUcs: readonly ChainUc[],
 ): ChainWorkflowRef[] {
-  if (workflowIndex.workflows.size === 0) return []
+  if (
+    workflowIndex.workflows.size === 0 &&
+    workflowIndex.workflowsBySrq.size === 0 &&
+    workflowIndex.workflowsByUc.size === 0 &&
+    workflowIndex.workflowsByProofFile.size === 0
+  ) {
+    return []
+  }
   const found = new Map<string, ChainWorkflowRef>()
   const collect = (list: readonly ChainWorkflowRef[] | undefined): void => {
     if (!list) return
@@ -236,14 +293,19 @@ export function findWorkflowsForConnections(
 /** Format affected workflows either in full detail or as a single compact noise-bounded line. */
 export function formatWorkflowHintLines(
   workflows: readonly ChainWorkflowRef[],
-  options: { readonly summarized?: boolean } = {},
+  options: { readonly summarized?: boolean; readonly touchedSystemIds?: ReadonlySet<string> } = {},
 ): { readonly lines: readonly string[]; readonly summarized: boolean } {
   if (workflows.length === 0) return { lines: [], summarized: false }
+
+  const ownerTag = (wf: ChainWorkflowRef): string =>
+    options.touchedSystemIds && options.touchedSystemIds.size > 0 && !options.touchedSystemIds.has(wf.systemId)
+      ? ` (${wf.systemId})`
+      : ""
 
   const summarize = options.summarized === true || workflows.length > MAX_DETAILED_WORKFLOWS
   if (summarize) {
     const shown = workflows.slice(0, MAX_DETAILED_WORKFLOWS)
-    const listed = shown.map((wf) => `${wf.id} [${wf.kind}]`).join(", ")
+    const listed = shown.map((wf) => `${wf.id} [${wf.kind}]${ownerTag(wf)}`).join(", ")
     const remaining = workflows.length - shown.length
     const line =
       remaining > 0
@@ -255,9 +317,10 @@ export function formatWorkflowHintLines(
   const lines: string[] = ["Affected workflows:"]
   for (const wf of workflows) {
     const titleSuffix = wf.title ? ` — ${wf.title}` : ""
-    lines.push(`- ${wf.id} [${wf.kind}]${titleSuffix}`)
+    const crossTag = ownerTag(wf)
+    lines.push(`- ${wf.id} [${wf.kind}]${crossTag}${titleSuffix}`)
     if (wf.proofs.length > 0) {
-      lines.push(`  proof test(s): ${wf.proofs.join(", ")}`)
+      lines.push(`  proof test(s)${crossTag}: ${wf.proofs.join(", ")}`)
     }
     if (wf.connections.length > 0) {
       lines.push(`  map edge(s): ${wf.connections.map(formatWorkflowEdge).join(", ")}`)

@@ -1,13 +1,13 @@
 /**
- * IDE-agnostic Reqcoon session hook tool publishing `reqcoon/requirement-identification` and
- * `reqcoon/chain-propagation-instruction` contributions to `rizzstructions`
- * (`SRQ-REQ-081`, `SRQ-RIZ-009`, `SRQ-RIZ-075`, `SRQ-RIZ-040`).
+ * IDE-agnostic Reqcoon session hook tool publishing `reqcoon/requirement-identification`,
+ * `reqcoon/chain-propagation-instruction` and `reqcoon/workflow-steps` contributions to
+ * `rizzstructions` (`SRQ-REQ-081`, `SRQ-REQ-098`, `SRQ-RIZ-009`, `SRQ-RIZ-075`, `SRQ-RIZ-040`).
  */
 import { isAbsolute } from "node:path"
 import { isWritingTool, type Action, type Event, type Tool, type ToolHost } from "@cmoniq/cmoniq-ide-adapter"
 import { publishOrWithdrawChainBatch, recordPendingChainTouch } from "./chain-batch-publish.js"
 import {
-  indexSystem,
+  indexWorkspaceSystems,
   resolveTouchedPathForIndexes,
   type SystemIndex,
 } from "./chain-index.js"
@@ -38,6 +38,11 @@ import {
   isRegisteredToolEnabled,
   type RequirementOpeningSnapshot,
 } from "./requirement-identification-policy.js"
+import {
+  forgetGivenWorkflowSteps,
+  forgetWorkflowStepsSession,
+  publishStartedWorkflowSteps,
+} from "./workflow-steps-publish.js"
 
 /** Runs after Rattorney (`0`) publishes `contract` state and before Rizzstructions (`10`) evaluates. */
 export const REQCOON_TOOL_ORDER = 5
@@ -129,7 +134,7 @@ export function createReqcoonSessionTool(options: ReqcoonSessionToolOptions = {}
       const raw = typeof options.report === "function" ? options.report() : options.report
       if (!raw) return { report: undefined, indexes: [] }
       const parsed = parseReport(raw)
-      return { report: parsed, indexes: (parsed.systems ?? []).map(indexSystem) }
+      return { report: parsed, indexes: indexWorkspaceSystems(parsed.systems ?? []) }
     }
     if (!workspaceRoot) return { report: undefined, indexes: [] }
     const fingerprint = workspaceChainFingerprint(workspaceRoot)
@@ -137,7 +142,7 @@ export function createReqcoonSessionTool(options: ReqcoonSessionToolOptions = {}
       return { report: cachedReport.report, indexes: cachedReport.indexes }
     }
     const report = loadLocalChainReport(workspaceRoot, env)
-    const indexes = report ? (report.systems ?? []).map(indexSystem) : []
+    const indexes = report ? indexWorkspaceSystems(report.systems ?? []) : []
     cachedReport = { root: workspaceRoot, fingerprint, report, indexes }
     return { report, indexes }
   }
@@ -245,6 +250,25 @@ export function createReqcoonSessionTool(options: ReqcoonSessionToolOptions = {}
     })
   }
 
+  const stepsLocation = { env, ...(options.stateDir ? { stateDir: options.stateDir } : {}) }
+
+  async function syncWorkflowSteps(event: Extract<Event, { kind: "tool.before" }>): Promise<void> {
+    if (!refs.workflowSteps || !isRegisteredToolEnabled("reqcoon", env)) return
+    const workspaceRoot = await resolveWorkspace(event.sessionId, event.cwd)
+    if (!workspaceRoot) return
+    await publishStartedWorkflowSteps({
+      program: event.ide,
+      session: event.sessionId,
+      tool: event.tool,
+      ...(event.command === undefined ? {} : { command: event.command }),
+      workspaceRoot,
+      contentRef: refs.workflowSteps,
+      publisher,
+      location: stepsLocation,
+      observedAt: nowIso(),
+    })
+  }
+
   return {
     id: "reqcoon",
     order: REQCOON_TOOL_ORDER,
@@ -260,7 +284,18 @@ export function createReqcoonSessionTool(options: ReqcoonSessionToolOptions = {}
               env,
               ...(options.stateDir ? { stateDir: options.stateDir } : {}),
             })
+            forgetWorkflowStepsSession(event.ide, event.sessionId, stepsLocation)
           }
+          return []
+        }
+
+        if (event.kind === "compaction.after") {
+          forgetGivenWorkflowSteps(event.ide, event.sessionId, stepsLocation)
+          return []
+        }
+
+        if (event.kind === "tool.before") {
+          await syncWorkflowSteps(event)
           return []
         }
 

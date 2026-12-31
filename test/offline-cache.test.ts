@@ -134,7 +134,7 @@ function startMockReqcoonService(): Promise<{
   })
 }
 
-describe("Reqcoon offline cache, outbox, and auto-sync (SRQ-REQ-064)", () => {
+describe("Reqcoon offline cache, outbox, and auto-sync (SRQ-REQ-064) (WF-REQ-12)", () => {
   it("queues audits and tasks offline and overlays them in reqoncile-bridge without .reqoncile/ files", async () => {
     const workspace = makeTempDir("reqcoon-ws-")
     const cacheRoot = makeTempDir("reqcoon-cache-")

@@ -37,6 +37,7 @@ export interface AlignmentFinding {
     | "shadowed-ontology-term"
     | "workflow-contract"
     | "unknown-workflow-trace"
+    | "undeclared-workflow-dependency"
     | "unknown-workflow-connection"
     | "unknown-workflow-map-view"
     | "unconfirmed-mapped-dependency"

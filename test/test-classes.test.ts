@@ -94,7 +94,7 @@ function writeRelease(fx: Fixture, tag: string, revision: string): void {
   )
 }
 
-test("the manifest reads the class of a run and of a case", () => {
+test("the manifest reads the class of a run and of a case (WF-REQ-08)", () => {
   const fx = setupFixture()
   try {
     assert.ok(fx.manifest.tests, "the manifest declares a test command")

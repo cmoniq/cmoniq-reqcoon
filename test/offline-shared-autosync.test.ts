@@ -69,7 +69,7 @@ function startMockService(): Promise<{ url: string; stored: Map<string, unknown>
   })
 }
 
-describe("Reqcoon offline parity with rattorney (shared outbox + sync lock)", () => {
+describe("Reqcoon offline parity with rattorney (shared outbox + sync lock) (WF-REQ-12)", () => {
   it("shares queued audits and tasks immediately across worktrees without duplicates", async () => {
     const wt1 = makeTempDir("reqcoon-wt1-")
     const wt2 = makeTempDir("reqcoon-wt2-")

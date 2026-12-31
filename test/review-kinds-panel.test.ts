@@ -31,7 +31,7 @@ function chipOf(bar: Element, value: string): Element {
   return chip
 }
 
-test("the detail window shows the verdict of the human beside the verdict of the agent", () => {
+test("the detail window shows the verdict of the human beside the verdict of the agent (WF-REQ-02)", () => {
   const dir = makeReviewWorkspace()
   try {
     const records = reviewsOf(dir, {

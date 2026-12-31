@@ -36,7 +36,7 @@ function makeDeliveredMachine() {
   }
 }
 
-test("reqcoon doctor names concrete drift causes for rizzplays, leftOver, and recordedMissing without empty parentheses", () => {
+test("reqcoon doctor names concrete drift causes for rizzplays, leftOver, and recordedMissing without empty parentheses (WF-REQ-13)", () => {
   const m = makeDeliveredMachine()
   try {
     runReqcoonUpdate({ env: m.env, ide: "opencode" })

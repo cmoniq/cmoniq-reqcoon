@@ -91,6 +91,27 @@ The answers come from the records and from nowhere else: every answer names the 
 the system, its time, what is outdated and what is missing, and it says *unavailable* when
 the records could not be read. See [reference.md](reference.md) for the MCP bridge tools.
 
+`reqcoon mcp --readonly` reads the records for the first tool call, not at its start. The
+agentic IDE therefore connects at once, also when the service is slow or away, and the first
+tool call takes as long as the reading.
+
+### 4.1 The snapshots that a reading brings
+
+Every system version of a project is there with its project, its commits, its name and its
+date. Its snapshot — the content — comes only when an answer looks into it, because the
+snapshots are nearly everything that the records weigh:
+
+| System version | Why its snapshot is needed |
+|---|---|
+| the newest one of each project | the answers show its requirements and its gaps |
+| every one that an audit names | an audit stays current as long as the wording of its requirement does |
+| the one of the checkout and the selected one | the report and the Cockpit show what it misses, and `reqcoon session-audit` binds an audit to it |
+
+The rule is the same for the command line, the Cockpit and the agents. The MCP server keeps the
+snapshots between its readings, because a snapshot never changes. The Cockpit reads the snapshot
+of a selected system version when it is selected. A view without the snapshot names it as missing
+and does not count its requirements.
+
 ## 5. The import of the old reviews
 
 ```bash
@@ -138,6 +159,8 @@ unreviewed, never unaudited:
 | File | What it holds |
 |---|---|
 | `src/records/workspace-records.ts` | the records of the service, read once and grouped by kind |
+| `src/records/needed-records.ts` | the reading of the clients: the records with only the snapshots that the answers need |
+| `src/core/shown-versions.ts` | the system versions that a report shows: the selected one, the one of the checkout or the newest one |
 | `src/records/records-connection.ts` | the endpoint of the service and the access of a client |
 | `src/records/local-records.ts` | the local store of the records: the file of SQLite of the workspace |
 | `src/records/offline-cache.ts` | the local cache of the records: the snapshot, the outbox and the replay |
@@ -150,6 +173,8 @@ unreviewed, never unaudited:
 | Test | What it proves |
 |---|---|
 | `test/records-clients.test.ts` | the Cockpit, the command line and an agent show the same records and the same version; without the service and without a cache the requirements and the links work and the records are unavailable; the users of reqcoon keep working; no code reads or writes the old files except the import |
+| `test/needed-records.test.ts` | the reading with only the needed snapshots gives the answers of a full reading, also with an older service |
+| `test/shown-versions.test.ts` | the checked out and the selected system version come with their snapshot in the command line and the Cockpit; the local cache holds what the last reading brought |
 | `test/offline-records.test.ts` | the clients read the local cache while the service is away, a record waits in the durable outbox and is delivered when the service answers |
 | `test/records-local-store.test.ts` | without a service the records live in the local store of the workspace, the rights of the client hold, and a service that is named keeps the records where they are |
 | `test/review-import.test.ts` | the import keeps every review, may be repeated, and stops at a conflict |

@@ -122,7 +122,7 @@ function snapshotOf(path: string): RecordsSystemVersionRecord {
   })
 }
 
-test("the snapshot holds the vision statements and the product requirements of the project", () => {
+test("the snapshot holds the vision statements and the product requirements of the project (WF-REQ-10)", () => {
   const repo = makeRepository()
   try {
     const record = snapshotOf(repo.path)

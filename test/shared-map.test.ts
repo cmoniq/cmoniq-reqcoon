@@ -205,7 +205,7 @@ function makeInventedProjectWithCurrentAndOutdated(): {
   }
 }
 
-describe("Shared interface map and Requirements layer in reqcoon", () => {
+describe("Shared interface map and Requirements layer in reqcoon (WF-REQ-04)", () => {
   it("shows outdated checks ONLY in the side panel for an invented project with one current and one outdated requirement", () => {
     const { root, records } = makeInventedProjectWithCurrentAndOutdated()
     const report = evaluateWorkspace(root, undefined, undefined, records, { lightweight: true })
@@ -411,8 +411,9 @@ describe("Shared interface map and Requirements layer in reqcoon", () => {
     const { root } = makeInventedProjectWithCurrentAndOutdated()
     const report = evaluateWorkspace(root)
     const liveHtml = renderCockpitHtml(report, { liveMode: true })
-    assert.match(liveHtml, /id="systemMapToggleBtn"/)
-    assert.match(liveHtml, /id="systemMapPanel"/)
+    assert.match(liveHtml, /id="systemMapToggleBtn"[^>]*class="lc-map-trigger"/)
+    assert.match(liveHtml, /id="systemMapModal"[^>]*class="lc-modal-layer"/)
+    assert.match(liveHtml, /id="systemMapDialog"[^>]*class="lc-map-dialog"/)
     assert.match(liveHtml, /id="systemMapMount"/)
     assert.match(liveHtml, /\.lc-map\b/)
     assert.equal(liveHtml.includes("closeBtn"), false)
@@ -427,11 +428,12 @@ describe("Shared interface map and Requirements layer in reqcoon", () => {
     const staticHtml = renderCockpitHtml(report, { liveMode: false })
     assert.match(staticHtml, /id="systemMapToggleBtn"[^>]*\bhidden\b/)
 
-    // DOM boot includes System Map panel and toggle cleanly without throwing
+    // DOM boot includes System Map modal and shared trigger cleanly without throwing
     const win = renderCockpitInDom(root)
-    assert.ok(win.document.getElementById("systemMapPanel"))
+    assert.ok(win.document.getElementById("systemMapModal"))
+    assert.ok(win.document.getElementById("systemMapDialog"))
     assert.ok(win.document.getElementById("systemMapToggleBtn"))
-    assert.ok(win.document.getElementById("systemMapBackBtn"))
+    assert.ok(win.document.getElementById("systemMapCloseBtn"))
     assert.ok(win.document.getElementById("systemMapRefreshBtn"))
   })
 

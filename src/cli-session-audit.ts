@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { readFlag, readFlags } from "./cli-args.js"
-import { discoverWorkspaceManifests, loadSystemManifest } from "./core/manifest.js"
-import { evaluateSystem } from "./core/report.js"
+import { discoverWorkspaceManifests } from "./core/manifest.js"
+import { evaluateWorkspace } from "./core/report.js"
 import type { SystemAlignmentReport } from "./core/types.js"
 import { eventOf } from "./logging/events.js"
 import { getLogger } from "./logging/logger.js"
 import { printResult, reportRefusal } from "./logging/output.js"
+import { shownSystemVersions } from "./core/shown-versions.js"
 import type { RecordsClientId } from "./records/access.js"
 import type { RecordsAuditDifference } from "./records/model.js"
 import { readRecordsAs, writeRecordsRecord } from "./records/records-connection.js"
@@ -125,31 +126,22 @@ function resolveTargetSystem(
   projectId: string | undefined,
   nodeId: string,
   records: Awaited<ReturnType<typeof readRecordsAs>>,
-): SystemAlignmentReport {
+): { readonly system: SystemAlignmentReport; readonly workspaceSystems: readonly SystemAlignmentReport[] } {
   const manifestPaths = discoverWorkspaceManifests(root)
   if (manifestPaths.length === 0) {
     throw new SessionAuditError(`No reqcoon project manifests found under "${root}".`)
   }
+  const report = evaluateWorkspace(root, manifestPaths, undefined, records)
   if (projectId) {
-    const known: string[] = []
-    for (const path of manifestPaths) {
-      const manifest = loadSystemManifest(path)
-      if (manifest.id === projectId) {
-        return evaluateSystem(manifest, root, undefined, records)
-      }
-      known.push(manifest.id)
-    }
+    const matched = report.systems.find((sys) => sys.id === projectId)
+    if (matched) return { system: matched, workspaceSystems: report.systems }
+    const known = report.systems.map((sys) => sys.id)
     throw new SessionAuditError(
       `Unknown project "${projectId}" under "${root}" (known: ${known.join(", ")}).`,
     )
   }
-  const matches: SystemAlignmentReport[] = []
-  for (const path of manifestPaths) {
-    const manifest = loadSystemManifest(path)
-    const evaluated = evaluateSystem(manifest, root, undefined, records)
-    if (resolveAuditStartNode(evaluated, nodeId)) matches.push(evaluated)
-  }
-  if (matches.length === 1) return matches[0]!
+  const matches = report.systems.filter((sys) => Boolean(resolveAuditStartNode(sys, nodeId)))
+  if (matches.length === 1) return { system: matches[0]!, workspaceSystems: report.systems }
   if (matches.length === 0) {
     throw new SessionAuditError(`No project under "${root}" knows audit node "${nodeId}".`)
   }
@@ -234,10 +226,15 @@ export async function runSessionAuditCommand(
     const sessionId = readFlag(rest, "--session") ?? payload.sessionId
     const requestId = readFlag(rest, "--request") ?? payload.requestId
 
-    const records = await readRecordsAs(clientId, { workspaceRoot: root })
-    const system = resolveTargetSystem(root, projectId, nodeId, records)
+    // The binding to the version of the checkout compares the audited nodes with its snapshot.
+    const records = await readRecordsAs(clientId, {
+      workspaceRoot: root,
+      shownVersions: shownSystemVersions(root),
+    })
+    const { system, workspaceSystems } = resolveTargetSystem(root, projectId, nodeId, records)
     const record = buildSessionAuditRecord({
       system,
+      workspaceSystems,
       startNode: nodeId,
       result: resultRaw,
       confidence,

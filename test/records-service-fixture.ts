@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs"
+import { mkdtempSync, rmSync } from "node:fs"
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -134,6 +134,55 @@ export async function startCockpitWithRecords(
     close: async () => {
       await server.close()
       await records.close()
+    },
+  }
+}
+
+/** The Cockpit with no remote records service configured — uses `.reqcoon/records.db` (SRQ-REQ-080). */
+export interface LocalCockpit {
+  readonly url: string
+  readonly csrfToken: string
+  login(): Promise<string>
+  close(): Promise<void>
+}
+
+/** Start a hermetic local-mode Cockpit backed only by `.reqcoon/records.db`. */
+export async function startCockpitWithLocalRecords(workspaceRoot: string): Promise<LocalCockpit> {
+  const cleanHome = mkdtempSync(join(tmpdir(), "reqcoon-local-cockpit-home-"))
+  const accessDirectory = mkdtempSync(join(tmpdir(), "reqcoon-local-cockpit-access-"))
+  writeRecordsAccessFile(accessDirectory, {
+    clientId: "developer",
+    token: makeRecordsToken(),
+    passwordHash: hashRecordsPassword(COCKPIT_PASSWORD),
+  })
+  const server = await startCockpitServer({
+    workspaceRoot,
+    port: 0,
+    accessDirectory,
+    env: {
+      HOME: cleanHome,
+      XDG_CONFIG_HOME: join(cleanHome, ".config"),
+      XDG_CACHE_HOME: join(cleanHome, ".cache"),
+      XDG_STATE_HOME: join(cleanHome, ".local", "state"),
+    },
+  })
+  return {
+    url: server.url,
+    csrfToken: server.token,
+    login: async () => {
+      const answer = await fetch(`${server.url}/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": server.token },
+        body: JSON.stringify({ user: "developer", password: COCKPIT_PASSWORD }),
+      })
+      const cookie = (answer.headers.get("set-cookie") ?? "").split(";")[0] ?? ""
+      if (cookie === "") throw new Error("the login of the developer did not give a session")
+      return cookie
+    },
+    close: async () => {
+      await server.close()
+      rmSync(cleanHome, { recursive: true, force: true })
+      rmSync(accessDirectory, { recursive: true, force: true })
     },
   }
 }

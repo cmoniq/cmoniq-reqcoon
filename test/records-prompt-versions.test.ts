@@ -52,7 +52,7 @@ function samplePrompt(overrides: Partial<Omit<RecordsPromptVersionRecord, "id" |
   })
 }
 
-test("prompt-version validates shape, verifies contentHash, enforces uniqueness, and rejects credentials", async () => {
+test("prompt-version validates shape, verifies contentHash, enforces uniqueness, and rejects credentials (WF-REQ-11)", async () => {
   const service = new RecordsService({ store: new MemoryRecordsStore() })
 
   // Service advertises promptVersionsV1 capability.

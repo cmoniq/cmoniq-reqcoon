@@ -4,7 +4,9 @@ import { evaluateWorkspace, type EvaluateWorkspaceOptions } from "../core/report
 import { buildRequirementsMapLayer } from "../core/requirements-map-layer.js"
 import { buildWorkflowMapLayer } from "../core/workflow-map.js"
 import { loadRattorneyOngoing } from "../core/rattorney-bridge.js"
-import { RECORDS_SERVICE_URL_ENV, readRecordsAs } from "../records/records-connection.js"
+import { shownSystemVersions } from "../core/shown-versions.js"
+import { addShownVersions } from "../records/needed-records.js"
+import { RECORDS_SERVICE_URL_ENV, readRecordsAs, recordsConnection } from "../records/records-connection.js"
 import { recordsAccessDirectory } from "../records/access-config.js"
 import { createRequestServer } from "../logging/http-request.js"
 import { ROUTE_SRQ_MAP, srqsForRoute } from "../reqflect-map.js"
@@ -131,6 +133,12 @@ export async function startCockpitServer(options: StartCockpitServerOptions): Pr
     workspaceRoot: options.workspaceRoot,
     env,
     readRecords,
+    addVersions: async (records, shown) =>
+      await addShownVersions(
+        () => recordsConnection("developer", { ...recordsWay, directory: accessDirectory }),
+        records,
+        shown,
+      ),
   })
 
   // The report of the workspace and the proposals of its systems: the two travel
@@ -138,7 +146,7 @@ export async function startCockpitServer(options: StartCockpitServerOptions): Pr
   // text of the workspace today.
   const buildState = async (withRecords = false, evalOptions?: EvaluateWorkspaceOptions) => {
     const rattorney = await loadRattorneyOngoing(options.workspaceRoot)
-    const read = withRecords ? await recordsCache.read(false) : undefined
+    const read = withRecords ? await recordsCache.read(false, shownSystemVersions(options.workspaceRoot, evalOptions)) : undefined
     const records = read?.available ? read : undefined
     const report = evaluateWorkspace(
       options.workspaceRoot,
@@ -159,7 +167,7 @@ export async function startCockpitServer(options: StartCockpitServerOptions): Pr
     forceRefresh: boolean,
     evalOptions?: EvaluateWorkspaceOptions,
   ) => {
-    const read = withRecords ? await recordsCache.read(forceRefresh) : undefined
+    const read = withRecords ? await recordsCache.read(forceRefresh, shownSystemVersions(options.workspaceRoot, evalOptions)) : undefined
     const records = read?.available ? read : undefined
     return evaluateWorkspace(options.workspaceRoot, options.manifestPaths, undefined, records, {
       ...evalOptions,

@@ -146,7 +146,7 @@ function makeAiAndReviewWorkspace(): string {
   return dir
 }
 
-test("SRQ-REQ-015: AI-authored unreviewed requirements display both AI mark and exact ai_reason in Cockpit DOM and show, clear upon human acceptance, and reappear when text changes", async () => {
+test("SRQ-REQ-015: AI-authored unreviewed requirements display both AI mark and exact ai_reason in Cockpit DOM and show, clear upon human acceptance, and reappear when text changes (WF-REQ-02)", async () => {
   const dir = makeAiAndReviewWorkspace()
   const server = await startCockpitWithRecords(dir)
   try {

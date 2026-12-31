@@ -9,7 +9,7 @@ import vm from "node:vm"
 import { evaluateWorkspace, renderCockpitHtml } from "../src/index.js"
 import { makeReviewWorkspace } from "./review-workspace.js"
 
-test("the keyboard reaches everything: a window takes the focus and the camera follows it", () => {
+test("the keyboard reaches everything: a window takes the focus and the camera follows it (WF-REQ-01)", () => {
   const dir = makeReviewWorkspace()
   try {
     const html = renderCockpitHtml(evaluateWorkspace(dir))

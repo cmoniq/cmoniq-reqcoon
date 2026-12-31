@@ -115,7 +115,7 @@ function makeWorkspaceRepository(): { readonly path: string; readonly commit: st
   return { path, commit }
 }
 
-test("the snapshot of a project whose manifest lies in a subdirectory holds the nodes of the project", () => {
+test("the snapshot of a project whose manifest lies in a subdirectory holds the nodes of the project (WF-REQ-10)", () => {
   const repo = makeWorkspaceRepository()
   try {
     const record = buildSystemVersionSnapshot({

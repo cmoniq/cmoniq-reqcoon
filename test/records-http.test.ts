@@ -49,7 +49,7 @@ async function startService(): Promise<{
   }
 }
 
-test("the liveness probe needs no access", async () => {
+test("the liveness probe needs no access (WF-REQ-09)", async () => {
   const { url, close } = await startService()
   try {
     const response = await fetch(`${url}/health`)

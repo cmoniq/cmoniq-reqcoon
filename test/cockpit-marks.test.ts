@@ -10,7 +10,7 @@ import vm from "node:vm"
 import { evaluateWorkspace, renderCockpitHtml } from "../src/index.js"
 import { makeReviewWorkspace } from "./review-workspace.js"
 
-test("the machine and the human speak in one family of marks", () => {
+test("the machine and the human speak in one family of marks (WF-REQ-01)", () => {
   const dir = makeReviewWorkspace()
   try {
     const html = renderCockpitHtml(evaluateWorkspace(dir))

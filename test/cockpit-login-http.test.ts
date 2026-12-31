@@ -84,7 +84,7 @@ test.after(() => {
   for (const directory of directories) rmSync(directory, { recursive: true, force: true })
 })
 
-test("the developer logs in over plain http without a setting", async () => {
+test("the developer logs in over plain http without a setting (WF-REQ-02)", async () => {
   const server = await startCockpitServer({
     workspaceRoot: newWorkspace(),
     port: 0,

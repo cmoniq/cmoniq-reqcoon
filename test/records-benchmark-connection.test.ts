@@ -29,7 +29,7 @@ import {
  * instead of answering a page of records that nobody can decode (SRQ-REQ-084).
  */
 
-test("the boundary reads the benchmark records of the local store of a workspace", async () => {
+test("the boundary reads the benchmark records of the local store of a workspace (WF-REQ-11)", async () => {
   const setup = setupOf("boundary-local")
   const run = runOf(setup.id, EXECUTION_KEYS[0])
   const events = eventsOf(run.id)

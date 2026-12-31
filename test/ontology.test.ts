@@ -61,7 +61,7 @@ function diagnosticsOf(graph: unknown, references: OntologyReferences): readonly
   return validation.valid ? [] : validation.diagnostics
 }
 
-test("SRQ-REQ-082 resolves labels, aliases, hierarchy and both ends of a direct link", () => {
+test("SRQ-REQ-082 resolves labels, aliases, hierarchy and both ends of a direct link (WF-REQ-05)", () => {
   const index = indexOf(graph, referencesOf(rows))
   for (const q of ["Land", "branch  landing", " FINISH ", "srq-a-001"]) {
     const view = queryOntology(index, q)

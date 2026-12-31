@@ -15,10 +15,12 @@ import {
   type ChainUc,
 } from "./chain-report.js"
 import {
+  buildWorkspaceWorkflowHintContext,
   collectWorkflowsForFile,
   indexSystemWorkflows,
   type ChainWorkflowRef,
   type SystemWorkflowIndex,
+  type WorkspaceWorkflowHintContext,
 } from "./workflow-hints.js"
 
 /**
@@ -102,7 +104,10 @@ function addClaim(
   index.byFile.set(rel, claims)
 }
 
-export function indexSystem(system: ChainSystem): SystemIndex {
+export function indexSystem(
+  system: ChainSystem,
+  workspaceWorkflows?: WorkspaceWorkflowHintContext,
+): SystemIndex {
   const emptyWorkflows: SystemWorkflowIndex = {
     workflows: new Map(),
     workflowsBySrq: new Map(),
@@ -178,7 +183,12 @@ export function indexSystem(system: ChainSystem): SystemIndex {
     }
   }
 
-  const wfIndex = indexSystemWorkflows(system, index.ucs, (path) => addKnownFile(index, path))
+  const wfIndex = indexSystemWorkflows(
+    system,
+    index.ucs,
+    (path) => addKnownFile(index, path),
+    workspaceWorkflows,
+  )
 
   for (const row of system.reverseImpl ?? []) {
     const rel = normalizePath(row.path)
@@ -188,6 +198,12 @@ export function indexSystem(system: ChainSystem): SystemIndex {
   }
 
   return { ...index, workflowIndex: wfIndex }
+}
+
+/** Index every system in a workspace report together so cross-project workflow hints resolve. */
+export function indexWorkspaceSystems(systems: readonly ChainSystem[]): SystemIndex[] {
+  const workspaceWorkflows = buildWorkspaceWorkflowHintContext(systems)
+  return systems.map((system) => indexSystem(system, workspaceWorkflows))
 }
 
 /** Collect every WF-* workflow affected by a tracked file via traced SRQ/UC or proof test file. */
@@ -297,10 +313,14 @@ export function canonicalFileKey(
 
   if (isAbsolutePath(norm)) {
     const primaryFile = normalizeAbsoluteToPrimary(norm) ?? norm
+    let bestMatch: { readonly id: string; readonly rel: string; readonly rootLength: number } | undefined
     for (const index of indexes) {
       const rel = index.rootDir ? relativeTo(index.rootDir, primaryFile) : undefined
-      if (rel) return `${index.id}|${rel}`
+      if (rel && (!bestMatch || index.rootDir!.length > bestMatch.rootLength)) {
+        bestMatch = { id: index.id, rel, rootLength: index.rootDir!.length }
+      }
     }
+    if (bestMatch) return `${bestMatch.id}|${bestMatch.rel}`
     if (primaryWorkspace) {
       const rel = relativeTo(primaryWorkspace, primaryFile)
       if (rel) return `workspace|${rel}`
@@ -308,12 +328,22 @@ export function canonicalFileKey(
     return `path|${primaryFile}`
   }
 
+  let bestPrefixMatch: { readonly id: string; readonly rel: string; readonly prefixLength: number } | undefined
   for (const index of indexes) {
     const prefix = workspacePrefixOf(index, primaryWorkspace)
-    if (prefix && norm.startsWith(`${prefix}/`)) {
-      return `${index.id}|${norm.slice(prefix.length + 1)}`
+    if (
+      prefix &&
+      norm.startsWith(`${prefix}/`) &&
+      (!bestPrefixMatch || prefix.length > bestPrefixMatch.prefixLength)
+    ) {
+      bestPrefixMatch = {
+        id: index.id,
+        rel: norm.slice(prefix.length + 1),
+        prefixLength: prefix.length,
+      }
     }
   }
+  if (bestPrefixMatch) return `${bestPrefixMatch.id}|${bestPrefixMatch.rel}`
   for (const index of indexes) {
     if (index.knownFiles.has(norm)) return `${index.id}|${norm}`
   }
@@ -329,6 +359,25 @@ export function isInTrackedSurface(index: SystemIndex, rel: string): boolean {
   for (const known of index.knownDirs) {
     if (dir === known) return true
     if (dir.startsWith(`${known}/`)) return true
+  }
+  return false
+}
+
+/**
+ * Whether `rel` (relative to `index.rootDir`) falls inside a more specific nested registered
+ * project's `rootDir`, so the enclosing project must not emit unlinked/orphan warnings for it.
+ */
+export function isOwnedByNestedSystem(
+  index: SystemIndex,
+  rel: string,
+  indexes: readonly SystemIndex[],
+): boolean {
+  if (!index.rootDir) return false
+  for (const other of indexes) {
+    if (other.id === index.id || !other.rootDir) continue
+    const nestedPrefix = relativeTo(index.rootDir, other.rootDir)
+    if (!nestedPrefix) continue
+    if (relativeTo(nestedPrefix, rel) !== undefined) return true
   }
   return false
 }

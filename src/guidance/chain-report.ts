@@ -102,6 +102,7 @@ export interface ChainSystem {
   readonly prqs?: readonly ChainPrq[]
   readonly unattachedUcs?: readonly ChainUc[]
   readonly reverseImpl?: readonly ChainReverseRow[]
+  readonly dependencies?: readonly { readonly target: string }[]
   readonly workflows?: readonly ChainWorkflow[]
 }
 

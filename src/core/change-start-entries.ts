@@ -30,6 +30,7 @@ import type {
   WorkspaceAlignmentReport,
 } from "./types.js"
 import { buildChainForVision } from "./vision-chain.js"
+import { buildWorkspaceWorkflowLookup } from "./workflow-workspace.js"
 
 /** Per-tier match reasons accumulated for one evaluated system. */
 export interface SystemImpactReasons {
@@ -103,7 +104,7 @@ export function emitAffectedEntries(input: {
 }): void {
   const { report, sys, manifest, epics, ucs, reasons, affected, mergeBundle } = input
   const { srqReasons, ucReasons, epiReasons, prqReasons, visReasons } = reasons
-  const workflowsById = new Map((sys.workflows ?? []).map((w) => [w.id, w]))
+  const workflowsById = buildWorkspaceWorkflowLookup(report.systems)
   const collectWorkflows = (
     srqs: readonly EvaluatedSrqNode[],
     ucList: readonly EvaluatedUcNode[] = [],
@@ -111,14 +112,14 @@ export function emitAffectedEntries(input: {
     const picked = new Map<string, EvaluatedWorkflowNode>()
     for (const srq of srqs) {
       for (const wfId of srq.workflows ?? []) {
-        const wf = workflowsById.get(wfId)
-        if (wf) picked.set(wf.id, wf)
+        const entry = workflowsById.get(wfId)
+        if (entry) picked.set(entry.workflow.id, entry.workflow.project ? entry.workflow : { ...entry.workflow, project: entry.project })
       }
     }
     for (const uc of ucList) {
       for (const wfId of uc.workflows ?? []) {
-        const wf = workflowsById.get(wfId)
-        if (wf) picked.set(wf.id, wf)
+        const entry = workflowsById.get(wfId)
+        if (entry) picked.set(entry.workflow.id, entry.workflow.project ? entry.workflow : { ...entry.workflow, project: entry.project })
       }
     }
     return [...picked.values()]

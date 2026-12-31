@@ -21,7 +21,7 @@ import {
  * (write-good-error-messages).
  */
 
-test("the refusal of a project that is not on the allowlist names the project and the list", () => {
+test("the refusal of a project that is not on the allowlist names the project and the list (WF-REQ-05)", () => {
   assert.equal(
     projectNotAllowedRefusal("cedar", ["maple", "board"]),
     [

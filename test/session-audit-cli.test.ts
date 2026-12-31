@@ -80,7 +80,7 @@ function makeWorkspace(options: { readonly git?: boolean } = {}): string {
   return dir
 }
 
-describe("reqcoon session-audit CLI (SRQ-REQ-095)", () => {
+describe("reqcoon session-audit CLI (SRQ-REQ-095) (WF-REQ-07)", () => {
   it("supports --dry-run without writing and records pre-land audits into local .reqcoon/records.db", async () => {
     await withNoRemoteRecords(async () => {
       const ws = makeWorkspace()

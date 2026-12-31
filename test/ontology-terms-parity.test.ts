@@ -66,7 +66,7 @@ const sampleOntology = {
   dependsOn: [],
 }
 
-test("SRQ-REQ-094 parseLocalTermsRows extracts cleaned terms and ignores headers, separators, and SRQ rows", () => {
+test("SRQ-REQ-094 parseLocalTermsRows extracts cleaned terms and ignores headers, separators, and SRQ rows (WF-REQ-08)", () => {
   const md = [
     "# System requirements",
     "",

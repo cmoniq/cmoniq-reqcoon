@@ -26,7 +26,7 @@ import {
  * provisional, and the same record is confirmed after the replay (SRQ-REQ-084).
  */
 
-test("a record that waits in the outbox is provisional, and the same record is confirmed after the replay", async () => {
+test("a record that waits in the outbox is provisional, and the same record is confirmed after the replay (WF-REQ-11)", async () => {
   useTestCache()
   const workspace = makeWorkspace("reqcoon-benchmark-provisional-")
   const cacheRoot = makeWorkspace("reqcoon-benchmark-provisional-cache-")

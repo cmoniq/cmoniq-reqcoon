@@ -53,7 +53,7 @@ function withEnvironment(values: Record<string, string | undefined>): () => void
   }
 }
 
-describe("the sync of the records with the service of the records (SRQ-REQ-064)", () => {
+describe("the sync of the records with the service of the records (SRQ-REQ-064) (WF-REQ-12)", () => {
   it("delivers the queued human review of a requirement to the service", async () => {
     const workspace = makeTempDir("reqcoon-sync-ws-")
     const cacheRoot = makeTempDir("reqcoon-sync-cache-")

@@ -143,7 +143,7 @@ function makeGitWorkflowWorkspace(): { readonly root: string; readonly projectDi
   return { root, projectDir, manifestPath }
 }
 
-describe("workflow snapshots, MCP bridge, session-audit, map layer, and Cockpit UI (SRQ-REQ-097)", () => {
+describe("workflow snapshots, MCP bridge, session-audit, map layer, and Cockpit UI (SRQ-REQ-097) (WF-REQ-01, WF-REQ-04)", () => {
   it("persists committed workflow nodes in system-version snapshots WITHOUT runtime place/checkResult, and serves them via MCP bridge", () => {
     const fx = makeGitWorkflowWorkspace()
     try {
@@ -289,6 +289,232 @@ describe("workflow snapshots, MCP bridge, session-audit, map layer, and Cockpit 
       assert.match(agentWin.innerHTML, /data-workflow-kind="agent"/)
     } finally {
       rmSync(fx.root, { recursive: true, force: true })
+    }
+  })
+
+  it("handles cross-project snapshots, per-workflow audit freshness, session-audit version binding, MCP bridge, and Cockpit owner jumps", () => {
+    const root = mkdtempSync(join(tmpdir(), "reqcoon-wf-xrec-ui-"))
+    try {
+      const hubDir = join(root, "projects", "hub")
+      const targetDir = join(root, "projects", "target")
+      mkdirSync(join(root, ".reqcoon", "projects"), { recursive: true })
+      for (const dir of [hubDir, targetDir]) {
+        mkdirSync(join(dir, ".specify", "intent"), { recursive: true })
+        mkdirSync(join(dir, ".specify", "use-cases"), { recursive: true })
+        mkdirSync(join(dir, ".specify", "system-requirements"), { recursive: true })
+        mkdirSync(join(dir, "src"), { recursive: true })
+        mkdirSync(join(dir, "test"), { recursive: true })
+      }
+      writeFileSync(join(hubDir, "src", "hub.ts"), "export const hub = 1\n")
+      writeFileSync(join(hubDir, "test", "hub.test.ts"), "// WF-HUB-01\nexport const ok = true\n")
+      writeFileSync(join(hubDir, ".specify", "intent", "PRQ-HUB-001.md"), "# PRQ-HUB-001 — Hub\n")
+      writeFileSync(join(hubDir, ".specify", "use-cases", "UC-HUB-001.md"), "# UC-HUB-001 — Orchestrate\n**Required by:** PRQ-HUB-001\n")
+      writeFileSync(join(hubDir, ".specify", "system-requirements", "hub.md"), `${SRQ_HEADER}| SRQ-HUB-001 | Hub runs flow. | Test — test/hub.test.ts | UC-HUB-001 | implemented |\n`)
+      writeFileSync(
+        join(hubDir, "WORKFLOWS.md"),
+        [
+          "# Hub Workflows",
+          "",
+          "## `WF-HUB-01` — Cross-project orchestration",
+          "",
+          "- **Kind:** `agent`",
+          "- **Traces to:** `UC-HUB-001`, `UC-TRG-001`, `SRQ-TRG-001`",
+          "- **Actor & surfaces:** Agent · CLI",
+          "- **Trigger:** Hub executes",
+          "- **Interaction budget:** `1` step",
+          "- **Success criterion:** Target updated",
+          "- **Proof:** `test/hub.test.ts` (`WF-HUB-01`)",
+          "",
+          "| Step | Surface | Action | State & Output | Next |",
+          "|---|---|---|---|---|",
+          "| 1 | CLI `hub go` | Call target | Updates state | Done |",
+          "",
+          "- **Recovery & edge branches:**",
+          "  - **Failure:** Exit 2 -> halt.",
+        ].join("\n") + "\n",
+      )
+
+      writeFileSync(join(targetDir, "src", "target.ts"), "export const target = 1\n")
+      writeFileSync(join(targetDir, "test", "target.test.ts"), "export const ok = true\n")
+      writeFileSync(join(targetDir, ".specify", "intent", "PRQ-TRG-001.md"), "# PRQ-TRG-001 — Target\n")
+      writeFileSync(join(targetDir, ".specify", "use-cases", "UC-TRG-001.md"), "# UC-TRG-001 — Target UC\n**Required by:** PRQ-TRG-001\n")
+      writeFileSync(
+        join(targetDir, ".specify", "system-requirements", "target.md"),
+        [
+          SRQ_HEADER.trimEnd(),
+          "| SRQ-TRG-001 | Target processes hub work. | Test — test/target.test.ts | UC-TRG-001 | implemented |",
+          "| SRQ-TRG-002 | Target keeps unrelated path clean. | Test — test/target.test.ts | UC-TRG-001 | implemented |",
+        ].join("\n") + "\n",
+      )
+
+      writeFileSync(
+        join(root, ".reqcoon", "projects", "hub.json"),
+        JSON.stringify({
+          system: { id: "hub", name: "Hub", prefix: "HUB", mode: "internal", root: "../../projects/hub" },
+          paths: { workflows: "WORKFLOWS.md" },
+          dependencies: [{ target: "target", kind: "other", reason: "Orchestrates target" }],
+          coverage: { tracked_impl: ["src"] },
+          links: [{ srq: "SRQ-HUB-001", impl: ["src/hub.ts"], unit_tests: ["test/hub.test.ts"] }],
+        }) + "\n",
+      )
+      writeFileSync(
+        join(root, ".reqcoon", "projects", "target.json"),
+        JSON.stringify({
+          system: { id: "target", name: "Target", prefix: "TRG", mode: "internal", root: "../../projects/target" },
+          coverage: { tracked_impl: ["src"] },
+          links: [
+            { srq: "SRQ-TRG-001", impl: ["src/target.ts"], unit_tests: ["test/target.test.ts"] },
+            { srq: "SRQ-TRG-002", impl: ["src/target.ts"], unit_tests: ["test/target.test.ts"] },
+          ],
+        }) + "\n",
+      )
+      writeFileSync(
+        join(root, ".reqcoon", "workspace.json"),
+        JSON.stringify({ projects: ["projects/hub.json", "projects/target.json"] }) + "\n",
+      )
+
+      execFileSync("git", ["init", "-q", "-b", "main"], { cwd: root })
+      execFileSync("git", ["config", "user.name", "Test"], { cwd: root })
+      execFileSync("git", ["config", "user.email", "test-fixture"], { cwd: root })
+      execFileSync("git", ["add", "."], { cwd: root })
+      execFileSync("git", ["-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "init"], {
+        cwd: root,
+        env: { ...process.env, GIT_COMMITTER_DATE: "2026-12-31T10:00:00Z", GIT_AUTHOR_DATE: "2026-12-31T10:00:00Z" },
+      })
+
+      // Single-owner snapshots: hub owns WF-HUB-01; target's snapshot has zero workflows
+      const hubVersion = buildSystemVersionSnapshot({
+        system: "hub",
+        repositories: [{ name: "ws", path: root, commit: "HEAD" }],
+        manifestPath: ".reqcoon/projects/hub.json",
+      })
+      const targetVersion = buildSystemVersionSnapshot({
+        system: "target",
+        repositories: [{ name: "ws", path: root, commit: "HEAD" }],
+        manifestPath: ".reqcoon/projects/target.json",
+      })
+      assert.equal(hubVersion.snapshot!.nodes.filter((n) => n.kind === "workflow").length, 1)
+      assert.equal(targetVersion.snapshot!.nodes.filter((n) => n.kind === "workflow").length, 0)
+
+      // Session-audit on target's SRQ-TRG-001 records cross-project WF-HUB-01 hash and binds target's systemVersionId
+      const baseRecords: WorkspaceRecords = { ...emptyRecords(), systemVersions: [hubVersion, targetVersion] }
+      const baseline = evaluateWorkspace(root, undefined, undefined, baseRecords)
+      const targetSys = baseline.systems.find((s) => s.id === "target")!
+      const srq1Audit = buildSessionAuditRecord({
+        system: targetSys,
+        workspaceSystems: baseline.systems,
+        startNode: "SRQ-TRG-001",
+        result: "aligned",
+        confidence: 94,
+        evidence: "Cross-project workflow and target code aligned.",
+        differences: [],
+        auditor: "agent",
+        records: baseRecords,
+      })
+      const srq2Audit = buildSessionAuditRecord({
+        system: targetSys,
+        workspaceSystems: baseline.systems,
+        startNode: "SRQ-TRG-002",
+        result: "aligned",
+        confidence: 94,
+        evidence: "Unrelated requirement aligned.",
+        differences: [],
+        auditor: "agent",
+        records: baseRecords,
+      })
+      assert.equal(srq1Audit.systemVersionId, targetVersion.id)
+      assert.ok(srq1Audit.nodes.some((n) => n.id === "WF-HUB-01" && n.kind === "workflow"))
+      assert.equal(srq2Audit.nodes.some((n) => n.kind === "workflow"), false)
+
+      const recordsWithAudits: WorkspaceRecords = {
+        ...baseRecords,
+        sessionAudits: [srq1Audit, srq2Audit],
+      }
+
+      // Read-only MCP bridge resolves cross-project workflow with owning project identity when allowed, hides when disallowed
+      const bridgeBoth = { workspaceRoot: root, records: recordsWithAudits, allowProjects: ["hub", "target"] }
+      const showTrg = reqcoonShow(bridgeBoth, { ids: ["SRQ-TRG-001"], files: "workflow" })
+      assert.equal(showTrg.requirements[0]!.files.length, 1)
+      assert.equal(showTrg.requirements[0]!.files[0]!.path, "WF-HUB-01")
+      assert.equal(showTrg.requirements[0]!.files[0]!.project, "hub")
+      assert.ok(reqcoonSearch(bridgeBoth, { kind: "workflow" }).results.some((r) => r.id === "SRQ-TRG-001"))
+
+      const bridgeTargetOnly = { workspaceRoot: root, records: recordsWithAudits, allowProjects: ["target"] }
+      assert.equal(reqcoonShow(bridgeTargetOnly, { ids: ["SRQ-TRG-001"], files: "workflow" }).requirements[0]!.files.length, 0)
+
+      // Cockpit DOM: switch to target system and open cross-project WF-HUB-01 under owning system hub
+      const domWin = renderCockpitInDom(root, recordsWithAudits)
+      const targetTab = domWin.document.querySelector('[data-sys="target"]')
+      assert.ok(targetTab, "Cockpit must expose project selector for target")
+      click(domWin, targetTab)
+      const loadTarget = domWin.document.querySelector('[data-strip-load="target"]')
+      assert.ok(loadTarget, "Project strip must expose load button for target")
+      click(domWin, loadTarget)
+      const srqOpen = domWin.document.querySelector('.node-card[data-kind="SRQ"][data-id="SRQ-TRG-001"] .node-open')
+      assert.ok(srqOpen)
+      click(domWin, srqOpen)
+      const jumpCrossWf = domWin.document.querySelector('button[data-jump-workflow="WF-HUB-01"][data-jump-workflow-project="hub"]')
+      assert.ok(jumpCrossWf, "target SRQ detail window must expose cross-project workflow button targeting hub")
+      click(domWin, jumpCrossWf)
+      const wfWin = domWin.document.querySelector('[data-win-key="WF:hub:WF-HUB-01"]')
+      assert.ok(wfWin, "clicking cross-project workflow button must open WF-HUB-01 detail window under owning project hub")
+      assert.ok(wfWin.querySelector('[data-workflow-detail="WF-HUB-01"]'))
+      assert.ok(wfWin.querySelector('button[data-jump-srq="SRQ-TRG-001"][data-jump-project="target"]'))
+
+      // Editing WF-HUB-01 invalidates ONLY target's traced SRQ-TRG-001 audit (not SRQ-TRG-002), both locally and in bridge
+      writeFileSync(
+        join(hubDir, "WORKFLOWS.md"),
+        [
+          "# Hub Workflows",
+          "",
+          "## `WF-HUB-01` — Cross-project orchestration",
+          "",
+          "- **Kind:** `agent`",
+          "- **Traces to:** `UC-HUB-001`, `UC-TRG-001`, `SRQ-TRG-001`",
+          "- **Actor & surfaces:** Agent · CLI",
+          "- **Trigger:** Hub executes",
+          "- **Interaction budget:** `1` step",
+          "- **Success criterion:** Target updated cleanly",
+          "- **Proof:** `test/hub.test.ts` (`WF-HUB-01`)",
+          "",
+          "| Step | Surface | Action | State & Output | Next |",
+          "|---|---|---|---|---|",
+          "| 1 | CLI `hub go` | Call target v2 | Updates state v2 | Done |",
+          "",
+          "- **Recovery & edge branches:**",
+          "  - **Failure:** Exit 2 -> halt.",
+        ].join("\n") + "\n",
+      )
+      const afterEdit = evaluateWorkspace(root, undefined, undefined, recordsWithAudits)
+      const targetAfter = afterEdit.systems.find((s) => s.id === "target")!
+      const srq1After = targetAfter.srqs.find((s) => s.id === "SRQ-TRG-001")!
+      const srq2After = targetAfter.srqs.find((s) => s.id === "SRQ-TRG-002")!
+      assert.equal(srq1After.semanticAudit?.matchesCurrentHashes, false)
+      assert.ok(srq1After.staleReasons.some((r) => r.includes("WF")))
+      assert.equal(srq2After.semanticAudit?.matchesCurrentHashes, true)
+
+      execFileSync("git", ["add", "."], { cwd: root })
+      execFileSync("git", ["-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "edit wf"], {
+        cwd: root,
+        env: { ...process.env, GIT_COMMITTER_DATE: "2026-12-31T12:00:00Z", GIT_AUTHOR_DATE: "2026-12-31T12:00:00Z" },
+      })
+      const hubVersion2 = buildSystemVersionSnapshot({
+        system: "hub",
+        repositories: [{ name: "ws", path: root, commit: "HEAD" }],
+        manifestPath: ".reqcoon/projects/hub.json",
+      })
+      const bridgeAfter = reqcoonShow(
+        {
+          workspaceRoot: root,
+          records: { ...recordsWithAudits, systemVersions: [hubVersion, hubVersion2, targetVersion] },
+          allowProjects: ["hub", "target"],
+        },
+        { ids: ["SRQ-TRG-001", "SRQ-TRG-002"] },
+      )
+      assert.equal(bridgeAfter.requirements.find((r) => r.id === "SRQ-TRG-001")!.outdated, true)
+      assert.equal(bridgeAfter.requirements.find((r) => r.id === "SRQ-TRG-002")!.outdated, false)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
     }
   })
 })

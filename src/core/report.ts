@@ -13,7 +13,6 @@ import {
   type ResolvedWorkspaceConnectionMap,
 } from "./map-connections.js"
 import { ontologyView, readWorkspaceOntology, type WorkspaceOntologyView } from "./ontology.js"
-import { readArtefactDir, readSrqDir, readVisionDir } from "./parser.js"
 import { loadSystemRattorneyData } from "./rattorney-bridge.js"
 import type { RattorneyOngoing } from "./rattorney-types.js"
 import { readReleaseRecord } from "./release.js"
@@ -29,7 +28,6 @@ import {
 } from "./report-sections.js"
 import { rollupFromSrqs } from "./rollup.js"
 import { loadWorkspaceInstructions } from "./rizzstructions-bridge.js"
-import { applyScopeSlice } from "./scope-slice.js"
 import { evaluateSrq } from "./srq-alignment.js"
 import {
   availableSystemVersions,
@@ -41,7 +39,17 @@ import {
 } from "./system-version.js"
 import { getRecordsLookupIndex } from "./records-index.js"
 import { createWorkflowMapContext, type WorkflowMapContext } from "./workflow-map.js"
-import { evaluateSystemWorkflows } from "./workflow-report.js"
+import {
+  evaluateSystemWorkflows,
+  type CrossProjectWorkflowIndex,
+  type EvaluatedWorkflowsResult,
+} from "./workflow-report.js"
+import {
+  loadManifestSpecs,
+  mergeWorkflowLookupMaps,
+  preEvaluateWorkspaceWorkflowsForRoot,
+  type LoadedManifestSpecs,
+} from "./workflow-workspace.js"
 import type {
   AlignmentFinding,
   EvaluatedSrqNode,
@@ -71,6 +79,12 @@ export interface EvaluateSystemOptions {
   readonly lightweight?: boolean
   /** Optional per-run cache of resolved git HEAD SHAs keyed by git worktree root. */
   readonly checkoutHeadCache?: Map<string, string | undefined>
+  /** Pre-loaded `.specify/` specs reused from workspace pre-evaluation to avoid duplicate disk reads. */
+  readonly preloadedSpecs?: LoadedManifestSpecs
+  /** Pre-evaluated own workflows for this system from workspace-level evaluation (SRQ-REQ-097). */
+  readonly preEvaluatedWorkflows?: EvaluatedWorkflowsResult
+  /** Permitted cross-project workflows tracing to this system's UCs/SRQs (SRQ-REQ-097). */
+  readonly externalWorkflows?: CrossProjectWorkflowIndex
 }
 
 /** Optional workspace evaluation parameters (SRQ-REQ-057, SRQ-REQ-007). */
@@ -100,21 +114,20 @@ export function evaluateSystem(
 ): SystemAlignmentReport {
   const findings: AlignmentFinding[] = []
   const missingReason = checkMissingProject(manifest, findings)
-  const { items: prqMap, duplicates: dupPrq } = readArtefactDir(manifest.paths.intent, "PRQ", manifest.rootDir)
-  const { items: epicMap, duplicates: dupEpi } = readArtefactDir(manifest.paths.epics, "EPI", manifest.rootDir)
-  const { items: ucMap, duplicates: dupUc } = readArtefactDir(manifest.paths.useCases, "UC", manifest.rootDir)
-  const { items: visionMap, duplicates: dupVision } = readVisionDir(manifest.paths.vision, manifest.rootDir)
-  const rawSrqs = readSrqDir(manifest.paths.requirements, manifest.rootDir)
-  const slice = manifest.scope ? applyScopeSlice(prqMap, epicMap, ucMap, rawSrqs, manifest.scope) : { prqs: prqMap, epics: epicMap, ucs: ucMap, srqs: rawSrqs }
+  const specs = options?.preloadedSpecs ?? loadManifestSpecs(manifest)
+  const { visions: visionMap, dupPrq, dupEpi, dupUc, dupVision, definedSpecIds } = specs
+  const slice = specs
   for (const d of [...dupPrq, ...dupEpi, ...dupUc]) findings.push({ severity: "warning", kind: "duplicate-id", nodeId: d.id, path: d.file, message: `Duplicate artefact id ${d.id}` })
   for (const d of dupVision) findings.push({ severity: "warning", kind: "duplicate-id", nodeId: d.id, path: d.file, message: `Duplicate vision id ${d.id}` })
   findings.push(...checkVisionFindings(slice.prqs, visionMap))
-  const definedSpecIds = new Set<string>([...visionMap.keys(), ...slice.prqs.keys(), ...slice.epics.keys(), ...slice.ucs.keys(), ...slice.srqs.map((s) => s.id)])
-  const evaluatedWorkflows = evaluateSystemWorkflows({
+  const evaluatedWorkflows = options?.preEvaluatedWorkflows ?? evaluateSystemWorkflows({
     manifest, definedSpecIds,
+    ...(options?.lightweight ? { lightweight: true } : {}),
     ...(options?.mapContext ? { mapContext: options.mapContext } : {}),
     ...(options?.connectionData ? { connectionData: options.connectionData } : {}),
   })
+  const effectiveWorkflowsBySrq = mergeWorkflowLookupMaps(evaluatedWorkflows.workflowsBySrq, options?.externalWorkflows?.workflowsBySrq)
+  const effectiveWorkflowsByUc = mergeWorkflowLookupMaps(evaluatedWorkflows.workflowsByUc, options?.externalWorkflows?.workflowsByUc)
   findings.push(...evaluatedWorkflows.findings)
 
   const linkBySrq = buildLinkIndex(manifest.links)
@@ -170,13 +183,9 @@ export function evaluateSystem(
     explicitVersionSelected,
   })
   const versionBindings = lightweight ? undefined : buildSystemVersionBindings(records, activeVersionRecord)
-  const upstreamChainHashesForSrq = buildUpstreamChainHashResolver({
-    rootDir: manifest.rootDir,
-    visions: visionMap,
-    prqs: slice.prqs,
-    epics: slice.epics,
-    ucs: slice.ucs,
-  })
+  const upstreamChainHashesForSrq = lightweight && !records?.available
+    ? () => new Map<string, readonly string[]>()
+    : buildUpstreamChainHashResolver({ rootDir: manifest.rootDir, visions: visionMap, prqs: slice.prqs, epics: slice.epics, ucs: slice.ucs })
 
   const seenSrqIds = new Set<string>()
   const evaluatedSrqs: EvaluatedSrqNode[] = []
@@ -199,8 +208,9 @@ export function evaluateSystem(
       ...(explicitVersionSelected ? { explicitVersionSelected } : {}),
       ...(records ? { records } : {}),
       chainNodeHashes: upstreamChainHashesForSrq(raw.serves),
-      workflows: evaluatedWorkflows.workflowsBySrq.get(raw.id) ?? [],
+      workflows: effectiveWorkflowsBySrq.get(raw.id) ?? [],
       fileHashCache,
+      ...(lightweight ? { lightweight: true } : {}),
       wipRequests,
     })
     evaluatedSrqs.push(evaluation.node)
@@ -250,7 +260,7 @@ export function evaluateSystem(
         manifest, prqs: slice.prqs, epics: slice.epics, ucs: slice.ucs, visions: visionMap, srqsByUc, rawSrqs: slice.srqs,
         ...(testResults ? { testResults } : {}),
         ...(records ? { records } : {}),
-        workflowsByUc: evaluatedWorkflows.workflowsByUc, workflowsBySrq: evaluatedWorkflows.workflowsBySrq, wipRequests,
+        workflowsByUc: effectiveWorkflowsByUc, workflowsBySrq: effectiveWorkflowsBySrq, wipRequests,
       })
   findings.push(...tree.referenceFindings)
 
@@ -336,27 +346,31 @@ export function evaluateWorkspace(
         ...(options?.env !== undefined ? { env: options.env } : {}),
       })
   const checkoutHeadCache = new Map<string, string | undefined>()
-  const systems = paths.map((p) => {
-    const manifest = loadSystemManifest(p)
+  const targetManifests = paths.map(loadSystemManifest)
+  const preEvaluatedWorkspace = preEvaluateWorkspaceWorkflowsForRoot(workspaceRoot, targetManifests, {
+    targetManifestsCoverWorkspace: manifestPaths === undefined,
+    getMapContext,
+    ...(options?.connectionData ? { connectionData: options.connectionData } : {}),
+    ...(lightweight ? { lightweight: true } : {}),
+  })
+  const systems = targetManifests.map((manifest) => {
     const selectedVersion = options?.selectedVersions?.[manifest.id] ?? options?.selectedVersion
-    const sysOptions: EvaluateSystemOptions = {
+    const preloadedSpecs = preEvaluatedWorkspace.specsByProject.get(manifest.id)
+    const preEvaluatedWorkflows = preEvaluatedWorkspace.ownByProject.get(manifest.id)
+    const externalWorkflows = preEvaluatedWorkspace.externalByTarget.get(manifest.id)
+    const system = evaluateSystem(manifest, workspaceRoot, rattorneyOngoing, records, {
       ...(selectedVersion !== undefined ? { selectedVersion } : {}),
       ...(options?.connectionData ? { connectionData: options.connectionData } : {}),
       ...(options?.env !== undefined ? { env: options.env } : {}),
       ...(workspaceMap ? { workspaceMap } : {}),
-      ...(manifest.paths.workflows.length > 0 ? { mapContext: getMapContext() } : {}),
+      ...(!lightweight && manifest.paths.workflows.length > 0 ? { mapContext: getMapContext() } : {}),
+      ...(preloadedSpecs ? { preloadedSpecs } : {}),
+      ...(preEvaluatedWorkflows ? { preEvaluatedWorkflows } : {}),
+      ...(externalWorkflows ? { externalWorkflows } : {}),
       ...(lightweight ? { lightweight: true } : {}),
       checkoutHeadCache,
-    }
-    const system = evaluateSystem(
-      manifest,
-      workspaceRoot,
-      rattorneyOngoing,
-      records,
-      sysOptions,
-    )
-    if (lightweight) return system
-    return attachWorkspaceProjectExtras(workspaceRoot, manifest, system, ontology)
+    })
+    return lightweight ? system : attachWorkspaceProjectExtras(workspaceRoot, manifest, system, ontology)
   })
 
   const edges = buildWorkspaceEdges(systems)
@@ -365,12 +379,7 @@ export function evaluateWorkspace(
   const totalOrphans = systems.reduce((acc, s) => acc + s.rollup.orphanImpl, 0)
   const totalIncidents = systems.reduce((acc, s) => acc + s.rollup.incidents, 0)
 
-  // The instructions of the workspace itself — the always-on layer and the domains. The
-  // bridge only reads; a workspace without `rizzstructions` has no such report.
-  const workspaceInstructions = lightweight
-    ? undefined
-    : loadWorkspaceInstructions(workspaceRoot, systems)
-
+  const workspaceInstructions = lightweight ? undefined : loadWorkspaceInstructions(workspaceRoot, systems)
   const versionConfigurationName = formatWorkspaceVersionConfigurationName(systems)
 
   return {

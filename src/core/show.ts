@@ -29,60 +29,23 @@ import { ontologyNeighbors, ontologyWarning } from "./ontology.js"
 import { evaluateWorkspace } from "./report.js"
 import { selectManifestsForIds } from "./requirement-hashes.js"
 import { filterSystems } from "./search.js"
-import type { EvaluatedWorkflowNode, SystemAlignmentReport, SystemManifest } from "./types.js"
-import { visionRefs } from "./vision-chain.js"
-
-function buildChainForWorkflow(
-  report: WorkspaceAlignmentReport,
-  sys: SystemAlignmentReport,
-  wf: EvaluatedWorkflowNode,
-) {
-  const ucs = collectSystemUcs(sys)
-  const epics = collectSystemEpics(sys)
-  const tracedIds = new Set(wf.tracesTo)
-  const matchedSrqs = sys.srqs.filter((s) => tracedIds.has(s.id) || s.serves.some((ucId) => tracedIds.has(ucId)))
-  const ucIds = new Set<string>([
-    ...wf.tracesTo.filter((id) => id.startsWith("UC-")),
-    ...matchedSrqs.flatMap((s) => s.serves),
-  ])
-  const matchedUcs = ucs.filter((u) => ucIds.has(u.id))
-  const epicIds = new Set(matchedUcs.flatMap((u) => u.epics))
-  const prqIds = new Set(matchedUcs.flatMap((u) => u.prqs))
-  const matchedEpics = epics.filter((e) => epicIds.has(e.id))
-  const matchedPrqs = sys.prqs.filter(
-    (p) =>
-      tracedIds.has(p.id) ||
-      prqIds.has(p.id) ||
-      p.epics.some((e) => epicIds.has(e.id)) ||
-      p.directUcs.some((u) => ucIds.has(u.id)),
-  )
-  const srqIds = new Set(matchedSrqs.map((s) => s.id))
-  const edges = report.edges.filter(
-    (e) => (e.from === sys.id || e.to === sys.id) && (!e.srq || srqIds.has(e.srq)),
-  )
-  return {
-    visions: visionRefs(sys, matchedPrqs),
-    prqs: matchedPrqs.map((p) => ({ id: p.id, title: p.title, file: p.file, state: p.rollup.state })),
-    epics: matchedEpics.map((e) => ({ id: e.id, title: e.title, file: e.file, state: e.rollup.state })),
-    ucs: matchedUcs.map((u) => ({ id: u.id, title: u.title, file: u.file, state: u.rollup.state })),
-    srqs: matchedSrqs.map((s) => ({
-      id: s.id,
-      requirement: s.requirement,
-      alignmentState: s.alignmentState,
-      testStatus: s.testStatus,
-    })),
-    edges,
-  }
-}
+import type { EvaluatedWorkflowNode, SystemManifest } from "./types.js"
+import { buildChainForWorkflow, buildWorkspaceWorkflowLookup } from "./workflow-workspace.js"
 
 function workflowsForIds(
-  sys: SystemAlignmentReport,
+  report: WorkspaceAlignmentReport,
   workflowIds: readonly string[] | undefined,
+  allowProjects?: ReadonlySet<string>,
 ): readonly EvaluatedWorkflowNode[] {
-  if (!workflowIds || workflowIds.length === 0 || !sys.workflows?.length) return []
-  const byId = new Map(sys.workflows.map((wf) => [wf.id, wf]))
+  if (!workflowIds || workflowIds.length === 0) return []
+  const byId = buildWorkspaceWorkflowLookup(report.systems)
   return workflowIds
-    .map((id) => byId.get(id))
+    .map((id) => {
+      const entry = byId.get(id)
+      if (!entry) return undefined
+      if (allowProjects && !allowProjects.has(entry.project)) return undefined
+      return entry.workflow.project ? entry.workflow : { ...entry.workflow, project: entry.project }
+    })
     .filter((wf): wf is EvaluatedWorkflowNode => wf !== undefined)
 }
 
@@ -109,10 +72,22 @@ export function showRequirements(
   )
   const targetManifestPaths = options.chain
     ? undefined
-    : selectManifestsForIds(allManifests, options.ids, {
-        ...(options.project ? { project: options.project } : {}),
-        ...(options.allowProjects ? { allowProjects: options.allowProjects } : {}),
-      }).map((m) => m.manifestPath)
+    : (() => {
+        const selected = selectManifestsForIds(allManifests, options.ids, {
+          ...(options.project ? { project: options.project } : {}),
+          ...(options.allowProjects ? { allowProjects: options.allowProjects } : {}),
+        })
+        const selectedIds = new Set(selected.map((m) => m.id))
+        const withDependentWorkflows = new Map(selected.map((m) => [m.manifestPath, m]))
+        for (const m of allManifests) {
+          if (m.paths.workflows.length === 0) continue
+          if (options.allowProjects && !options.allowProjects.has(m.id)) continue
+          if (m.dependencies.some((dep) => selectedIds.has(dep.target))) {
+            withDependentWorkflows.set(m.manifestPath, m)
+          }
+        }
+        return [...withDependentWorkflows.keys()]
+      })()
   const report = evaluateWorkspace(workspaceRoot, targetManifestPaths, undefined, options.records)
   const systems = filterSystems(report, options.project, options.allowProjects)
   const ontology = report.ontology
@@ -203,7 +178,7 @@ export function showRequirements(
       const srq = sys.srqs.find((s) => s.id.toUpperCase() === needle)
       if (srq) {
         matchedAny = true
-        const srqWorkflows = workflowsForIds(sys, srq.workflows)
+        const srqWorkflows = workflowsForIds(report, srq.workflows, options.allowProjects)
         items.push({
           project: sys.id,
           kind: "SRQ",
@@ -243,7 +218,7 @@ export function showRequirements(
       const uc = ucs.find((u) => u.id.toUpperCase() === needle)
       if (uc) {
         matchedAny = true
-        const ucWorkflows = workflowsForIds(sys, uc.workflows)
+        const ucWorkflows = workflowsForIds(report, uc.workflows, options.allowProjects)
         const ucIsAiDraft =
           (uc.draftState === "ai-generated" || Boolean(uc.aiReason)) &&
           !(uc.requirementReview.human === "accepted" && !uc.requirementReview.stale)
