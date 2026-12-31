@@ -82,7 +82,7 @@ function humanReviewOf(system: string, srq: string): RecordsHumanAlignmentReview
     srq,
     status: "fulfilled" as const,
     reviewedAt: "2026-11-30T12:00:00Z",
-    reviewer: "simon",
+    reviewer: "operator",
     note: `The requirement ${srq} is met.`,
     srqHash: "b".repeat(64),
     implHash: "c".repeat(64),

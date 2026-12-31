@@ -17,6 +17,7 @@ import {
   type MapExtensionInvalidReason,
 } from "@cmoniq/cmoniq-config"
 import {
+  buildUnavailableLayerSnapshot,
   createPublicMap,
   DEFAULT_LAYER_TIMEOUT_MS,
   filterVisibleMap,
@@ -36,6 +37,17 @@ import {
   REQUIREMENTS_LAYER_NAME,
 } from "../core/requirements-map-layer.js"
 import { WORKFLOW_MAP_LAYER_ID, WORKFLOW_MAP_LAYER_NAME } from "../core/workflow-map.js"
+import {
+  ACTIVITY_LAYER_ENDPOINT,
+  ACTIVITY_LAYER_ID,
+  ACTIVITY_LAYER_NAME,
+  fetchTracehoundActivityLayer,
+  fetchWotterHealthLayer,
+  HEALTH_LAYER_ENDPOINT,
+  HEALTH_LAYER_ID,
+  HEALTH_LAYER_NAME,
+  type TracehoundCliResult,
+} from "./map-siblings.js"
 import { hasBrandMarkAsset, readBrandMarkSvg } from "./page/brand-marks.js"
 
 const REQCOON_PART_ID = "reqcoon"
@@ -53,6 +65,7 @@ export interface ReqcoonMapLayerDescriptor {
   readonly name: string
   readonly endpoint: string
   readonly timeoutMs: number
+  readonly defaultActive: boolean
 }
 
 /** JSON payload returned by `GET /api/map` (structure only; never waits for layer fetches). */
@@ -72,6 +85,11 @@ export interface ReqcoonMapRouteContext {
   readonly env: NodeJS.ProcessEnv
   readonly getRequirementsLayer: (forceRefresh: boolean, reqcoonUiUrl?: string) => Promise<LayerSnapshot>
   readonly getWorkflowsLayer: (forceRefresh: boolean, reqcoonUiUrl?: string) => Promise<LayerSnapshot>
+  readonly getHealthLayer?: (forceRefresh: boolean) => Promise<LayerSnapshot>
+  readonly getActivityLayer?: (forceRefresh: boolean) => Promise<LayerSnapshot>
+  readonly fetchImpl?: typeof fetch
+  readonly layerTimeoutMs?: number
+  readonly runTracehoundCli?: (args: readonly string[], timeoutMs: number, env: NodeJS.ProcessEnv) => Promise<TracehoundCliResult>
 }
 
 let cachedCmoniqMapDistDir: string | null = null
@@ -203,18 +221,10 @@ export function buildReqcoonMapPayload(options: {
     hasPrivateOverlay: extension.state === "loaded",
     privateMapError: extension.state === "invalid" ? extension.reason : null,
     layers: [
-      {
-        id: REQUIREMENTS_LAYER_ID,
-        name: REQUIREMENTS_LAYER_NAME,
-        endpoint: REQUIREMENTS_LAYER_ENDPOINT,
-        timeoutMs: DEFAULT_LAYER_TIMEOUT_MS,
-      },
-      {
-        id: WORKFLOW_MAP_LAYER_ID,
-        name: WORKFLOW_MAP_LAYER_NAME,
-        endpoint: WORKFLOW_MAP_LAYER_ENDPOINT,
-        timeoutMs: DEFAULT_LAYER_TIMEOUT_MS,
-      },
+      { id: REQUIREMENTS_LAYER_ID, name: REQUIREMENTS_LAYER_NAME, endpoint: REQUIREMENTS_LAYER_ENDPOINT, timeoutMs: DEFAULT_LAYER_TIMEOUT_MS, defaultActive: true },
+      { id: WORKFLOW_MAP_LAYER_ID, name: WORKFLOW_MAP_LAYER_NAME, endpoint: WORKFLOW_MAP_LAYER_ENDPOINT, timeoutMs: DEFAULT_LAYER_TIMEOUT_MS, defaultActive: false },
+      { id: HEALTH_LAYER_ID, name: HEALTH_LAYER_NAME, endpoint: HEALTH_LAYER_ENDPOINT, timeoutMs: DEFAULT_LAYER_TIMEOUT_MS, defaultActive: false },
+      { id: ACTIVITY_LAYER_ID, name: ACTIVITY_LAYER_NAME, endpoint: ACTIVITY_LAYER_ENDPOINT, timeoutMs: DEFAULT_LAYER_TIMEOUT_MS, defaultActive: false },
     ],
   }
 }
@@ -244,9 +254,78 @@ function rejectNonReadMethod(res: ServerResponse): void {
   )
 }
 
+function sendLayerPromise(
+  res: ServerResponse,
+  isHead: boolean,
+  promise: Promise<LayerSnapshot>,
+  fallback: LayerSnapshot,
+): void {
+  promise
+    .then((snapshot) => {
+      const statusCode = snapshot.status === "unavailable" ? 503 : 200
+      writeMapResponse(
+        res,
+        statusCode,
+        "application/json; charset=utf-8",
+        isHead ? "" : JSON.stringify(snapshot),
+      )
+    })
+    .catch(() => {
+      writeMapResponse(
+        res,
+        503,
+        "application/json; charset=utf-8",
+        isHead ? "" : JSON.stringify(fallback),
+      )
+    })
+}
+
+function resolveLayerRequest(
+  urlPath: string,
+  forceRefresh: boolean,
+  selfUrl: string | undefined,
+  ctx: ReqcoonMapRouteContext,
+): { readonly promise: Promise<LayerSnapshot>; readonly fallback: LayerSnapshot } | null {
+  const timeoutOpt = ctx.layerTimeoutMs !== undefined ? { timeoutMs: ctx.layerTimeoutMs } : {}
+  const fetchOpt = ctx.fetchImpl ? { fetchImpl: ctx.fetchImpl } : {}
+  if (urlPath === REQUIREMENTS_LAYER_ENDPOINT) {
+    return {
+      promise: ctx.getRequirementsLayer(forceRefresh, selfUrl),
+      fallback: buildUnavailableRequirementsLayer("Requirements evaluation failed"),
+    }
+  }
+  if (urlPath === WORKFLOW_MAP_LAYER_ENDPOINT) {
+    return {
+      promise: ctx.getWorkflowsLayer(forceRefresh, selfUrl),
+      fallback: buildUnavailableLayerSnapshot({ id: WORKFLOW_MAP_LAYER_ID, name: WORKFLOW_MAP_LAYER_NAME, reason: "Workflow layer evaluation failed" }),
+    }
+  }
+  if (urlPath === HEALTH_LAYER_ENDPOINT) {
+    return {
+      promise: ctx.getHealthLayer ? ctx.getHealthLayer(forceRefresh) : fetchWotterHealthLayer({ env: ctx.env, forceRefresh, ...fetchOpt, ...timeoutOpt }),
+      fallback: buildUnavailableLayerSnapshot({ id: HEALTH_LAYER_ID, name: HEALTH_LAYER_NAME, reason: "Could not load Health layer from wotter", ...timeoutOpt }),
+    }
+  }
+  if (urlPath === ACTIVITY_LAYER_ENDPOINT) {
+    return {
+      promise: ctx.getActivityLayer
+        ? ctx.getActivityLayer(forceRefresh)
+        : fetchTracehoundActivityLayer({
+            env: ctx.env,
+            forceRefresh,
+            ...fetchOpt,
+            ...timeoutOpt,
+            ...(ctx.runTracehoundCli ? { runTracehoundCli: ctx.runTracehoundCli } : {}),
+          }),
+      fallback: buildUnavailableLayerSnapshot({ id: ACTIVITY_LAYER_ID, name: ACTIVITY_LAYER_NAME, reason: "Could not load Activity layer from tracehound", ...timeoutOpt }),
+    }
+  }
+  return null
+}
+
 /**
  * Handle read-only map HTTP routes (`/assets/cmoniq-map/*`, `/assets/brands/mark-*.svg`,
- * `/api/map`, `/api/map/layers/requirements`, `/api/map/layers/workflows`).
+ * `/api/map`, `/api/map/layers/{requirements,workflows,health,activity}`).
  * Returns `true` when the request was handled.
  */
 export function handleMapRouteRequest(
@@ -261,116 +340,39 @@ export function handleMapRouteRequest(
   const isHead = method === "HEAD"
 
   if (urlPath.startsWith("/assets/cmoniq-map/")) {
-    if (!isRead) {
-      rejectNonReadMethod(res)
-      return true
-    }
+    if (!isRead) { rejectNonReadMethod(res); return true }
     const js = loadCmoniqMapAssetJs(urlPath.slice("/assets/cmoniq-map/".length))
     if (js === null) return false
-    writeMapResponse(res, 200, "application/javascript; charset=utf-8", isHead ? "" : js, {
-      "Cache-Control": "public, max-age=3600",
-    })
+    writeMapResponse(res, 200, "application/javascript; charset=utf-8", isHead ? "" : js, { "Cache-Control": "public, max-age=3600" })
     return true
   }
 
   const brandMarkMatch = BRAND_MARK_ROUTE_RE.exec(urlPath)
   if (brandMarkMatch) {
-    if (!isRead) {
-      rejectNonReadMethod(res)
-      return true
-    }
+    if (!isRead) { rejectNonReadMethod(res); return true }
     const svg = readBrandMarkSvg(brandMarkMatch[1]!)
     if (svg === null) return false
-    writeMapResponse(res, 200, "image/svg+xml; charset=utf-8", isHead ? "" : svg, {
-      "Cache-Control": "public, max-age=3600",
-    })
+    writeMapResponse(res, 200, "image/svg+xml; charset=utf-8", isHead ? "" : svg, { "Cache-Control": "public, max-age=3600" })
     return true
   }
 
   if (urlPath === "/api/map") {
-    if (!isRead) {
-      rejectNonReadMethod(res)
-      return true
-    }
+    if (!isRead) { rejectNonReadMethod(res); return true }
     const payload = buildReqcoonMapPayload({
       workspaceRoot: ctx.workspaceRoot,
       ...(ctx.manifestPaths ? { manifestPaths: ctx.manifestPaths } : {}),
       env: ctx.env,
     })
-    writeMapResponse(
-      res,
-      200,
-      "application/json; charset=utf-8",
-      isHead ? "" : JSON.stringify(payload),
-    )
+    writeMapResponse(res, 200, "application/json; charset=utf-8", isHead ? "" : JSON.stringify(payload))
     return true
   }
 
-  if (urlPath === REQUIREMENTS_LAYER_ENDPOINT) {
-    if (!isRead) {
-      rejectNonReadMethod(res)
-      return true
-    }
-    const forceRefresh = parsedUrl.searchParams.get("refresh") === "1"
-    const selfUrl = req.headers.host ? `http://${req.headers.host}` : undefined
-    ctx
-      .getRequirementsLayer(forceRefresh, selfUrl)
-      .then((snapshot) => {
-        const statusCode = snapshot.status === "unavailable" ? 503 : 200
-        writeMapResponse(
-          res,
-          statusCode,
-          "application/json; charset=utf-8",
-          isHead ? "" : JSON.stringify(snapshot),
-        )
-      })
-      .catch(() => {
-        const unavailable = buildUnavailableRequirementsLayer("Requirements evaluation failed")
-        writeMapResponse(
-          res,
-          503,
-          "application/json; charset=utf-8",
-          isHead ? "" : JSON.stringify(unavailable),
-        )
-      })
-    return true
-  }
-
-  if (urlPath === WORKFLOW_MAP_LAYER_ENDPOINT) {
-    if (!isRead) {
-      rejectNonReadMethod(res)
-      return true
-    }
-    const forceRefresh = parsedUrl.searchParams.get("refresh") === "1"
-    const selfUrl = req.headers.host ? `http://${req.headers.host}` : undefined
-    ctx
-      .getWorkflowsLayer(forceRefresh, selfUrl)
-      .then((snapshot) => {
-        const statusCode = snapshot.status === "unavailable" ? 503 : 200
-        writeMapResponse(
-          res,
-          statusCode,
-          "application/json; charset=utf-8",
-          isHead ? "" : JSON.stringify(snapshot),
-        )
-      })
-      .catch(() => {
-        writeMapResponse(
-          res,
-          503,
-          "application/json; charset=utf-8",
-          isHead
-            ? ""
-            : JSON.stringify({
-                id: WORKFLOW_MAP_LAYER_ID,
-                name: WORKFLOW_MAP_LAYER_NAME,
-                status: "unavailable",
-                reason: "Workflow layer evaluation failed",
-                timeoutMs: DEFAULT_LAYER_TIMEOUT_MS,
-                entries: [],
-              }),
-        )
-      })
+  const forceRefresh = parsedUrl.searchParams.get("refresh") === "1"
+  const selfUrl = req.headers.host ? `http://${req.headers.host}` : undefined
+  const layerReq = resolveLayerRequest(urlPath, forceRefresh, selfUrl, ctx)
+  if (layerReq) {
+    if (!isRead) { rejectNonReadMethod(res); return true }
+    sendLayerPromise(res, isHead, layerReq.promise, layerReq.fallback)
     return true
   }
 

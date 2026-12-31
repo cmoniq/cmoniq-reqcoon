@@ -41,7 +41,7 @@ const DEFAULT_SYNC_CLIENTS: readonly RecordsClientId[] = ["developer", "reqoncil
  *
  * The outbox of the cache holds the records that waited while the service was away — the
  * human reviews of the requirements among them. The service of the records speaks another
- * protocol than the board of the older plan, so the board client cannot deliver them: the
+ * protocol than the remote server of the older plan, so the remote server client cannot deliver them: the
  * client of the records does it (SRQ-REQ-064).
  *
  * This module is that client, used by the command line: `reqcoon sync` flushes the

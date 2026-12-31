@@ -67,7 +67,7 @@ test("the writable state of a workspace can live outside it", () => {
     const inside = loadSystemManifest(manifestPath)
     assert.equal(inside.paths.reviews, join(workspace, ".reqcoon", "reviews", "demo.json"))
 
-    // The board mounts the workspace read-only: the state directory names where the
+    // The remote server mounts the workspace read-only: the state directory names where the
     // cockpit may write.
     process.env[STATE_DIR_ENV] = state
     try {
@@ -99,7 +99,7 @@ test("the cockpit evaluates the manifests it is given and no other", () => {
       ["board", "other"],
     )
 
-    // The board runs one project: the cockpit is told which manifest that is.
+    // The remote server runs one project: the cockpit is told which manifest that is.
     const one = evaluateWorkspace(workspace, [board])
     assert.deepEqual(
       one.systems.map((system) => system.id),

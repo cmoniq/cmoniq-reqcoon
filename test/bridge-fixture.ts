@@ -251,7 +251,7 @@ export function recordsOf(): WorkspaceRecords {
       id: "release-notes-1",
       systemVersionId: maple.id,
       text: "The first version of the records.",
-      author: "simon",
+      author: "operator",
       writtenAt: "2026-11-30T15:00:00.000Z",
     },
     {
@@ -262,7 +262,7 @@ export function recordsOf(): WorkspaceRecords {
       srq: "SRQ-PA-005",
       status: "fulfilled",
       reviewedAt: "2026-11-30T16:00:00.000Z",
-      reviewer: "simon",
+      reviewer: "operator",
       // The hash of the review is not the hash of the snapshot: the review is stale.
       srqHash: "hash-older",
       implHash: "hash-file",

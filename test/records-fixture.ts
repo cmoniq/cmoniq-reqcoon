@@ -14,7 +14,7 @@ import { containerFetch } from "./records-container-fetch.js"
  * the container leaves with the test run.
  */
 
-/** The image the fixture runs - the same release the board runs, named by its digest. */
+/** The image the fixture runs - the same release the remote server runs, named by its digest. */
 const COUCHDB_IMAGE =
   "couchdb:3.5.3@sha256:0ba6b4b8dd823232185fa2c7de04634b925be62f97c9b7cbece7dd9119470e17"
 

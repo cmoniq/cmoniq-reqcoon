@@ -4,6 +4,7 @@ import { writeRecordsRecord } from "../records/records-connection.js"
 import type { WorkspaceAlignmentReport } from "../core/types.js"
 import type { ProposalViewsBySystem } from "./proposal-view.js"
 import { parseProposalDecisionRequest } from "./proposal-request.js"
+import { resolveOperatorIdentity } from "./operator-identity.js"
 
 /**
  * The endpoint of the decision about a proposal.
@@ -104,7 +105,7 @@ export async function handleProposalDecision(
     ...(request.reason ? { reason: request.reason } : {}),
     facts: proposal.facts,
     decidedAt: new Date().toISOString(),
-    decider: "simon",
+    decider: resolveOperatorIdentity(),
   })
   const queued = await writeProposalDecision({
     record,

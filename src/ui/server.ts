@@ -16,6 +16,8 @@ import { readJson, sendJson, sendWriteError } from "./http-json.js"
 import { CockpitLogin, cockpitSessionIdFromCookie } from "./login.js"
 import { handleCockpitLogin, handleCockpitLogout } from "./login-endpoint.js"
 import { handleMapRouteRequest } from "./map-routes.js"
+import type { TracehoundCliResult } from "./map-siblings.js"
+import type { LayerSnapshot } from "@cmoniq/cmoniq-map"
 import { renderCockpitHtml } from "./page.js"
 import { buildBrandLockupSvg } from "./page/brand-marks.js"
 import { handleProposalDecision } from "./proposal-endpoint.js"
@@ -58,6 +60,16 @@ export interface StartCockpitServerOptions {
   readonly env?: NodeJS.ProcessEnv
   /** Optional custom fetch used when probing sibling cockpits on `GET /api/cockpits`. */
   readonly probeFetch?: typeof fetch
+  /** Optional custom fetch used when proxying sibling map layers (`Health`, `Activity`). */
+  readonly mapLayerFetch?: typeof fetch
+  /** Optional injectable Health layer provider for `GET /api/map/layers/health`. */
+  readonly getHealthLayer?: (forceRefresh: boolean) => Promise<LayerSnapshot>
+  /** Optional injectable Activity layer provider for `GET /api/map/layers/activity`. */
+  readonly getActivityLayer?: (forceRefresh: boolean) => Promise<LayerSnapshot>
+  /** Optional injectable CLI runner for `tracehound map-layer --json` fallback. */
+  readonly runTracehoundCli?: (args: readonly string[], timeoutMs: number, env: NodeJS.ProcessEnv) => Promise<TracehoundCliResult>
+  /** Optional timeout budget (ms) for sibling map layer proxies. */
+  readonly mapLayerTimeoutMs?: number
 }
 
 export interface RunningCockpitServer {
@@ -269,6 +281,11 @@ export async function startCockpitServer(options: StartCockpitServerOptions): Pr
           const rep = await buildLightweightReport(mapWithRecords, forceRefresh, evalOptions)
           return buildWorkflowMapLayer(rep, reqcoonUiUrl ? { reqcoonUiUrl } : {})
         },
+        ...(options.getHealthLayer ? { getHealthLayer: options.getHealthLayer } : {}),
+        ...(options.getActivityLayer ? { getActivityLayer: options.getActivityLayer } : {}),
+        ...(options.mapLayerFetch ? { fetchImpl: options.mapLayerFetch } : {}),
+        ...(options.runTracehoundCli ? { runTracehoundCli: options.runTracehoundCli } : {}),
+        ...(options.mapLayerTimeoutMs !== undefined ? { layerTimeoutMs: options.mapLayerTimeoutMs } : {}),
       })
     ) {
       return

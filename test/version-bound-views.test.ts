@@ -162,7 +162,7 @@ function makeReleaseNote(
     kind: "release-notes" as const,
     systemVersionId: versionId,
     text,
-    author: "simon",
+    author: "operator",
     writtenAt,
     ...(supersedes ? { supersedes } : {}),
   }
@@ -494,7 +494,7 @@ test("SRQ-REQ-065: audit reports, test reports, and release notes are stored and
         "--file",
         notesFile,
         "--author",
-        "simon",
+        "operator",
         "--workspace",
         ws,
       ],

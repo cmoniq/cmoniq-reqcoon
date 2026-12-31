@@ -41,7 +41,7 @@ function sampleReview(srq: string): RecordsHumanAlignmentReviewRecord {
     srq,
     status: "fulfilled",
     reviewedAt: "2026-12-04T10:00:00.000Z",
-    reviewer: "simon",
+    reviewer: "operator",
     srqHash: "srq-hash",
     implHash: "impl-hash",
     testHash: "test-hash",
@@ -333,7 +333,7 @@ describe("the records of the clients while the service of the records is away (S
         srq: "SRQ-REQ-070",
         status: "accepted",
         reviewedAt: "2026-12-04T10:00:00.000Z",
-        reviewer: "simon",
+        reviewer: "operator",
         srqHash: "srq-hash",
       })
       queueRecord(store, requirementReview)
@@ -368,7 +368,7 @@ describe("the records of the clients while the service of the records is away (S
         srq: "SRQ-REQ-072",
         status: "fulfilled" as const,
         reviewedAt: "2026-12-03T10:00:00.000Z",
-        reviewer: "simon",
+        reviewer: "operator",
         srqHash: "srq-hash",
         implHash: "impl-hash",
         testHash: "test-hash",

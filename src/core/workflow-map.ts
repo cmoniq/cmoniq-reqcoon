@@ -18,18 +18,11 @@ import { readConnectionData, type ConnectionData } from "@cmoniq/cmoniq-config"
 import {
   checkConnections,
   createPublicMap,
-  DEFAULT_LAYER_TIMEOUT_MS,
-  findWorstLayerState,
   mergeMaps,
   PUBLIC_PART_IDS,
   resolveConnectionMap,
   type CheckedConnection,
-  type ConnectionLayerEntry,
   type ConnectionMap,
-  type LayerDetail,
-  type LayerEntry,
-  type LayerSnapshot,
-  type LayerState,
   type MapDocument,
   type MapOverlay,
   type PlacedConnection,
@@ -37,19 +30,28 @@ import {
 import { homedir } from "node:os"
 import { relative, resolve } from "node:path"
 import type { AlignmentFinding } from "./findings.js"
-import type { SystemAlignmentReport, WorkspaceAlignmentReport } from "./report-types.js"
+import type { SystemAlignmentReport } from "./report-types.js"
+import {
+  buildWorkflowLayerLens,
+  buildWorkflowMapLayer,
+  WORKFLOW_MAP_LAYER_ID,
+  WORKFLOW_MAP_LAYER_NAME,
+} from "./workflow-map-layer.js"
 import type {
   EvaluatedWorkflowConnection,
   EvaluatedWorkflowNode,
   ParsedWorkflowSection,
 } from "./workflow-types.js"
 
+export {
+  buildWorkflowLayerLens,
+  buildWorkflowMapLayer,
+  WORKFLOW_MAP_LAYER_ID,
+  WORKFLOW_MAP_LAYER_NAME,
+}
+
 const PUBLIC_PART_ID_SET = new Set<string>(PUBLIC_PART_IDS)
 const PRO_SUFFIX = "-pro"
-
-/** Canonical layer ID and display label for `reqcoon`'s workflow overlay on `cmoniq-map`. */
-export const WORKFLOW_MAP_LAYER_ID = "reqcoon-workflows"
-export const WORKFLOW_MAP_LAYER_NAME = "Workflows"
 
 /** Resolved connection map, live checks, and merged document cached once per evaluation run. */
 export interface WorkflowMapContext {
@@ -217,107 +219,6 @@ export function evaluateWorkflowMapLinks(
   return {
     ...(connectionStates ? { connectionStates } : {}),
     ...(mapViewStatus ? { mapViewStatus } : {}),
-  }
-}
-
-function workflowLayerState(wf: EvaluatedWorkflowNode): LayerState {
-  if (wf.proofs.some((p) => !p.exists) || !wf.valid) return "failed"
-  if (
-    wf.proofs.some((p) => !p.tagged) ||
-    wf.mapViewStatus === "missing" ||
-    (wf.connectionStates ?? []).some(
-      (c) => c.status === "missing" || c.checkResult === "wrong" || c.place === "not-installed",
-    )
-  ) {
-    return "attention"
-  }
-  return "ok"
-}
-
-function formatKindBreakdown(workflows: readonly EvaluatedWorkflowNode[]): string {
-  const counts = new Map<string, number>()
-  for (const wf of workflows) {
-    counts.set(wf.kind, (counts.get(wf.kind) ?? 0) + 1)
-  }
-  return [...counts.entries()]
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([kind, count]) => `${count} ${kind}`)
-    .join(", ")
-}
-
-/**
- * Build a `@cmoniq/cmoniq-map` `LayerSnapshot` summarizing workflows per project part
- * (`entries` + `details[]`) and per traversed map connection (`connections[]`).
- */
-export function buildWorkflowMapLayer(
-  report: WorkspaceAlignmentReport,
-  options: { readonly reqcoonUiUrl?: string; readonly checkedAt?: string } = {},
-): LayerSnapshot {
-  const baseUiUrl = options.reqcoonUiUrl?.replace(/\/+$/, "")
-  const entries: LayerEntry[] = []
-  const edgeAccumulator = new Map<
-    string,
-    { readonly from: string; readonly to: string; readonly type: string; readonly workflows: EvaluatedWorkflowNode[] }
-  >()
-
-  for (const sys of report.systems) {
-    const workflows = sys.workflows ?? []
-    if (workflows.length === 0) continue
-    const states = workflows.map(workflowLayerState)
-    const worst = findWorstLayerState(states) ?? "ok"
-    const validCount = workflows.filter((wf) => wf.valid).length
-    const details: LayerDetail[] = workflows.map((wf) => ({
-      label: `${wf.id} (${wf.kind})`,
-      text: wf.title,
-      state: workflowLayerState(wf),
-      ...(baseUiUrl
-        ? { link: `${baseUiUrl}/#project=${encodeURIComponent(sys.id)}&node=${encodeURIComponent(wf.id)}` }
-        : {}),
-    }))
-    entries.push({
-      part: sys.id,
-      state: worst,
-      text: `${workflows.length} workflow${workflows.length === 1 ? "" : "s"} (${formatKindBreakdown(workflows)}) — ${validCount}/${workflows.length} valid`,
-      ...(baseUiUrl ? { link: `${baseUiUrl}/#project=${encodeURIComponent(sys.id)}` } : {}),
-      details,
-    })
-
-    for (const wf of workflows) {
-      for (const conn of wf.connections) {
-        const key = `${normalizeProPart(conn.from)}|${normalizeProPart(conn.to)}|${conn.type}`
-        const existing = edgeAccumulator.get(key)
-        if (existing) {
-          existing.workflows.push(wf)
-        } else {
-          edgeAccumulator.set(key, {
-            from: normalizeProPart(conn.from),
-            to: normalizeProPart(conn.to),
-            type: conn.type,
-            workflows: [wf],
-          })
-        }
-      }
-    }
-  }
-
-  const connections: ConnectionLayerEntry[] = [...edgeAccumulator.values()]
-    .sort((a, b) => `${a.from}:${a.to}:${a.type}`.localeCompare(`${b.from}:${b.to}:${b.type}`))
-    .map((group) => ({
-      from: group.from,
-      to: group.to,
-      type: group.type,
-      state: findWorstLayerState(group.workflows.map(workflowLayerState)) ?? "ok",
-      text: `Workflows: ${group.workflows.map((wf) => `${wf.id} (${wf.kind})`).join(", ")}`,
-    }))
-
-  return {
-    id: WORKFLOW_MAP_LAYER_ID,
-    name: WORKFLOW_MAP_LAYER_NAME,
-    status: "ready",
-    checkedAt: options.checkedAt ?? report.generatedAt,
-    timeoutMs: DEFAULT_LAYER_TIMEOUT_MS,
-    entries,
-    connections,
   }
 }
 

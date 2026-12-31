@@ -33,7 +33,7 @@ function oldReview(overrides: Partial<Record<string, unknown>> = {}): Record<str
     srq: "SRQ-ALP-001",
     status: "fulfilled",
     reviewedAt: "2026-11-20T09:00:00.000Z",
-    reviewer: "simon",
+    reviewer: "operator",
     note: "Read the code and the test — the requirement is there.",
     srqHash: "srq-hash",
     implHash: "impl-hash",
@@ -107,7 +107,7 @@ test("the import reads the old reviews and leaves the old attestations and audit
             srq: "SRQ-ALP-001",
             verdict: "aligned",
             attestedAt: "2026-11-20T09:00:00.000Z",
-            auditor: "simon",
+            auditor: "operator",
           },
         },
       }),
@@ -145,7 +145,7 @@ test("a review keeps its date, its hashes and its reviewer", async () => {
     const stored = await service.reviews()
     assert.equal(stored.length, 1)
     assert.equal(stored[0].reviewedAt, "2026-11-20T09:00:00.000Z")
-    assert.equal(stored[0].reviewer, "simon")
+    assert.equal(stored[0].reviewer, "operator")
     assert.equal(stored[0].note, "Read the code and the test — the requirement is there.")
     assert.equal(stored[0].srqHash, "srq-hash")
     assert.equal(stored[0].implHash, "impl-hash")
@@ -220,7 +220,7 @@ test("the import stops at a conflict: a review of the service is never overwritt
         srq: "SRQ-ALP-001",
         status: "violated",
         reviewedAt: "2026-11-25T09:00:00.000Z",
-        reviewer: "simon",
+        reviewer: "operator",
         srqHash: "srq-hash",
         implHash: "impl-hash",
         testHash: "test-hash",

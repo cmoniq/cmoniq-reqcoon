@@ -19,8 +19,8 @@ import { auditReportFor, requirementReviewRecord } from "./records-helper.js"
 /**
  * The sync of the records with the service of the records.
  *
- * The records of the service of the records speak another protocol than the board of the
- * older plan, so the board client cannot deliver them: the client of the records does it.
+ * The records of the service of the records speak another protocol than the remote server of the
+ * older plan, so the remote server client cannot deliver them: the client of the records does it.
  * `reqcoon sync` is that client on the command line — the queued human reviews of the
  * requirements reach the service with it (SRQ-REQ-064).
  *
@@ -71,7 +71,7 @@ describe("the sync of the records with the service of the records (SRQ-REQ-064)"
         srq: "SRQ-REQ-064",
         status: "accepted",
         reviewedAt: "2026-12-13T10:00:00.000Z",
-        reviewer: "simon",
+        reviewer: "operator",
         srqHash: "srq-hash",
       })
       queueRecord(store, review)
@@ -116,7 +116,7 @@ describe("the sync of the records with the service of the records (SRQ-REQ-064)"
         srq: "SRQ-REQ-065",
         status: "accepted",
         reviewedAt: "2026-12-13T10:00:00.000Z",
-        reviewer: "simon",
+        reviewer: "operator",
         srqHash: "srq-hash",
       })
       queueRecord(store, review)
@@ -145,7 +145,7 @@ describe("the sync of the records with the service of the records (SRQ-REQ-064)"
         srq: "SRQ-REQ-066",
         status: "accepted",
         reviewedAt: "2026-12-13T10:00:00.000Z",
-        reviewer: "simon",
+        reviewer: "operator",
         srqHash: "srq-hash",
       })
       queueRecord(store, review)
@@ -193,7 +193,7 @@ describe("the sync of the records with the service of the records (SRQ-REQ-064)"
         srq: "SRQ-REQ-067",
         status: "accepted",
         reviewedAt: "2026-12-13T10:00:00.000Z",
-        reviewer: "simon",
+        reviewer: "operator",
         srqHash: "srq-hash",
       })
       queueRecord(store, review)
@@ -235,7 +235,7 @@ describe("the sync of the records with the service of the records (SRQ-REQ-064)"
         srq: "SRQ-REQ-064",
         status: "accepted",
         reviewedAt: "2026-12-18T10:00:00.000Z",
-        reviewer: "simon",
+        reviewer: "operator",
         srqHash: "srq-hash",
       })
       const audit = auditReportFor(

@@ -2,7 +2,7 @@
 title: "UC-REQ-004 — Monitor the tests and the work on my products"
 draft_state: ai-generated
 verified: 2026-11-30
-ai_reason: "Written from the proposal and the wording that Simon approved on 2026-11-29 and 2026-11-30, but not yet reviewed as a page."
+ai_reason: "Written from the proposal and the wording that the developer approved on 2026-11-29 and 2026-11-30, but not yet reviewed as a page."
 ---
 
 # UC-REQ-004 — Monitor the tests and the work on my products
@@ -18,7 +18,7 @@ ai_reason: "Written from the proposal and the wording that Simon approved on 202
 ## The story
 
 Two agents work on the tools. *reqcoon shows which requirements they are working on, and that one
-test failed. Simon does not have to ask them.*
+test failed. The developer does not have to ask them.*
 
 ## Actors
 

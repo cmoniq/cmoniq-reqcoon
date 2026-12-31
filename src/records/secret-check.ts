@@ -7,7 +7,7 @@
  * secret would carry it into the log of the machine.
  *
  * What else may be written into a record is not decided here. That rule belongs to the
- * board, and the board keeps it in one place: this project does not carry a second
+ * board, and the remote server keeps it in one place: this project does not carry a second
  * copy of it.
  */
 

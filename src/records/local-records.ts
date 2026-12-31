@@ -29,7 +29,7 @@ const LOCAL_ACCESS_TOKEN = "local"
  * CouchDB, without Docker and without a homeserver (Vision 2).
  */
 interface LocalRecords {
-  /** The service that writes to the store — the same one the board runs. */
+  /** The service that writes to the store — the same one the remote server runs. */
   readonly service: RecordsService
   /** The access of the client in the local store: its rights, and nothing more. */
   readonly access: RecordsAccess
@@ -56,7 +56,7 @@ export function localRecordsPath(workspaceRoot: string): string {
  * Open the local store of the records of a workspace.
  *
  * The service over the store applies the rules of the plan in the same order as the one
- * the board runs: the rights, the checks, the id, the rules of the kind, the race. The
+ * the remote server runs: the rights, the checks, the id, the rules of the kind, the race. The
  * client of the local store is the client it names — its rights come from the table of
  * the plan, and its access never leaves the machine.
  */

@@ -4,7 +4,7 @@
  * The command holds the login of the database and gives nothing of it away: the clients
  * reach the service with their own access. The credentials are read from the
  * environment, never from the command line, so that they never show in the process
- * list of the board.
+ * list of the remote server.
  */
 
 import { serveRecords } from "./serve.js"

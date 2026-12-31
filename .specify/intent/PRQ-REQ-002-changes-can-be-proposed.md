@@ -2,7 +2,7 @@
 title: "PRQ-REQ-002 — Changes can be proposed"
 draft_state: ai-generated
 verified: 2026-11-30
-ai_reason: "Written from the proposal and the wording that Simon approved on 2026-11-29 and 2026-11-30, but not yet reviewed as a page."
+ai_reason: "Written from the proposal and the wording that the developer approved on 2026-11-29 and 2026-11-30, but not yet reviewed as a page."
 ---
 
 # PRQ-REQ-002 — Changes can be proposed
@@ -15,7 +15,7 @@ It shall be possible to propose changes to a product.
 
 ## Rationale
 
-Simon wants to work on projects through reqcoon: change what a product should do, and let an agent
+the developer wants to work on projects through reqcoon: change what a product should do, and let an agent
 work it out. Today, each change has to be explained to an agent in a chat.
 
 ## Scope

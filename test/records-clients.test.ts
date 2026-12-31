@@ -125,7 +125,7 @@ async function fillService(fx: Fixture, cockpit: CockpitWithRecords): Promise<st
       srq: node.id,
       status: "fulfilled",
       reviewedAt: "2026-11-27T10:00:00.000Z",
-      reviewer: "simon",
+      reviewer: "operator",
       srqHash: node.srqHash,
       implHash: node.implHash,
       testHash: node.testHash,
@@ -278,7 +278,7 @@ test("no code reads or writes the old files any more, except the import that rea
           "SRQ-ALP-001": {
             status: "fulfilled",
             reviewedAt: "2026-11-20T10:00:00.000Z",
-            reviewer: "simon",
+            reviewer: "operator",
             srqHash: "a",
             implHash: "b",
             testHash: "c",

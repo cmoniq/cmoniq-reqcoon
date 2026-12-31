@@ -15,7 +15,7 @@ ai_reason: "Extracted from cross-tagged records-service SRQs during Wave B2 revi
 
 ## The story
 
-The developer reviews requirements or runs `reqoncile` on a workstation while the board is unreachable. *Clients keep reading the local snapshot and queueing new reviews, audit reports, or proposal decisions in the durable outbox, syncing automatically once the reqcoon records service returns—while all live access goes exclusively through the records service into one shared database.*
+The developer reviews requirements or runs `reqoncile` on a workstation while the remote server is unreachable. *Clients keep reading the local snapshot and queueing new reviews, audit reports, or proposal decisions in the durable outbox, syncing automatically once the reqcoon records service returns—while all live access goes exclusively through the records service into one shared database.*
 
 ## Actors
 

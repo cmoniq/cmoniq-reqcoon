@@ -2,7 +2,7 @@
 title: "UC-REQ-001 — Check whether my projects do what their requirements say"
 draft_state: ai-generated
 verified: 2026-11-30
-ai_reason: "Written from the proposal and the wording that Simon approved on 2026-11-29 and 2026-11-30, but not yet reviewed as a page."
+ai_reason: "Written from the proposal and the wording that the developer approved on 2026-11-29 and 2026-11-30, but not yet reviewed as a page."
 ---
 
 # UC-REQ-001 — Check whether my projects do what their requirements say
@@ -17,8 +17,8 @@ ai_reason: "Written from the proposal and the wording that Simon approved on 202
 
 ## The story
 
-Agents have worked on several projects. Simon wants to know whether each one still does what it
-should. *reqcoon shows one requirement whose audit is outdated, and one with a failed test. Simon
+Agents have worked on several projects. The developer wants to know whether each one still does what it
+should. *reqcoon shows one requirement whose audit is outdated, and one with a failed test. The developer
 looks at the rest only if needed.*
 
 ## Actors

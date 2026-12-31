@@ -2,7 +2,7 @@
 title: "PRQ-REQ-001 — Requirements and what was built stay aligned"
 draft_state: ai-generated
 verified: 2026-11-30
-ai_reason: "Written from the proposal and the wording that Simon approved on 2026-11-29 and 2026-11-30, but not yet reviewed as a page."
+ai_reason: "Written from the proposal and the wording that the developer approved on 2026-11-29 and 2026-11-30, but not yet reviewed as a page."
 ---
 
 # PRQ-REQ-001 — Requirements and what was built stay aligned
@@ -18,7 +18,7 @@ The requirements, implementation, tests, and documentation of each project shall
 ## Rationale
 
 Agents change code quickly. If the requirements, tests and documentation do not change with it,
-nobody can tell any more what a project should do, or whether it does it. Simon wants to work on the
+nobody can tell any more what a project should do, or whether it does it. The developer wants to work on the
 projects through their requirements, so they have to be reliable.
 
 ## Scope

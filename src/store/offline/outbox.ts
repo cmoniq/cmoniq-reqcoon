@@ -29,10 +29,10 @@ export const ALL_COLLECTIONS: readonly RecordCollection[] = [
 ]
 
 /**
- * The collections the board service of the older plan knows.
+ * The collections the remote server service of the older plan knows.
  *
  * The records of the service of the records speak another protocol: they are written and
- * replayed by the client of that service, not by the board client of this cache.
+ * replayed by the client of that service, not by the remote server client of this cache.
  */
 export const BOARD_COLLECTIONS: readonly RecordCollection[] = [
   "audits",

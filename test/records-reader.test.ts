@@ -70,7 +70,7 @@ function otherProjectRecords(): RecordsRecord[] {
       kind: "release-notes",
       systemVersionId: OTHER_VERSION_ID,
       text: "The first release of the other project.",
-      author: "simon",
+      author: "operator",
       writtenAt: "2026-11-30T09:30:00Z",
     }),
     otherRecord({
@@ -102,7 +102,7 @@ function otherProjectRecords(): RecordsRecord[] {
       srq: "SRQ-OTH-001",
       status: "fulfilled",
       reviewedAt: "2026-11-30T12:30:00Z",
-      reviewer: "simon",
+      reviewer: "operator",
       srqHash: "1".repeat(64),
       implHash: "2".repeat(64),
       testHash: "3".repeat(64),

@@ -2,7 +2,7 @@
 title: "UC-REQ-003 — Propose a change to my product"
 draft_state: ai-generated
 verified: 2026-11-30
-ai_reason: "Written from the proposal and the wording that Simon approved on 2026-11-29 and 2026-11-30, but not yet reviewed as a page."
+ai_reason: "Written from the proposal and the wording that the developer approved on 2026-11-29 and 2026-11-30, but not yet reviewed as a page."
 ---
 
 # UC-REQ-003 — Propose a change to my product
@@ -17,8 +17,8 @@ ai_reason: "Written from the proposal and the wording that Simon approved on 202
 
 ## The story
 
-Simon wants one of the tools to keep its records for a year. *The proposal in reqcoon shows the old
-and the new text, and Simon accepts it.*
+the developer wants one of the tools to keep its records for a year. *The proposal in reqcoon shows the old
+and the new text, and the developer accepts it.*
 
 ## Actors
 

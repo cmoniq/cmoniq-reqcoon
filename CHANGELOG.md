@@ -2,6 +2,16 @@
 
 All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
+## 0.11.1 - 2026-12-31
+
+### Changed
+
+- Read the decider and reviewer defaults from the configured operator identity.
+
+### Fixed
+
+- Use a synthetic workspace identifier in the map siblings and lenses test suite.
+
 ## 0.11.0 - 2026-12-31
 
 ### added

@@ -2,12 +2,12 @@
 title: "System requirements — reqcoon"
 draft_state: ai-generated
 verified: 2026-12-10
-ai_reason: "Updated from Wave B2 v2 draft approved by Simon on 2026-12-10."
+ai_reason: "Updated from Wave B2 v2 draft approved by the developer on 2026-12-10."
 ---
 
 # System requirements — reqcoon
 
-These rows say what Simon wants, **also when it is not built yet**. They cover expected usage and
+These rows say what the developer wants, **also when it is not built yet**. They cover expected usage and
 common failures rather than rare edge failures.
 
 **`verified`** means that the linked tests cover the whole row and passed on 2026-11-30 (revision
@@ -157,7 +157,7 @@ The terms **map**, **personal extension**, **connection**, **Pro package** and *
 - **SRQ-REQ-061:** Consolidates former SRQ-REQ-061 and 062 (Wave B2 review, 2026-12-10). Requirements,
   links, code, tests and documentation stay in Git; tasks and work records stay in rattorney.
   Attestations are not records, and never become audit reports. This service boundary does not protect
-  records from someone who controls the developer's account or has root access to the board.
+  records from someone who controls the developer's account or has root access to the remote server.
 - **SRQ-REQ-064:** Consolidates former SRQ-REQ-064 and 078 into one cross-area offline snapshot &
   outbox rule (Wave B2 review, 2026-12-10). The command line still shows the requirements and links of
   the local checkout and never shows unavailable records as missing, unaudited or unreviewed. End-to-end
@@ -173,10 +173,10 @@ The terms **map**, **personal extension**, **connection**, **Pro package** and *
   today, in a chat.
 - **Server:** A page cannot stop the server, and changes need a CSRF token. Both stay, without a
   requirement.
-- **SRQ-REQ-087:** Approved by Simon on 2026-12-18 (draft v2). Inline `ref:<relative-path>` is the sole declaration syntax; edits to a normative reference file leave the declaring requirement's own text hash (`srqHash` / `contentHash`) unchanged and are tracked through the reference file's own content hash so active configuration files (such as JSON catalogs) stay live single sources of truth without invalidating human requirement-wording reviews.
-- **SRQ-REQ-089:** Approved by Simon on 2026-12-22 (`1A`). `system-version` keeps commit-based identity so existing version IDs stay stable; `name` holds canonical released SemVer versions, unique per `system`, while `packageName`, `packageVersion`, and `releaseTag` carry non-identity package and release metadata.
-- **SRQ-REQ-090:** Approved by Simon on 2026-12-22 (`2A`). `prompt-version` hashes semantic content (excluding wall-clock `createdAt`) so repeated lockfile syncs are deterministic and idempotent, while reusing `(system, promptId, profile, ide, version)` for different content is refused with `409 conflict`.
-- **SRQ-REQ-082 & SRQ-REQ-094:** Extended and approved by Simon on 2026-12-27 (`1A, 2B-full, 3A, 4B`). Optional `authority`, `ucs` (with strict `Serves` alignment for every linked SRQ), and `dependsOn[].contract` remain backwards-compatible with existing ontology entries; local `## Terms` shadowing is reported in `reqcoon report` (`shadowed-ontology-term`) and refused directly by `reqcoon ontology --check` with exit code `1`.
+- **SRQ-REQ-087:** Approved by the developer on 2026-12-18 (draft v2). Inline `ref:<relative-path>` is the sole declaration syntax; edits to a normative reference file leave the declaring requirement's own text hash (`srqHash` / `contentHash`) unchanged and are tracked through the reference file's own content hash so active configuration files (such as JSON catalogs) stay live single sources of truth without invalidating human requirement-wording reviews.
+- **SRQ-REQ-089:** Approved by the developer on 2026-12-22 (`1A`). `system-version` keeps commit-based identity so existing version IDs stay stable; `name` holds canonical released SemVer versions, unique per `system`, while `packageName`, `packageVersion`, and `releaseTag` carry non-identity package and release metadata.
+- **SRQ-REQ-090:** Approved by the developer on 2026-12-22 (`2A`). `prompt-version` hashes semantic content (excluding wall-clock `createdAt`) so repeated lockfile syncs are deterministic and idempotent, while reusing `(system, promptId, profile, ide, version)` for different content is refused with `409 conflict`.
+- **SRQ-REQ-082 & SRQ-REQ-094:** Extended and approved by the developer on 2026-12-27 (`1A, 2B-full, 3A, 4B`). Optional `authority`, `ucs` (with strict `Serves` alignment for every linked SRQ), and `dependsOn[].contract` remain backwards-compatible with existing ontology entries; local `## Terms` shadowing is reported in `reqcoon report` (`shadowed-ontology-term`) and refused directly by `reqcoon ontology --check` with exit code `1`.
 
 ## Where the old IDs went
 

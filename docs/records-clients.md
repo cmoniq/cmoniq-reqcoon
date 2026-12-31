@@ -106,7 +106,7 @@ workspace know where the reviews of their system lived.
 | the comparison comes first | the command names every review, the counts and every conflict; without `--apply` nothing is written |
 | the review keeps its truth | the date, the four hashes and the reviewer of the old review are kept |
 | the import may be repeated | a review that is already in the service is not written again |
-| the import stops at a conflict | two different reviews of the same requirement are a decision of Simon, not of the tool |
+| the import stops at a conflict | two different reviews of the same requirement are a decision of the developer, not of the tool |
 | the import reads the reviews only | the old attestations and the old audits are never read and never imported |
 
 A conflict is one of three: the service holds another review of the same requirement, the

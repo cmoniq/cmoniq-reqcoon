@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url"
 import { runCli, type CliResult } from "./cli-helpers.js"
 
 /**
- * The CLI is what Simon types. These tests drive the real binary in a real pipe:
+ * The CLI is what the developer types. These tests drive the real binary in a real pipe:
  * a report of a real workspace is bigger than one pipe buffer, and a truncated
  * report is a report nobody can trust.
  * Proves TST-REQ-009, TST-REQ-011, TST-REQ-020, TST-REQ-057 — the system requirements whose proof this suite carries.

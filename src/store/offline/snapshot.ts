@@ -2,7 +2,7 @@ import { join } from "node:path"
 import { readJson, removeFile, writeJsonAtomic } from "./files.js"
 import type { RecordCollection } from "./outbox.js"
 
-/** A cached document together with the board revision that guards mutable updates. */
+/** A cached document together with the remote server revision that guards mutable updates. */
 export interface SnapshotDoc<T = unknown> {
   readonly value: T
   readonly rev?: string
@@ -14,9 +14,9 @@ interface SnapshotFile {
 }
 
 /**
- * The disposable snapshot of the board's Reqcoon records.
+ * The disposable snapshot of the remote server's Reqcoon records.
  *
- * Mirrors rattorney's `SnapshotCache`: the board is the single authority, so a pull
+ * Mirrors rattorney's `SnapshotCache`: the remote server is the single authority, so a pull
  * replaces the snapshot as a whole and deletions follow from the diff of ids.
  */
 export class SnapshotCache {

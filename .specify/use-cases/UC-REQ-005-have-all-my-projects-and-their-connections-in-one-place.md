@@ -2,7 +2,7 @@
 title: "UC-REQ-005 — Have all my projects and their connections in one place"
 draft_state: ai-generated
 verified: 2026-11-30
-ai_reason: "Written from the proposal and the wording that Simon approved on 2026-11-29 and 2026-11-30, but not yet reviewed as a page."
+ai_reason: "Written from the proposal and the wording that the developer approved on 2026-11-29 and 2026-11-30, but not yet reviewed as a page."
 ---
 
 # UC-REQ-005 — Have all my projects and their connections in one place
@@ -17,7 +17,7 @@ ai_reason: "Written from the proposal and the wording that Simon approved on 202
 
 ## The story
 
-Simon starts a new project. *After it is registered, it stands next to the other projects, with its
+the developer starts a new project. *After it is registered, it stands next to the other projects, with its
 requirements, its dependencies, its documentation and its instructions.*
 
 ## Actors

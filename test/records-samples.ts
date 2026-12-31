@@ -86,7 +86,7 @@ export function sampleReleaseNotes(text = "The first release of the records serv
     kind: "release-notes" as const,
     systemVersionId: SAMPLE_SYSTEM_VERSION_ID,
     text,
-    author: "simon",
+    author: "operator",
     writtenAt: "2026-11-30T09:00:00Z",
   }
   return { ...content, id: expectedRecordId(content) }
@@ -192,7 +192,7 @@ export function sampleHumanAlignmentReview(
     srq,
     status,
     reviewedAt: "2026-11-30T12:00:00Z",
-    reviewer: "simon",
+    reviewer: "operator",
     note: "The requirement is met by the service of this task.",
     srqHash: "b".repeat(64),
     implHash: "c".repeat(64),
@@ -215,7 +215,7 @@ export function sampleHumanRequirementReview(
     status,
     ...(status === "disputed" ? { reason: "The requirement names two databases." } : {}),
     reviewedAt: "2026-11-30T12:30:00Z",
-    reviewer: "simon",
+    reviewer: "operator",
     srqHash: "b".repeat(64),
   }
   return { ...content, id: expectedRecordId(content) }

@@ -2,7 +2,7 @@
 title: "UC-REQ-002 — Keep a change and its requirements together"
 draft_state: ai-generated
 verified: 2026-11-30
-ai_reason: "Written from the proposal and the wording that Simon approved on 2026-11-29 and 2026-11-30, but not yet reviewed as a page."
+ai_reason: "Written from the proposal and the wording that the developer approved on 2026-11-29 and 2026-11-30, but not yet reviewed as a page."
 ---
 
 # UC-REQ-002 — Keep a change and its requirements together
@@ -17,7 +17,7 @@ ai_reason: "Written from the proposal and the wording that Simon approved on 202
 
 ## The story
 
-Simon asks for a change to a tool, and does not want to look up which requirements, tests and pages
+the developer asks for a change to a tool, and does not want to look up which requirements, tests and pages
 it affects. *The agent gets them first, and updates them together with the code.*
 
 ## Actors

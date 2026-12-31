@@ -339,15 +339,20 @@ describe("Shared interface map and Requirements layer in reqcoon", () => {
         availableMarks: string[]
         hasPrivateOverlay: boolean
         privateMapError: string | null
-        layers: Array<{ id: string; endpoint: string }>
+        layers: Array<{ id: string; endpoint: string; defaultActive: boolean }>
       }
       assert.equal(mapBody.hasPrivateOverlay, true)
       assert.equal(mapBody.privateMapError, null)
       assert.ok(mapBody.map.tools.components.some((c) => c.id === "reqcoon"))
       assert.ok(mapBody.map.tools.components.some((c) => c.id === "invented"))
       assert.deepEqual(
-        mapBody.layers.map((l) => l.id),
-        ["reqcoon", "reqcoon-workflows"],
+        mapBody.layers.map((l) => ({ id: l.id, defaultActive: l.defaultActive })),
+        [
+          { id: "reqcoon", defaultActive: true },
+          { id: "reqcoon-workflows", defaultActive: false },
+          { id: "wotter", defaultActive: false },
+          { id: "tracehound", defaultActive: false },
+        ],
       )
       assert.equal(mapBody.layers[0]!.endpoint, REQUIREMENTS_LAYER_ENDPOINT)
 

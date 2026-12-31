@@ -2,7 +2,7 @@
 title: "UC-REQ-006 — Review requirements myself"
 draft_state: ai-generated
 verified: 2026-11-30
-ai_reason: "Written from the proposal and the wording that Simon approved on 2026-11-29 and 2026-11-30, but not yet reviewed as a page."
+ai_reason: "Written from the proposal and the wording that the developer approved on 2026-11-29 and 2026-11-30, but not yet reviewed as a page."
 ---
 
 # UC-REQ-006 — Review requirements myself
@@ -17,7 +17,7 @@ ai_reason: "Written from the proposal and the wording that Simon approved on 202
 
 ## The story
 
-An agent wrote a requirement. *Simon sees why it was written, reads the code and records the
+An agent wrote a requirement. *The developer sees why it was written, reads the code and records the
 requirement as fulfilled. The agentic state stays what it was.*
 
 ## Actors

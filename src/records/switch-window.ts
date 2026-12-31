@@ -9,7 +9,7 @@
  * The marker holds the numbers of the switch, never a review: the content of a review is
  * not written while the switch runs.
  *
- * The marker does not reach the board: the writers of the board read the same file, so
+ * The marker does not reach the remote server: the writers of the remote server read the same file, so
  * the operator mounts it or copies it to the machines that write reviews, and the runner
  * names that in its report.
  */

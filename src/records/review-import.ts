@@ -25,7 +25,7 @@ import type { WorkspaceRecords } from "./workspace-records.js"
  *   content of the old review, so the service holds the same fact and not a new one.
  * - **The import may be repeated.** The id of a record is the hash of its content, so a
  *   second run stores nothing and changes nothing. A conflict — two different reviews of
- *   the same requirement — stops the import: Simon decides which one is right.
+ *   the same requirement — stops the import: The developer decides which one is right.
  */
 
 /** One old human review, as it was read from a file. */
@@ -60,7 +60,7 @@ export type ReviewImportState =
   | "new"
   /** The service holds exactly this review: nothing is written. */
   | "unchanged"
-  /** Two different reviews of the same requirement: Simon decides. */
+  /** Two different reviews of the same requirement: The developer decides. */
   | "conflict"
 
 /** One old review and what the import does with it. */
@@ -196,7 +196,7 @@ function toOldHumanReview(
  * The comparison never writes anything: it says what the import would do. Two old
  * reviews of the same requirement with different content are a conflict between the old
  * files, and a conflict with a review the service already holds is a conflict with the
- * new system. Both stop the import, and Simon decides.
+ * new system. Both stop the import, and the developer decides.
  */
 export function planReviewImport(
   reviews: readonly OldHumanReview[],

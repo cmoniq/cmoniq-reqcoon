@@ -2,7 +2,7 @@
 title: "PRQ-REQ-003 — Tests and work can be monitored"
 draft_state: ai-generated
 verified: 2026-11-30
-ai_reason: "Written from the proposal and the wording that Simon approved on 2026-11-29 and 2026-11-30, but not yet reviewed as a page."
+ai_reason: "Written from the proposal and the wording that the developer approved on 2026-11-29 and 2026-11-30, but not yet reviewed as a page."
 ---
 
 # PRQ-REQ-003 — Tests and work can be monitored

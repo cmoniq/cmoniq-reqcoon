@@ -1,10 +1,12 @@
 /**
- * Client script mounting `@cmoniq/cmoniq-map` inside Reqcoon's `#systemMapPanel`
- * and streaming Reqcoon's `Requirements` (active by default) and `Workflows` layers
- * asynchronously from `/api/map/layers/requirements` and `/api/map/layers/workflows`.
+ * Client script mounting `@cmoniq/cmoniq-map` inside Reqcoon's `#systemMapPanel`,
+ * streaming Reqcoon's `Requirements` layer asynchronously on load, and lazily fetching
+ * opt-in layers (`Workflows`, `Health` from wotter, `Activity` from tracehound) only
+ * when toggled on.
  *
  * Renders map structure immediately from `/api/map` without waiting for layer fetches,
  * transitions honestly to "not available" with cleared entries on failure or timeout,
+ * preserves `LayerDetail.lens` and `LayerSnapshot.lenses` for edge-lens focusing,
  * keeps same-origin part/workflow links inside the SPA (`#project=...`), and never logs
  * private map names to the browser console.
  */
@@ -15,6 +17,14 @@ import {
 } from "../../../core/requirements-map-layer.js"
 import { WORKFLOW_MAP_LAYER_ID, WORKFLOW_MAP_LAYER_NAME } from "../../../core/workflow-map.js"
 import { WORKFLOW_MAP_LAYER_ENDPOINT } from "../../map-routes.js"
+import {
+  ACTIVITY_LAYER_ENDPOINT,
+  ACTIVITY_LAYER_ID,
+  ACTIVITY_LAYER_NAME,
+  HEALTH_LAYER_ENDPOINT,
+  HEALTH_LAYER_ID,
+  HEALTH_LAYER_NAME,
+} from "../../map-siblings.js"
 
 export const SCRIPT_SYSTEM_MAP = `
 let systemMapOpen = false;
@@ -24,21 +34,15 @@ let systemMapLoadSeq = 0;
 let systemMapStructureDigest = "";
 let systemMapAvailableMarks = new Set();
 let systemMapLayers = [
-  {
-    id: ${JSON.stringify(REQUIREMENTS_LAYER_ID)},
-    name: ${JSON.stringify(REQUIREMENTS_LAYER_NAME)},
-    endpoint: ${JSON.stringify(REQUIREMENTS_LAYER_ENDPOINT)},
-    timeoutMs: 10000,
-  },
-  {
-    id: ${JSON.stringify(WORKFLOW_MAP_LAYER_ID)},
-    name: ${JSON.stringify(WORKFLOW_MAP_LAYER_NAME)},
-    endpoint: ${JSON.stringify(WORKFLOW_MAP_LAYER_ENDPOINT)},
-    timeoutMs: 10000,
-  },
+  { id: ${JSON.stringify(REQUIREMENTS_LAYER_ID)}, name: ${JSON.stringify(REQUIREMENTS_LAYER_NAME)}, endpoint: ${JSON.stringify(REQUIREMENTS_LAYER_ENDPOINT)}, timeoutMs: 10000, defaultActive: true },
+  { id: ${JSON.stringify(WORKFLOW_MAP_LAYER_ID)}, name: ${JSON.stringify(WORKFLOW_MAP_LAYER_NAME)}, endpoint: ${JSON.stringify(WORKFLOW_MAP_LAYER_ENDPOINT)}, timeoutMs: 10000, defaultActive: false },
+  { id: ${JSON.stringify(HEALTH_LAYER_ID)}, name: ${JSON.stringify(HEALTH_LAYER_NAME)}, endpoint: ${JSON.stringify(HEALTH_LAYER_ENDPOINT)}, timeoutMs: 10000, defaultActive: false },
+  { id: ${JSON.stringify(ACTIVITY_LAYER_ID)}, name: ${JSON.stringify(ACTIVITY_LAYER_NAME)}, endpoint: ${JSON.stringify(ACTIVITY_LAYER_ENDPOINT)}, timeoutMs: 10000, defaultActive: false },
 ];
+let systemMapActiveLayerIds = new Set([${JSON.stringify(REQUIREMENTS_LAYER_ID)}]);
 const systemMapLayerSeq = new Map();
 const systemMapLayerAborts = new Map();
+const systemMapLayerLoaded = new Set();
 const DEFAULT_REQCOON_MAP_LAYER_ID = ${JSON.stringify(REQUIREMENTS_LAYER_ID)};
 
 function loadCmoniqMapModule() {
@@ -123,7 +127,16 @@ function renderSystemMapFallback(message) {
   mountEl.replaceChildren(box);
 }
 
-async function loadReqcoonMapLayer(desc, forceRefresh) {
+function abortReqcoonMapLayerLoad(layerId) {
+  systemMapLayerSeq.set(layerId, (systemMapLayerSeq.get(layerId) || 0) + 1);
+  const prevAbort = systemMapLayerAborts.get(layerId);
+  if (prevAbort) {
+    try { prevAbort.abort(); } catch { /* ignore */ }
+    systemMapLayerAborts.delete(layerId);
+  }
+}
+
+async function loadReqcoonMapLayer(desc, forceRefresh, showLoading) {
   if (!systemMapController || !desc || !desc.id || !desc.endpoint) return;
   const nextSeq = (systemMapLayerSeq.get(desc.id) || 0) + 1;
   systemMapLayerSeq.set(desc.id, nextSeq);
@@ -135,7 +148,7 @@ async function loadReqcoonMapLayer(desc, forceRefresh) {
   }
 
   const timeoutMs = typeof desc.timeoutMs === "number" ? desc.timeoutMs : 10000;
-  if (forceRefresh) {
+  if (showLoading) {
     systemMapController.setLayer({
       id: desc.id,
       name: desc.name,
@@ -162,6 +175,7 @@ async function loadReqcoonMapLayer(desc, forceRefresh) {
     if (systemMapLayerSeq.get(desc.id) !== nextSeq) return;
 
     if (!res.ok || !data || data.status !== "ready") {
+      systemMapLayerLoaded.delete(desc.id);
       const reason =
         data && typeof data.reason === "string" && data.reason.trim().length > 0
           ? data.reason.trim()
@@ -179,6 +193,7 @@ async function loadReqcoonMapLayer(desc, forceRefresh) {
       return;
     }
 
+    systemMapLayerLoaded.add(desc.id);
     const nextSnapshot = {
       id: typeof data.id === "string" && data.id.length > 0 ? data.id : desc.id,
       name: typeof data.name === "string" && data.name.length > 0 ? data.name : desc.name,
@@ -187,12 +202,12 @@ async function loadReqcoonMapLayer(desc, forceRefresh) {
       timeoutMs: typeof data.timeoutMs === "number" ? data.timeoutMs : timeoutMs,
       entries: normalizeLayerSnapshotLinks(data.entries),
     };
-    if (Array.isArray(data.connections)) {
-      nextSnapshot.connections = data.connections;
-    }
+    if (Array.isArray(data.connections)) nextSnapshot.connections = data.connections;
+    if (Array.isArray(data.lenses)) nextSnapshot.lenses = data.lenses;
     systemMapController.setLayer(nextSnapshot);
   } catch (err) {
     if (systemMapLayerSeq.get(desc.id) !== nextSeq) return;
+    systemMapLayerLoaded.delete(desc.id);
     const timedOut = Boolean(err && err.name === "AbortError");
     systemMapController.setLayer({
       id: desc.id,
@@ -208,8 +223,48 @@ async function loadReqcoonMapLayer(desc, forceRefresh) {
   }
 }
 
-async function loadAllReqcoonMapLayers(forceRefresh) {
-  await Promise.all(systemMapLayers.map((desc) => loadReqcoonMapLayer(desc, forceRefresh)));
+function handleSystemMapSelectionChange(selectionState) {
+  const prevActive = systemMapActiveLayerIds;
+  const nextActive = new Set(
+    Array.isArray(selectionState && selectionState.activeLayers) ? selectionState.activeLayers : [],
+  );
+  systemMapActiveLayerIds = nextActive;
+  for (const desc of systemMapLayers) {
+    const wasActive = prevActive.has(desc.id);
+    const isActive = nextActive.has(desc.id);
+    if (!wasActive && isActive && !systemMapLayerLoaded.has(desc.id)) {
+      void loadReqcoonMapLayer(desc, false, true);
+    } else if (wasActive && !isActive && systemMapLayerAborts.has(desc.id)) {
+      abortReqcoonMapLayerLoad(desc.id);
+      if (!systemMapLayerLoaded.has(desc.id) && systemMapController) {
+        systemMapController.setLayer({
+          id: desc.id,
+          name: desc.name,
+          status: "ready",
+          timeoutMs: desc.timeoutMs,
+          entries: [],
+        });
+      }
+    }
+  }
+}
+
+async function loadActiveReqcoonMapLayers(forceRefresh, showLoading) {
+  if (!systemMapController) return;
+  const controllerState = systemMapController.getState();
+  const activeIds = new Set(
+    Array.isArray(controllerState && controllerState.activeLayers)
+      ? controllerState.activeLayers
+      : Array.from(systemMapActiveLayerIds),
+  );
+  systemMapActiveLayerIds = activeIds;
+  if (forceRefresh) {
+    for (const desc of systemMapLayers) {
+      if (!activeIds.has(desc.id)) systemMapLayerLoaded.delete(desc.id);
+    }
+  }
+  const activeDescs = systemMapLayers.filter((desc) => activeIds.has(desc.id));
+  await Promise.all(activeDescs.map((desc) => loadReqcoonMapLayer(desc, forceRefresh, showLoading)));
 }
 
 async function refreshReqcoonSystemMap(forceRefresh) {
@@ -217,7 +272,7 @@ async function refreshReqcoonSystemMap(forceRefresh) {
   const mountEl = document.getElementById("systemMapMount");
   if (!mountEl) return;
   if (systemMapController && !forceRefresh) {
-    await loadAllReqcoonMapLayers(false);
+    await loadActiveReqcoonMapLayers(false, false);
     return;
   }
   const seq = ++systemMapLoadSeq;
@@ -241,6 +296,7 @@ async function refreshReqcoonSystemMap(forceRefresh) {
           name: typeof item.name === "string" && item.name.length > 0 ? item.name : item.id,
           endpoint: item.endpoint,
           timeoutMs: typeof item.timeoutMs === "number" ? item.timeoutMs : fallbackTimeout,
+          defaultActive: item.defaultActive !== undefined ? Boolean(item.defaultActive) : item.id === DEFAULT_REQCOON_MAP_LAYER_ID,
         }));
     }
     systemMapAvailableMarks = new Set(
@@ -251,26 +307,27 @@ async function refreshReqcoonSystemMap(forceRefresh) {
     const nextDigest = computeSystemMapDigest(payload);
     if (!systemMapController) {
       systemMapStructureDigest = nextDigest;
+      const defaultActive = systemMapLayers.filter((desc) => desc.defaultActive).map((desc) => desc.id);
+      const initialActive =
+        defaultActive.length > 0
+          ? defaultActive
+          : systemMapLayers[0]
+            ? [systemMapLayers[0].id]
+            : [];
+      systemMapActiveLayerIds = new Set(initialActive);
       const now = Date.now();
-      const initialLayers = systemMapLayers.map((desc) => ({
-        id: desc.id,
-        name: desc.name,
-        status: "loading",
-        startedAtMs: now,
-        timeoutMs: desc.timeoutMs,
-        entries: [],
-      }));
-      const defaultActive = systemMapLayers.some((d) => d.id === DEFAULT_REQCOON_MAP_LAYER_ID)
-        ? [DEFAULT_REQCOON_MAP_LAYER_ID]
-        : systemMapLayers[0]
-          ? [systemMapLayers[0].id]
-          : [];
+      const initialLayers = systemMapLayers.map((desc) => (
+        systemMapActiveLayerIds.has(desc.id)
+          ? { id: desc.id, name: desc.name, status: "loading", startedAtMs: now, timeoutMs: desc.timeoutMs, entries: [] }
+          : { id: desc.id, name: desc.name, status: "ready", timeoutMs: desc.timeoutMs, entries: [] }
+      ));
       systemMapController = mapMod.mountMap(mountEl, payload.map, {
         initialLevel: "tools",
         warnings: Array.isArray(payload.warnings) ? payload.warnings : [],
         resolveMark: resolveReqcoonMapMark,
         initialLayers,
-        activeLayers: defaultActive,
+        activeLayers: initialActive,
+        onSelect: handleSystemMapSelectionChange,
       });
     } else if (nextDigest !== systemMapStructureDigest) {
       systemMapStructureDigest = nextDigest;
@@ -280,11 +337,11 @@ async function refreshReqcoonSystemMap(forceRefresh) {
       );
     }
 
-    await loadAllReqcoonMapLayers(Boolean(forceRefresh));
+    await loadActiveReqcoonMapLayers(Boolean(forceRefresh), Boolean(forceRefresh));
   } catch (err) {
     if (seq !== systemMapLoadSeq) return;
     if (systemMapController) {
-      await loadAllReqcoonMapLayers(Boolean(forceRefresh));
+      await loadActiveReqcoonMapLayers(Boolean(forceRefresh), Boolean(forceRefresh));
       return;
     }
     const metaEl = document.getElementById("systemMapMeta");

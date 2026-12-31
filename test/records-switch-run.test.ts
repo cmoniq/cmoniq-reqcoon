@@ -39,7 +39,7 @@ function oldReview(overrides: Partial<OldHumanReview> = {}): OldHumanReview {
     srq: "SRQ-ALP-001",
     status: "fulfilled",
     reviewedAt: "2026-11-20T09:00:00.000Z",
-    reviewer: "simon",
+    reviewer: "operator",
     note: "Read the code and the test.",
     srqHash: "srq-hash",
     implHash: "impl-hash",
@@ -136,7 +136,7 @@ function requirementReview(): RecordsHumanRequirementReviewRecord {
     srq: "SRQ-ALP-001",
     status: "accepted" as const,
     reviewedAt: "2026-12-05T08:00:00.000Z",
-    reviewer: "simon",
+    reviewer: "operator",
     srqHash: "srq-hash",
   }
   return { id: expectedRecordId(content), ...content }
@@ -162,7 +162,7 @@ test("the run imports the old reviews, reaches the cutover and closes the window
     const reviews = await service.reviews()
     assert.equal(reviews.length, 1, "the service does not hold the imported review")
     assert.equal(reviews[0]?.reviewedAt, "2026-11-20T09:00:00.000Z", "the date of the review was lost")
-    assert.equal(reviews[0]?.reviewer, "simon", "the reviewer of the review was lost")
+    assert.equal(reviews[0]?.reviewer, "operator", "the reviewer of the review was lost")
   } finally {
     await service.close()
     world.cleanup()

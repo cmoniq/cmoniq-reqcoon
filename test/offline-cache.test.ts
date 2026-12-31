@@ -240,7 +240,7 @@ describe("Reqcoon offline cache, outbox, and auto-sync (SRQ-REQ-064)", () => {
         srq: "SRQ-REQ-020",
         status: "fulfilled",
         reviewedAt: "2026-12-01T10:00:00.000Z",
-        reviewer: "simon",
+        reviewer: "operator",
         srqHash: "a",
         implHash: "b",
         testHash: "c",
@@ -250,7 +250,7 @@ describe("Reqcoon offline cache, outbox, and auto-sync (SRQ-REQ-064)", () => {
       const firstSync = await store.sync()
       assert.equal(firstSync.reachable, true)
 
-      // Simulate another session updating the review on the board to rev 2.
+      // Simulate another session updating the review on the remote server to rev 2.
       const boardReviewV2: HumanReviewRecord = { ...reviewV1, status: "violated", note: "board update" }
       mock.state.records.get("reviews")?.set("reqcoon::SRQ-REQ-020", {
         id: "reqcoon::SRQ-REQ-020",

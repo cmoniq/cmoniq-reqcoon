@@ -1,5 +1,6 @@
 import type { WorkspaceAlignmentReport } from "../core/types.js"
 import { parseRequirementReviewRequest } from "./requirement-review-request.js"
+import { resolveOperatorIdentity } from "./operator-identity.js"
 import {
   buildRequirementReviewRecord,
   findRequirementReviewTarget,
@@ -65,7 +66,7 @@ export async function handleRequirementReview(
     status: request.status,
     ...(request.reason ? { reason: request.reason } : {}),
     reviewedAt: new Date().toISOString(),
-    reviewer: "simon",
+    reviewer: resolveOperatorIdentity(),
   })
   const written = await writeRequirementReview({
     record,

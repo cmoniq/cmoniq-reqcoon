@@ -180,7 +180,7 @@ export async function runOfflineCliCommand(
     const asJson = rest.includes("--json")
     const store = new CachedReqcoonStore({ workspaceRoot: root })
     const report = await store.sync({ dryRun })
-    // The records of the service of the records speak another protocol than the board
+    // The records of the service of the records speak another protocol than the remote server
     // above: the client of the records delivers them, so that `reqcoon sync` flushes the
     // queued human reviews of the requirements as well (SRQ-REQ-064).
     const records = await syncRecordsService({

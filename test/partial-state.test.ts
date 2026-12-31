@@ -9,7 +9,7 @@ import { evaluateSystem, loadSystemManifest, type SystemManifest } from "../src/
 /**
  * The documented state `partial` — a requirement that is required, and only partly built.
  *
- * The state was added to the vocabulary on Simon's decision of 2026-11-30 (D57). A row that
+ * The state was added to the vocabulary on the developer's decision of 2026-11-30 (D57). A row that
  * carries it says in its verification what is there and what is missing. The engine must
  * neither call the state unknown nor treat the row as completely built: without the agentic
  * state of reqoncile there is nothing that says the rest of it exists.

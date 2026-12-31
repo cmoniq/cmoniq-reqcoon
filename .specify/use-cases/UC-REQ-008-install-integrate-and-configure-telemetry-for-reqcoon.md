@@ -2,7 +2,7 @@
 title: "UC-REQ-008 — Install, integrate into Cmoniq, and manage optional telemetry for reqcoon"
 draft_state: ai-generated
 verified: 2026-12-27
-ai_reason: "Approved by Simon (1A, 2026-12-27) from 06_agents_working_directory/process-review/drafts/2026-12-27-spec-reconciliation-cluster-requirements-v2.md."
+ai_reason: "Approved by the developer (1A, 2026-12-27) from 06_agents_working_directory/process-review/drafts/2026-12-27-spec-reconciliation-cluster-requirements-v2.md."
 ---
 
 # UC-REQ-008 — Install, integrate into Cmoniq, and manage optional telemetry for reqcoon

@@ -252,7 +252,7 @@ export function proposalDecisionRecord(
     ...(seed.reason ? { reason: seed.reason } : {}),
     facts: seed.facts,
     decidedAt: seed.decidedAt ?? "2026-12-04T10:00:00.000Z",
-    decider: seed.decider ?? "simon",
+    decider: seed.decider ?? "operator",
   }
   return { id: expectedRecordId(content), ...content }
 }

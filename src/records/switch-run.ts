@@ -39,7 +39,7 @@ import {
 
 /** The settings of the runner. */
 interface SwitchRunOptions {
-  /** The directories with the old reviews — the state of the board and the copies. */
+  /** The directories with the old reviews — the state of the remote server and the copies. */
   readonly reviewDirectories: readonly string[]
   /** Where the service listens. */
   readonly endpoint: string

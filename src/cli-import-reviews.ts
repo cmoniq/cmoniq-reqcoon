@@ -17,7 +17,7 @@ import {
  * The comparison comes first and writes nothing: the old reviews are read from the
  * given directories and compared with the records of the service. Only "--apply" writes,
  * and the import stops at the first conflict — two different reviews of the same
- * requirement are a decision of Simon, not of the tool.
+ * requirement are a decision of the developer, not of the tool.
  */
 export async function importReviews(rest: readonly string[], root: string): Promise<number> {
   const named = readFlags(rest, "--from")

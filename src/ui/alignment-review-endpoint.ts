@@ -5,6 +5,7 @@ import { writeRecordsRecord } from "../records/records-connection.js"
 import { assertSwitchWindowClosed, switchWindowPath } from "../records/switch-window.js"
 import { findReviewableRequirements } from "./review-rules.js"
 import { parseReviewRequest } from "./review-request.js"
+import { resolveOperatorIdentity } from "./operator-identity.js"
 
 /**
  * The endpoint of the human alignment review (`POST /api/review`).
@@ -79,7 +80,7 @@ export async function handleAlignmentReview(
       srq: s.id,
       status: request.status,
       reviewedAt: now,
-      reviewer: "simon",
+      reviewer: resolveOperatorIdentity(),
       ...(request.note ? { note: request.note } : {}),
       srqHash: s.srqHash,
       implHash: s.implHash,

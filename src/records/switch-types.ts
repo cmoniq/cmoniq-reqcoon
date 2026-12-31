@@ -64,7 +64,7 @@ export interface SwitchComparison {
  * The world the switch runs in.
  *
  * The rehearsal and the real switch use the same steps over this interface: the steps
- * are proved against invented data before they touch the board.
+ * are proved against invented data before they touch the remote server.
  */
 export interface SwitchWorld {
   /** Compare the old system with the service: what would be imported, what conflicts. */

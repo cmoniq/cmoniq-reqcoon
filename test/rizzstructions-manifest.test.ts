@@ -74,12 +74,12 @@ test("the rizzstructions section of the workspace names the targets file and the
         projects: ["alpha"]
       },
       rizzstructions: {
-        targets_file: "02_configs/opencode/simon-harness/.opencode/targets.json",
+        targets_file: "02_configs/opencode/agent-harness/.opencode/targets.json",
         ui_url: "http://127.0.0.1:4174"
       }
     })
     const config = loadWorkspaceRizzstructionsConfig(ws)
-    assert.equal(config?.targetsFile, "02_configs/opencode/simon-harness/.opencode/targets.json")
+    assert.equal(config?.targetsFile, "02_configs/opencode/agent-harness/.opencode/targets.json")
     assert.equal(config?.uiUrl, "http://127.0.0.1:4174")
   } finally {
     rmSync(ws, { recursive: true, force: true })
