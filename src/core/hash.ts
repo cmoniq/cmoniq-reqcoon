@@ -36,7 +36,11 @@ export function sha256Content(content: Buffer | string): string {
   return createHash("sha256").update(content).digest("hex").slice(0, 16)
 }
 
-export function hashRelativeFiles(rootDir: string, paths: readonly string[]): {
+export function hashRelativeFiles(
+  rootDir: string,
+  paths: readonly string[],
+  cache?: Map<string, FileHashEntry>,
+): {
   entries: FileHashEntry[]
   combinedHash: string
 } {
@@ -45,25 +49,39 @@ export function hashRelativeFiles(rootDir: string, paths: readonly string[]): {
   const hashParts: string[] = []
 
   for (const rel of normalized) {
+    const cached = cache?.get(rel)
+    if (cached) {
+      entries.push(cached)
+      hashParts.push(`${rel}:${cached.exists ? cached.sha256 ?? "UNREADABLE" : "MISSING"}`)
+      continue
+    }
     const abs = isAbsolute(rel) ? rel : resolve(rootDir, rel)
     if (!existsSync(abs)) {
-      entries.push({ path: rel, exists: false })
+      const entry: FileHashEntry = { path: rel, exists: false }
+      cache?.set(rel, entry)
+      entries.push(entry)
       hashParts.push(`${rel}:MISSING`)
       continue
     }
     try {
       const st = statSync(abs)
       if (st.isDirectory()) {
-        entries.push({ path: rel, exists: true, sha256: "DIR" })
+        const entry: FileHashEntry = { path: rel, exists: true, sha256: "DIR" }
+        cache?.set(rel, entry)
+        entries.push(entry)
         hashParts.push(`${rel}:DIR`)
       } else {
         const content = readFileSync(abs)
         const digest = sha256Content(content)
-        entries.push({ path: rel, exists: true, sha256: digest })
+        const entry: FileHashEntry = { path: rel, exists: true, sha256: digest }
+        cache?.set(rel, entry)
+        entries.push(entry)
         hashParts.push(`${rel}:${digest}`)
       }
     } catch {
-      entries.push({ path: rel, exists: false })
+      const entry: FileHashEntry = { path: rel, exists: false }
+      cache?.set(rel, entry)
+      entries.push(entry)
       hashParts.push(`${rel}:UNREADABLE`)
     }
   }

@@ -9,13 +9,12 @@
 import type { RecordsSemanticAuditRecord } from "../records/model.js"
 import type { WorkspaceRecords } from "../records/workspace-records.js"
 import {
-  findSnapshotRequirementNode,
-  projectAudits,
   requirementNodeMatchesCurrent,
   selectSemanticAudit,
   testResultChangedSinceAudit,
 } from "./audit-freshness.js"
 import { combineFileHashes } from "./hash.js"
+import { getRecordsLookupIndex } from "./records-index.js"
 import type { ReqoncileDifference, ReqoncileSrqAudit } from "./reqoncile-types.js"
 import type { FileHashEntry, SrqTestStatus } from "./types.js"
 
@@ -38,6 +37,8 @@ export interface AuditChanges {
   readonly documentation: boolean
   /** A normative reference file of the requirement changed. */
   readonly references: boolean
+  /** A traced workflow section (`WF-*`) of the requirement changed (SRQ-REQ-097). */
+  readonly workflows: boolean
   /** An upstream/chain requirement node (`VIS`, `PRQ`, `EPI`, `UC`) named in the audit changed. */
   readonly chain: boolean
   /** A recorded test result covering this requirement changed since the audit. */
@@ -59,6 +60,8 @@ export interface CurrentArtefactChainState {
   readonly selfHashes: readonly string[]
   /** Normative reference files declared on the target artefact. */
   readonly references: readonly FileHashEntry[]
+  /** Traced workflow sections (`WF-*`) attached to the target artefact (SRQ-REQ-097). */
+  readonly workflows?: readonly { readonly id: string; readonly workflowHash: string }[]
   /** Accepted current hashes for other chain artefacts (`VIS`, `PRQ`, `EPI`, `UC`) connected to the target. */
   readonly chainNodeHashes: ReadonlyMap<string, readonly string[]>
   /** Downstream SRQs in the subtree of this PRQ, epic, or use case. */
@@ -71,6 +74,7 @@ export interface CurrentArtefactChainState {
     readonly tests: readonly FileHashEntry[]
     readonly docs: readonly FileHashEntry[]
     readonly references: readonly FileHashEntry[]
+    readonly workflows?: readonly { readonly id: string; readonly workflowHash: string }[]
     readonly localTestResult?: {
       readonly status: SrqTestStatus
       readonly generatedAt?: string
@@ -84,10 +88,8 @@ export function systemVersionIdsFor(
   systemId: string | undefined,
 ): ReadonlySet<string> | undefined {
   if (!systemId) return undefined
-  const ids = new Set(
-    records.systemVersions.filter((v) => v.system === systemId).map((v) => v.id),
-  )
-  return ids.size > 0 ? ids : undefined
+  const ids = getRecordsLookupIndex(records).versionIdsByProject.get(systemId)
+  return ids && ids.size > 0 ? ids : undefined
 }
 
 /** True when no tracked input to an audit has changed since it ran. */
@@ -98,6 +100,7 @@ export function isFreshChanges(changes: AuditChanges): boolean {
     !changes.tests &&
     !changes.documentation &&
     !changes.references &&
+    !changes.workflows &&
     !changes.chain &&
     !changes.testResults
   )
@@ -204,7 +207,9 @@ export function artefactAuditState(
   current: CurrentArtefactChainState,
 ): RequirementAudit | undefined {
   if (!records?.available) return undefined
-  const audits = projectAudits(records, current.systemId)
+  const index = getRecordsLookupIndex(records)
+  const audits = index.auditsCoveringAnyNode(current.systemId, targetId)
+  if (audits.length === 0) return undefined
   const systemVersionIds = systemVersionIdsFor(records, current.systemId)
   const changesFor = (candidate: RecordsSemanticAuditRecord): AuditChanges =>
     artefactAuditChanges(records, candidate, targetId, current, systemVersionIds)
@@ -250,18 +255,26 @@ function artefactAuditChanges(
   let tests = false
   let documentation = false
   let references = false
+  let workflows = false
   let chain = false
   let testResults = false
 
   const srqById = new Map(current.downstreamSrqs.map((s) => [s.id, s]))
   const fileGroupByPath = new Map<string, "implementation" | "tests" | "documentation" | "references">()
   const fileHashByPath = new Map<string, string | undefined>()
+  const workflowHashById = new Map<string, string>()
 
+  for (const wf of current.workflows ?? []) {
+    workflowHashById.set(wf.id, wf.workflowHash)
+  }
   for (const ref of current.references) {
     fileGroupByPath.set(ref.path, "references")
     fileHashByPath.set(ref.path, ref.sha256)
   }
   for (const srq of current.downstreamSrqs) {
+    for (const wf of srq.workflows ?? []) {
+      workflowHashById.set(wf.id, wf.workflowHash)
+    }
     for (const f of srq.impl) {
       fileGroupByPath.set(f.path, "implementation")
       fileHashByPath.set(f.path, f.sha256)
@@ -296,8 +309,7 @@ function artefactAuditChanges(
     if (downstream) {
       const snapNode =
         report.systemVersionId !== undefined
-          ? findSnapshotRequirementNode(
-              records.systemVersions,
+          ? getRecordsLookupIndex(records).snapshotRequirementNode(
               report.systemVersionId,
               downstream.id,
             )
@@ -315,6 +327,13 @@ function artefactAuditChanges(
       }
       continue
     }
+    if (node.kind === "workflow") {
+      const currentWfHash = workflowHashById.get(node.id)
+      if (currentWfHash !== undefined && currentWfHash !== node.hash) {
+        workflows = true
+      }
+      continue
+    }
     const group = fileGroupByPath.get(node.id)
     if (group && fileHashByPath.get(node.id) !== node.hash) {
       if (group === "implementation") implementation = true
@@ -324,6 +343,17 @@ function artefactAuditChanges(
     }
   }
 
+  for (const [wfId] of workflowHashById) {
+    if (!report.nodes.some((node) => node.kind === "workflow" && node.id === wfId)) {
+      workflows = true
+      break
+    }
+  }
+
+  const index = getRecordsLookupIndex(records)
+  const scopedTestReports = systemVersionIds
+    ? (index.testReportsByProject.get(current.systemId) ?? [])
+    : records.testReports
   const coveredDownstream = current.downstreamSrqs.filter((srq) =>
     report.nodes.some((node) => node.id === srq.id),
   )
@@ -333,7 +363,7 @@ function artefactAuditChanges(
       testResultChangedSinceAudit({
         report,
         srqId: srq.id,
-        testReports: records.testReports,
+        testReports: scopedTestReports,
         systemVersionIds,
         hasLinkedTests: srq.tests.length > 0,
         ...(srq.localTestResult ? { localTestResult: srq.localTestResult } : {}),
@@ -350,8 +380,9 @@ function artefactAuditChanges(
     tests,
     documentation,
     references,
+    workflows,
     chain,
     testResults,
-    implementationAlone: implementation && !requirement && !documentation && !references && !chain,
+    implementationAlone: implementation && !requirement && !documentation && !references && !workflows && !chain,
   }
 }

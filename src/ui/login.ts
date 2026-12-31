@@ -205,7 +205,7 @@ export function renderCockpitLoginPage(options: {
     : '<p id="message" class="lc-field-problem"></p>'
   const body = options.loggedIn
     ? "<p>You are logged in as the developer.</p>"
-    : `<form id="login" class="login-form">
+    : `<form id="login" class="login-form" data-ajax-form="1">
       <div class="lc-field">
         <label class="lc-field-label" for="user">Name</label>
         <input id="user" class="lc-input" name="user" value="${COCKPIT_USER}" autocomplete="username" />
@@ -269,7 +269,14 @@ if (form) {
     const answer = await response.json();
     const message = document.getElementById("message");
     message.textContent = answer.ok ? "You are logged in." : answer.error;
-    if (answer.ok) window.location.href = "/";
+    if (answer.ok) {
+      form.hidden = true;
+      const openLink = document.createElement("a");
+      openLink.className = "lc-button lc-button-primary";
+      openLink.href = "/";
+      openLink.textContent = "Open Reqcoon";
+      message.after(openLink);
+    }
   });
 }
 </script>

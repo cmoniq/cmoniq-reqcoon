@@ -11,6 +11,7 @@ import {
 } from "node:fs"
 import { join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
+import { connectTo } from "@cmoniq/cmoniq-logging"
 
 /**
  * Serialized, coalescing background runner for post-landing audit planning (SRQ-HRN-111).
@@ -181,6 +182,7 @@ export function scheduleLandingAuditJob(input: {
     }
 
     const workerScript = fileURLToPath(new URL("./landing-audits-worker.js", import.meta.url))
+    // connection: outside — a worker of reqcoon itself
     const child = spawn(process.execPath, [workerScript, input.stateDir], {
       detached: true,
       stdio: "ignore",
@@ -193,6 +195,16 @@ export function scheduleLandingAuditJob(input: {
     child.unref()
     return { status: "started", spawned: 1 }
   })
+}
+
+/** Record the test report of one project with the command line of reqcoon itself. */
+function recordTestReport(job: LandingAuditJob, projectId: string, recordsCli: string): void {
+  // connection: outside — the command line of reqcoon itself
+  spawnSync(
+    process.execPath,
+    [recordsCli, "test", "--system", projectId, "--workspace", job.workspaceRoot, "--commit", job.to],
+    { cwd: job.workspaceRoot, stdio: "ignore", timeout: TEST_RECORD_SUBPROCESS_TIMEOUT_MS, killSignal: "SIGKILL" },
+  )
 }
 
 /** Drain queued workspace audit jobs serially until no coalesced range remains. */
@@ -220,27 +232,10 @@ export function drainLandingAuditQueue(stateDir: string): void {
       if (!job) return
       const recordsCli = fileURLToPath(new URL("./records-cli.js", import.meta.url))
       for (const projectId of job.testReportProjects ?? []) {
-        spawnSync(
-          process.execPath,
-          [
-            recordsCli,
-            "test",
-            "--system",
-            projectId,
-            "--workspace",
-            job.workspaceRoot,
-            "--commit",
-            job.to,
-          ],
-          {
-            cwd: job.workspaceRoot,
-            stdio: "ignore",
-            timeout: TEST_RECORD_SUBPROCESS_TIMEOUT_MS,
-            killSignal: "SIGKILL",
-          },
-        )
+        recordTestReport(job, projectId, recordsCli)
       }
       if (job.runAudits !== false) {
+        connectTo("reqoncile", "cli")
         if (job.auditProjects && job.auditProjects.length > 0) {
           for (const projectId of job.auditProjects) {
             spawnSync(

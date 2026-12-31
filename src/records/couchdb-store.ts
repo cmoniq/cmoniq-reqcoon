@@ -121,6 +121,7 @@ export class CouchdbRecordsStore implements RecordsStore {
     this.database = options.database ?? RECORDS_DATABASE_NAME
     this.authorization = `Basic ${Buffer.from(`${options.username}:${options.couchdbPassword}`, "utf8").toString("base64")}`
     this.fetchImpl =
+      // connection: outside — CouchDB
       options.fetchImpl ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init))
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
   }
@@ -137,6 +138,7 @@ export class CouchdbRecordsStore implements RecordsStore {
       init.body = JSON.stringify(body)
     }
     try {
+      // connection: outside — CouchDB
       return await this.fetchImpl(`${this.endpoint}${path}`, init)
     } catch {
       throw new RecordsUnavailableError(`the database at ${this.endpoint} could not be reached`)

@@ -233,3 +233,23 @@ test("the Cockpit without a configured password has no login and keeps working",
     await server.close()
   }
 })
+
+test("in-cockpit auth dialog and /login stay reload-free via AJAX", async () => {
+  const cockpit = await startCockpit()
+  try {
+    const homeHtml = await (await fetch(`${cockpit.url}/`)).text()
+    assert.match(homeHtml, /id="authActionBtn"/)
+    assert.match(homeHtml, /id="authDialog"/)
+    assert.match(homeHtml, /id="authLoginForm" data-ajax-form="1"/)
+    assert.match(homeHtml, /const AUTH_ENABLED = true;/)
+    assert.match(homeHtml, /const AUTH_OPEN_ON_BOOT = false;/)
+    assert.equal(homeHtml.includes("window.location.href ="), false)
+
+    const loginHtml = await (await fetch(`${cockpit.url}/login`)).text()
+    assert.match(loginHtml, /const AUTH_OPEN_ON_BOOT = true;/)
+    assert.match(loginHtml, /history\.replaceState\(null, "", "\/"\)/)
+    assert.equal(loginHtml.includes("window.location.href ="), false)
+  } finally {
+    await cockpit.close()
+  }
+})

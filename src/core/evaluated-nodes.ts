@@ -50,10 +50,14 @@ export interface EvaluatedSrqNode {
   readonly testHash: string
   readonly docHash: string
   readonly referenceHash: string
+  /** Combined hash of workflows (`WF-*`) tracing to this requirement, when any exist (SRQ-REQ-097). */
+  readonly workflowHash?: string
   readonly impl: readonly FileHashEntry[]
   readonly tests: readonly FileHashEntry[]
   readonly docs: readonly FileHashEntry[]
   readonly references: readonly FileHashEntry[]
+  /** Workflow IDs (`WF-<PREFIX>-NN`) tracing to this system requirement (SRQ-REQ-097). */
+  readonly workflows?: readonly string[]
   /** The Layer 2 semantic audit of `reqoncile`, when the workspace is connected to it. */
   readonly semanticAudit?: ReqoncileSrqAudit
   /** Displayed agentic state (`aligned`, `drifted`, `outdated`, or `not-audited`) with last confidence (SRQ-REQ-008). */
@@ -74,6 +78,8 @@ export interface EvaluatedUcNode {
   readonly needs: string
   readonly srqs: readonly EvaluatedSrqNode[]
   readonly references: readonly FileHashEntry[]
+  /** Workflow IDs (`WF-<PREFIX>-NN`) tracing to this use case (SRQ-REQ-097). */
+  readonly workflows?: readonly string[]
   readonly rollup: HealthRollup
   /** The requirement review of this use case — the human one and the agentic one, apart. */
   readonly requirementReview: RequirementReviewView

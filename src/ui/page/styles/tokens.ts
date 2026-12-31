@@ -27,5 +27,6 @@ export const SHARED_STYLES_CSS = `/* SHARED DESIGN SYSTEM START */\n${[
   readShared("core.css"),
   readShared("components.css"),
   readShared("reqcoon.css"),
+  readShared("cmoniq-map.css"),
   readShared("lockups.css"),
 ].join("\n")}\n/* SHARED DESIGN SYSTEM END */\n`

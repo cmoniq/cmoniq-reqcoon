@@ -64,7 +64,10 @@ export function pageMarkup(
   ohpAvailable: boolean,
   zones: Readonly<Record<string, string>> = {},
   initialSystemLabel = "—",
+  auth?: { readonly enabled?: boolean; readonly loggedIn?: boolean },
 ): string {
+  const authEnabled = Boolean(auth?.enabled)
+  const authLoggedIn = Boolean(auth?.loggedIn)
   return `${LC_ICON_SPRITE}
 ${buildBrandLockupsTemplatesHtml()}
 <div class="app-shell">
@@ -96,6 +99,8 @@ ${buildBrandLockupsTemplatesHtml()}
 
       <div class="top-zone top-zone-right">
         <div id="extSwitchBar" class="ext-bar" role="group" aria-label="Connected extensions" hidden></div>
+        <button id="systemMapToggleBtn" class="lc-button lc-button-small" type="button" aria-pressed="false" aria-controls="systemMapPanel"${liveMode ? "" : " hidden"}>System Map</button>
+        ${authEnabled ? `<button id="authActionBtn" class="lc-button lc-button-small lc-pane-hide" type="button">${authLoggedIn ? "Sign out" : "Sign in"}</button>` : ""}
         <a id="openFullBtn" class="lc-button lc-button-small lc-pane-only" target="_blank" rel="noopener noreferrer">Open full</a>
         <button id="themeToggleBtn" class="lc-theme-toggle theme-toggle" type="button" role="switch" aria-checked="true" aria-label="Toggle dark mode" title="Switch between Light and Dark theme">
           <svg class="lc-theme-ico lc-ico-sun theme-ico theme-ico-sun" viewBox="0 0 18 18" width="14" height="14" aria-hidden="true"><circle cx="9" cy="9" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 1.8v2M9 14.2v2M1.8 9h2M14.2 9h2M3.9 3.9l1.4 1.4M12.7 12.7l1.4 1.4M14.1 3.9l-1.4 1.4M5.3 12.7l-1.4 1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
@@ -111,6 +116,19 @@ ${buildBrandLockupsTemplatesHtml()}
         <span class="lc-loading-icon" aria-hidden="true"></span>
         <span class="lc-loading-label" id="stageLoadingLabel">Re-scanning workspace files…</span>
       </div>
+      <section id="systemMapPanel" class="system-map-panel" aria-label="Shared System Map" hidden>
+        <header class="lc-panel-head system-map-head">
+          <div class="system-map-head-left">
+            <h2 class="drawer-title">System Map</h2>
+            <span id="systemMapMeta" class="lc-small-print muted"></span>
+          </div>
+          <div class="system-map-head-actions">
+            <button id="systemMapRefreshBtn" class="lc-button lc-button-small" type="button">Refresh</button>
+            <button id="systemMapBackBtn" class="lc-button lc-button-small" type="button">Topology</button>
+          </div>
+        </header>
+        <div id="systemMapMount" class="system-map-mount"></div>
+      </section>
       ${zoneOpen("graph", zones)}<div id="graphViewport" class="lc-drafting-grid graph-viewport">
         <svg id="chainSvg" role="group" aria-label="Requirement topology"></svg>
         <div id="canvasWorldHeader" class="canvas-world-header" hidden>
@@ -241,6 +259,30 @@ ${buildInfoGalleryHtml()}
     <span class="lc-small-print muted"><kbd class="lc-kbd">↑↓</kbd> select · <kbd class="lc-kbd">↵</kbd> run · <kbd class="lc-kbd">Esc</kbd> close</span>
   </div>
 </dialog>
+
+${authEnabled ? `<dialog id="authDialog" class="lc-dialog" aria-labelledby="authDialogTitle">
+  <form id="authLoginForm" data-ajax-form="1">
+    <header class="lc-info-dialog-head">
+      <h2 id="authDialogTitle" class="lc-info-dialog-title">Log in</h2>
+      <button id="authDialogClose" class="lc-icon-button is-quiet" type="button" aria-label="Close sign in dialog">✕</button>
+    </header>
+    <div class="lc-dialog-body">
+      <div class="lc-field">
+        <label class="lc-field-label" for="authUserInput">Name</label>
+        <input id="authUserInput" class="lc-input" name="user" value="developer" autocomplete="username" />
+      </div>
+      <div class="lc-field">
+        <label class="lc-field-label" for="authPasswordInput">Password</label>
+        <input id="authPasswordInput" class="lc-input" name="password" type="password" autocomplete="current-password" />
+      </div>
+      <p id="authDialogMessage" class="lc-field-problem" role="alert"></p>
+    </div>
+    <div class="lc-dialog-foot">
+      <button id="authDialogCancel" class="lc-button" type="button">Cancel</button>
+      <button class="lc-button lc-button-primary" type="submit">Log in</button>
+    </div>
+  </form>
+</dialog>` : ""}
 
 <div id="toast" class="lc-toast toast" role="status" aria-live="polite" hidden></div>
 

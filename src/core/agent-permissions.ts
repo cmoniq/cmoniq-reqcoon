@@ -5,11 +5,13 @@
  * of the settings of the agent reads them from the tool that needs them and not from the
  * personal file of the developer.
  */
+import { resolve } from "node:path"
 import {
   cmoniqToolsPath,
   readCmoniqToolsRegistry,
   upsertCmoniqToolEntry,
   type AgentPermissions,
+  type CmoniqIdeHook,
   type CmoniqMcpServer,
   type CmoniqPushFunction,
 } from "@cmoniq/cmoniq-config"
@@ -19,6 +21,20 @@ export const REQCOON_TOOL = "reqcoon"
 
 /** The npm package name of reqcoon. */
 export const REQCOON_PACKAGE = "@cmoniq/cmoniq-reqcoon"
+
+const REQCOON_HOOK_FACTORY = "createDefaultReqcoonSessionTool"
+const REQCOON_HOOK_MODULE_REL = "../dist/src/guidance/reqcoon-session-tool.js"
+
+/** Default IDE hook declaration for Reqcoon's live guidance contributor. */
+export function reqcoonIdeHooks(deckFolder: string): readonly CmoniqIdeHook[] {
+  return [
+    {
+      id: REQCOON_TOOL,
+      entry: resolve(deckFolder, REQCOON_HOOK_MODULE_REL),
+      create: REQCOON_HOOK_FACTORY,
+    },
+  ]
+}
 
 /** The permissions an agent needs to use reqcoon: the tools of its MCP server. */
 export const REQCOON_AGENT_PERMISSIONS: AgentPermissions = [
@@ -85,12 +101,17 @@ export function registerReqcoon(
   pushFunction?: CmoniqPushFunction,
 ): boolean {
   const existing = readCmoniqToolsRegistry(registryPath).tools[REQCOON_TOOL]
+  const ideHooks =
+    Array.isArray(existing?.ideHooks) && existing.ideHooks.length > 0
+      ? existing.ideHooks
+      : reqcoonIdeHooks(deckFolder)
   if (
     existing !== undefined &&
     existing.package === REQCOON_PACKAGE &&
     existing.rizzdeck === deckFolder &&
     namesAgentPermissions(existing.agentPermissions) &&
     JSON.stringify(existing.mcpServer) === JSON.stringify(REQCOON_MCP_SERVER) &&
+    JSON.stringify(existing.ideHooks) === JSON.stringify(ideHooks) &&
     (pushFunction === undefined || JSON.stringify(existing.pushFunction) === JSON.stringify(pushFunction))
   ) {
     return false
@@ -102,6 +123,7 @@ export function registerReqcoon(
     rizzdeck: deckFolder,
     agentPermissions: REQCOON_AGENT_PERMISSIONS,
     mcpServer: REQCOON_MCP_SERVER,
+    ideHooks,
     ...(pushFunction === undefined ? {} : { pushFunction }),
   })
   return true

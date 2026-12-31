@@ -24,12 +24,15 @@ import {
   type ChangeStartResult,
   type LinkedArtefactsBundle,
   type LinkedFilePresence,
+  type LinkedWorkflowRef,
 } from "./change-start-signals.js"
 import { discoverWorkspaceManifests, loadSystemManifest } from "./manifest.js"
 import { ontologyWarning } from "./ontology.js"
 import { evaluateWorkspace } from "./report.js"
 import { filterSystems } from "./search.js"
 import type { FileHashEntry, SystemManifest } from "./types.js"
+import { createWorkflowMapContext, matchChangedPathsToMapWorkflows } from "./workflow-map.js"
+import { resolveDesignDocForWorkflow } from "./workflows.js"
 
 export {
   detectGitChangedPaths,
@@ -39,6 +42,7 @@ export {
   type ChangeStartResult,
   type LinkedArtefactsBundle,
   type LinkedFilePresence,
+  type LinkedWorkflowRef,
 } from "./change-start-signals.js"
 
 /**
@@ -64,6 +68,7 @@ export function lookupChangeStart(
     undefined,
     options.rattorneyOngoing,
     options.records,
+    options.connectionData ? { connectionData: options.connectionData } : undefined,
   )
   const systems = filterSystems(report, options.project, options.allowProjects)
   const visibleProjectIds = new Set(systems.map((s) => s.id))
@@ -71,17 +76,32 @@ export function lookupChangeStart(
   const rattorneySignals = collectRattorneySignals(options.rattorneyOngoing, visibleProjectIds)
   const changedPaths = [...new Set([...explicitPaths, ...gitPaths, ...rattorneySignals.paths])].sort()
 
+  const hasMapConnectedWorkflows = systems.some((sys) =>
+    (sys.workflows ?? []).some((wf) => wf.connections.length > 0),
+  )
+  const mapSourceHits =
+    changedPaths.length > 0 && hasMapConnectedWorkflows
+      ? matchChangedPathsToMapWorkflows(
+          workspaceRoot,
+          systems,
+          changedPaths,
+          createWorkflowMapContext(options.connectionData),
+        )
+      : new Map()
+
   const affected: AffectedRequirementEntry[] = []
   const allImpl = new Map<string, LinkedFilePresence>()
   const allTests = new Map<string, LinkedFilePresence>()
   const allDocs = new Map<string, LinkedFilePresence>()
   const allRefs = new Map<string, FileHashEntry>()
+  const allWorkflows = new Map<string, LinkedWorkflowRef>()
 
   const mergeBundle = (bundle: LinkedArtefactsBundle): void => {
     for (const f of bundle.impl) allImpl.set(f.path, f)
     for (const f of bundle.tests) allTests.set(f.path, f)
     for (const f of bundle.docs) allDocs.set(f.path, f)
     for (const f of bundle.references) allRefs.set(f.path, f)
+    for (const w of bundle.workflows) allWorkflows.set(w.id, w)
   }
 
   for (const sys of systems) {
@@ -193,6 +213,38 @@ export function lookupChangeStart(
       }
     }
 
+    // 7. Direct hits on Workflows (WORKFLOWS.md, Proof tests, sibling DESIGN.md for ui, cmoniq-map src, --id WF-*, --query).
+    for (const wf of sys.workflows ?? []) {
+      const wfReasons: string[] = []
+      const upper = wf.id.toUpperCase()
+      if (explicitIdSet.has(upper)) wfReasons.push(`workflow-id:${wf.id}`)
+      for (const hit of pathHitsFor(wf.file)) wfReasons.push(`workflow:${wf.id}:${hit}`)
+      for (const proof of wf.proofs) {
+        for (const hit of pathHitsFor(proof.path)) wfReasons.push(`workflow-proof:${wf.id}:${hit}`)
+      }
+      if (wf.kind === "ui") {
+        const designRef = resolveDesignDocForWorkflow(sys.rootDir, wf.file, manifest?.paths.design)
+        for (const hit of pathHitsFor(designRef.relPath)) wfReasons.push(`workflow-design:${wf.id}:${hit}`)
+      }
+      const mapHits = mapSourceHits.get(`${sys.id}:${wf.id}`) ?? []
+      for (const mh of mapHits) wfReasons.push(`workflow:${wf.id}:${mh.reason}`)
+      if (tokens.length > 0) {
+        const connText = wf.connections.map((c) => `${c.from} ${c.to} ${c.type}`).join(" ")
+        const hay = `${wf.id} ${wf.kind} ${wf.title} ${wf.actorSurfaces} ${wf.trigger} ${wf.file} ${connText} ${wf.mapView ?? ""}`
+        if (matchesTokens(hay, tokens)) wfReasons.push(`workflow-query:${wf.id}:${options.query}`)
+      }
+      if (wfReasons.length === 0) continue
+      for (const reqId of wf.tracesTo) {
+        for (const reason of wfReasons) {
+          if (reqId.startsWith("SRQ-")) addMatchReason(srqReasons, reqId, reason)
+          else if (reqId.startsWith("UC-")) addMatchReason(ucReasons, reqId, reason)
+          else if (reqId.startsWith("EPI-")) addMatchReason(epiReasons, reqId, reason)
+          else if (reqId.startsWith("PRQ-")) addMatchReason(prqReasons, reqId, reason)
+          else if (reqId.startsWith("VIS-")) addMatchReason(visReasons, reqId, reason)
+        }
+      }
+    }
+
     const reasons = { srqReasons, ucReasons, epiReasons, prqReasons, visReasons }
     propagateChainReasons(sys, epics, ucs, reasons)
     emitAffectedEntries({ report, sys, manifest, epics, ucs, reasons, affected, mergeBundle })
@@ -220,6 +272,7 @@ export function lookupChangeStart(
       tests: [...allTests.values()].sort((a, b) => a.path.localeCompare(b.path)),
       docs: [...allDocs.values()].sort((a, b) => a.path.localeCompare(b.path)),
       references: [...allRefs.values()].sort((a, b) => a.path.localeCompare(b.path)),
+      workflows: [...allWorkflows.values()].sort((a, b) => a.id.localeCompare(b.id)),
     },
   }
 }

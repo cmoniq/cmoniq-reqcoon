@@ -198,7 +198,7 @@ not the endpoint of the database.
 ## 7. What the rights do not protect against
 
 **The rights are no protection against somebody who controls the account of Simon, or who
-has root access to the board.** They are a boundary between the clients of the service and
+has root access to the server host.** They are a boundary between the clients of the service and
 nothing more. This page must never claim the opposite.
 
 They are also no protection against:

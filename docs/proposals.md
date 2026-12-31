@@ -48,7 +48,7 @@ are not a state of the proposal and nothing is stored for them: the staleness is
 
 ## 4. While the service is away
 
-The service of the records may be unreachable — the board is down, the network is gone. The
+The service of the records may be unreachable — the remote server is down, the network is gone. The
 developer still decides:
 
 - the proposals of the **local snapshot** are shown, and the decision **waits in the

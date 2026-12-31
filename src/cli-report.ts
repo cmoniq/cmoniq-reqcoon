@@ -1,5 +1,6 @@
 import { readFlag } from "./cli-args.js"
 import { discoverWorkspaceManifests, loadSystemManifest } from "./core/manifest.js"
+import { MAPPED_DEPENDENCY_KIND } from "./core/map-connections.js"
 import { loadRattorneyOngoing } from "./core/rattorney-bridge.js"
 import { evaluateWorkspace } from "./core/report.js"
 import { rollupDocumentedStateLine, rollupReviewLines, rollupTestResultLine } from "./core/rollup-lines.js"
@@ -153,12 +154,39 @@ export async function runReportCommand(
           `${sys.versionBindings.releaseNotes.length} release note(s)`,
       )
     }
+    const mapConns = sys.mapConnections
+    if (mapConns) {
+      for (const conn of mapConns.connections) {
+        const srqSuffix = conn.srqs?.length ? ` (via ${conn.srqs.join(", ")})` : ""
+        const recSuffix = conn.recommended ? " [recommended]" : ""
+        printResult(`    map ${conn.from} -> ${conn.to} (${conn.type}) [${conn.place}]${recSuffix}${srqSuffix}`)
+      }
+      for (const lib of mapConns.libraries) {
+        const srqSuffix = lib.srqs?.length ? ` (via ${lib.srqs.join(", ")})` : ""
+        printResult(`    lib ${lib.role} ${lib.id} [${lib.place}]${srqSuffix}`)
+      }
+      for (const item of mapConns.notCheckable) {
+        printResult(
+          `    [not-checkable] mapped ${item.target}${item.srq ? ` (via ${item.srq})` : ""}: ${item.reason} -> ${item.wayOut}`,
+        )
+      }
+    }
     for (const dep of sys.dependencies) {
+      if (dep.kind === MAPPED_DEPENDENCY_KIND) continue
       printResult(`    -> ${dep.kind} ${dep.target}${dep.srq ? ` (via ${dep.srq})` : ""}`)
+    }
+    if (sys.workflows?.length) {
+      const valid = sys.workflows.filter((w) => w.valid).length
+      const kinds = [...new Set(sys.workflows.map((w) => w.kind))].sort().join(", ")
+      printResult(`    workflows: ${valid}/${sys.workflows.length} valid (${kinds})`)
     }
     const incidents = sys.findings.filter((f) => f.severity === "incident")
     for (const inc of incidents) {
       printResult(`    [INCIDENT] ${inc.message}`)
+    }
+    const mapFindings = sys.findings.filter((f) => f.kind === "unconfirmed-mapped-dependency")
+    for (const finding of mapFindings) {
+      printResult(`    [FINDING] ${finding.message}`)
     }
   }
   return 0

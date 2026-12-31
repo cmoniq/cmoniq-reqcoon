@@ -35,6 +35,11 @@ export interface AlignmentFinding {
     | "missing-project"
     | "untracked-incomplete-srq"
     | "shadowed-ontology-term"
+    | "workflow-contract"
+    | "unknown-workflow-trace"
+    | "unknown-workflow-connection"
+    | "unknown-workflow-map-view"
+    | "unconfirmed-mapped-dependency"
   readonly nodeId?: string
   readonly path?: string
   readonly message: string

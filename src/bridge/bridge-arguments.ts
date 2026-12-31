@@ -23,8 +23,8 @@ export const GAP_FILTERS = [
   "review-outdated",
 ] as const satisfies readonly GapFilter[]
 
-/** The kinds of file that a requirement can claim. */
-export const FILE_KINDS = ["implementation", "test", "document", "reference"] as const
+/** The kinds of file or attached artefact that a requirement can claim. */
+export const FILE_KINDS = ["implementation", "test", "document", "reference", "workflow"] as const
 
 /** The kinds of file that the show answer may name, with the kind that shows every file. */
 export const FILE_KINDS_WITH_ALL = ["all", ...FILE_KINDS] as const

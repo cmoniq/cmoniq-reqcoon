@@ -1,6 +1,6 @@
 import type { RecordsSemanticAuditRecord, RecordsSnapshotNode } from "../records/model.js"
 import type { RecordsHumanAlignmentReviewRecord } from "../records/review-model.js"
-import { allSemanticAudits, type WorkspaceRecords } from "../records/workspace-records.js"
+import { type WorkspaceRecords } from "../records/workspace-records.js"
 import {
   auditHashes,
   coversNode,
@@ -11,12 +11,11 @@ import {
   type RequirementAudit,
 } from "./artefact-audit-state.js"
 import {
-  findSnapshotRequirementNode,
-  projectAudits,
   requirementNodeMatchesCurrent,
   selectSemanticAudit,
   testResultChangedSinceAudit,
 } from "./audit-freshness.js"
+import { getRecordsLookupIndex } from "./records-index.js"
 import type { FileHashEntry, HumanReviewRecord, HumanReviewStatus, SrqTestStatus } from "./types.js"
 
 export {
@@ -49,6 +48,8 @@ interface CurrentRequirementFiles {
   readonly docs: readonly FileHashEntry[]
   /** The normative reference files and their hashes. */
   readonly references?: readonly FileHashEntry[]
+  /** Traced workflow sections (`WF-*`) and their per-section hashes (SRQ-REQ-097). */
+  readonly workflows?: readonly { readonly id: string; readonly workflowHash: string }[]
   /**
    * Accepted current hashes for upstream chain nodes (`VIS`, `PRQ`, `EPI`, `UC`) linked
    * above this requirement. Editing any audited upstream chain node invalidates the audit,
@@ -82,7 +83,8 @@ export function humanAlignmentReviewState(
   project?: string,
 ): HumanAlignmentReviewState {
   if (!records?.available) return { status: "unavailable" }
-  const record = newestReview(records.alignmentReviews, srqId, project)
+  const index = getRecordsLookupIndex(records)
+  const record = newestReview(index.alignmentReviewsBySrq.get(srqId) ?? [], srqId, project)
   if (!record) return { status: "unreviewed" }
   const review: HumanReviewRecord = {
     srq: record.srq,
@@ -114,21 +116,24 @@ export function auditState(
   project?: string,
 ): RequirementAudit | undefined {
   if (!records?.available) return undefined
+  const index = getRecordsLookupIndex(records)
   const effectiveProject = project ?? current.systemId
-  const audits =
-    effectiveProject !== undefined
-      ? projectAudits(records, effectiveProject, new Set([srqId]))
-      : allSemanticAudits(records)
+  const audits = index.auditsCoveringSrq(effectiveProject, srqId)
+  if (audits.length === 0) return undefined
   const systemVersionIds = systemVersionIdsFor(records, effectiveProject)
+  const scopedTestReports =
+    effectiveProject !== undefined && systemVersionIds
+      ? (index.testReportsByProject.get(effectiveProject) ?? [])
+      : records.testReports
   const changesFor = (candidate: RecordsSemanticAuditRecord): AuditChanges => {
     const candidateSnapshot =
       candidate.systemVersionId !== undefined
-        ? findSnapshotRequirementNode(records.systemVersions, candidate.systemVersionId, srqId)
+        ? index.snapshotRequirementNode(candidate.systemVersionId, srqId)
         : undefined
     const testChanged = testResultChangedSinceAudit({
       report: candidate,
       srqId,
-      testReports: records.testReports,
+      testReports: scopedTestReports,
       systemVersionIds,
       hasLinkedTests: current.tests.length > 0,
       ...(current.localTestResult ? { localTestResult: current.localTestResult } : {}),
@@ -212,13 +217,20 @@ function auditChanges(
     hashOf.set(entry.path, entry.sha256)
   }
 
+  const workflowHashById = new Map<string, string>()
+  for (const wf of current.workflows ?? []) {
+    workflowHashById.set(wf.id, wf.workflowHash)
+  }
+
   let requirement = false
   let implementation = false
   let tests = false
   let documentation = false
   let references = false
+  let workflows = false
   let chain = false
   const named = new Set<string>()
+  const namedWorkflows = new Set<string>()
 
   for (const node of report.nodes) {
     if (node.id === srqId && node.kind === "requirement") {
@@ -240,6 +252,14 @@ function auditChanges(
       if (!upstreamHashes.includes(node.hash)) chain = true
       continue
     }
+    if (node.kind === "workflow") {
+      const currentWfHash = workflowHashById.get(node.id)
+      if (currentWfHash !== undefined) {
+        namedWorkflows.add(node.id)
+        if (currentWfHash !== node.hash) workflows = true
+      }
+      continue
+    }
     if (node.kind === "requirement") continue
     const group = groupOf.get(node.id)
     if (!group) continue
@@ -259,14 +279,22 @@ function auditChanges(
     else documentation = true
   }
 
+  for (const [wfId] of workflowHashById) {
+    if (!namedWorkflows.has(wfId)) {
+      workflows = true
+      break
+    }
+  }
+
   return {
     requirement,
     implementation,
     tests,
     documentation,
     references,
+    workflows,
     chain,
     testResults,
-    implementationAlone: implementation && !requirement && !documentation && !references && !chain,
+    implementationAlone: implementation && !requirement && !documentation && !references && !workflows && !chain,
   }
 }

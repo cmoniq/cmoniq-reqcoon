@@ -2,14 +2,14 @@ import type { RecordCollection } from "./offline/outbox.js"
 import { optionalLogger } from "../logging/logger.js"
 import { traceHeaders } from "../logging/trace.js"
 
-/** A record returned by or written to the board's Reqcoon HTTP service (D61). */
+/** A record returned by or written to the remote Reqcoon HTTP service (D61). */
 export interface RemoteRecord<T = unknown> {
   readonly id: string
   readonly rev?: string
   readonly value: T
 }
 
-/** Raised when the board's Reqcoon service cannot be reached or returns 5xx. */
+/** Raised when the remote Reqcoon service cannot be reached or returns 5xx. */
 export class StoreUnavailableError extends Error {
   constructor(message: string) {
     super(message)
@@ -17,7 +17,7 @@ export class StoreUnavailableError extends Error {
   }
 }
 
-/** Raised when a guarded mutable write (`If-Match`) conflicts with the board's current revision. */
+/** Raised when a guarded mutable write (`If-Match`) conflicts with the remote server's current revision. */
 export class ConflictError extends Error {
   constructor(
     message: string,
@@ -35,7 +35,7 @@ export interface RemoteReqcoonStoreOptions {
 }
 
 /**
- * HTTP client for the board's D61 Reqcoon record service.
+ * HTTP client for the remote D61 Reqcoon record service.
  *
  * Protocol:
  * - `GET /healthz`
@@ -71,6 +71,7 @@ export class RemoteReqcoonStore {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), this.timeoutMs)
     try {
+      // connection: outside — the service of reqcoon itself
       const response = await fetch(`${this.baseUrl}${path}`, {
         ...init,
         signal: controller.signal,
@@ -83,12 +84,12 @@ export class RemoteReqcoonStore {
         const failure = new StoreUnavailableError(`Reqcoon service returned ${response.status} on ${path}`)
         boundary?.end("failed", {
           level: "ERROR",
-          message: `the board answered the call ${path} with ${response.status}`,
+          message: `the remote service answered the call ${path} with ${response.status}`,
           err: failure,
         })
         throw failure
       }
-      boundary?.end("answered", { message: `the board answered the call ${path}` })
+      boundary?.end("answered", { message: `the remote service answered the call ${path}` })
       return response
     } catch (err) {
       if (err instanceof StoreUnavailableError || err instanceof ConflictError) throw err
@@ -97,7 +98,7 @@ export class RemoteReqcoonStore {
       )
       boundary?.end("failed", {
         level: "ERROR",
-        message: `the board could not be reached for the call ${path}`,
+        message: `the remote service could not be reached for the call ${path}`,
         err: failure,
       })
       throw failure

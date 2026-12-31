@@ -1,8 +1,11 @@
+import { existsSync } from "node:fs"
+import { dirname, join, resolve } from "node:path"
 import { resolveCommitSha, GitReadError } from "../records/git.js"
 import type { RecordsSystemCommit, RecordsSystemVersionRecord } from "../records/model.js"
 import { formatVersionConfigurationName } from "../records/version-view.js"
-import { allSemanticAudits, type WorkspaceRecords } from "../records/workspace-records.js"
+import type { WorkspaceRecords } from "../records/workspace-records.js"
 import type { JudgedRelease } from "./functional-test-types.js"
+import { getRecordsLookupIndex } from "./records-index.js"
 
 export {
   buildSystemVersionBindings,
@@ -92,16 +95,7 @@ function versionSortRank(
   version: RecordsSystemVersionRecord,
 ): readonly [number, string] {
   if (version.committedAt) return [1, version.committedAt]
-  let newest = ""
-  for (const audit of allSemanticAudits(records)) {
-    if (audit.systemVersionId === version.id && audit.auditedAt > newest) newest = audit.auditedAt
-  }
-  for (const report of records.testReports) {
-    if (report.systemVersionId === version.id && report.ranAt > newest) newest = report.ranAt
-  }
-  for (const notes of records.releaseNotes) {
-    if (notes.systemVersionId === version.id && notes.writtenAt > newest) newest = notes.writtenAt
-  }
+  const newest = getRecordsLookupIndex(records).latestTimestampByVersion.get(version.id) ?? ""
   return [0, newest]
 }
 
@@ -122,7 +116,7 @@ export function availableSystemVersions(
   systemId: string,
 ): readonly SystemVersionOption[] {
   if (!records?.available) return []
-  const versions = records.systemVersions.filter((version) => version.system === systemId)
+  const versions = getRecordsLookupIndex(records).versionsByProject.get(systemId) ?? []
   if (versions.length === 0) return []
   return [...versions]
     .sort((left, right) => {
@@ -152,9 +146,10 @@ export function resolveSystemVersionRecord(
   systemId: string,
   selector?: string,
   checkoutRoot?: string,
+  checkoutHeadCache?: Map<string, string | undefined>,
 ): RecordsSystemVersionRecord | undefined {
   if (!records?.available) return undefined
-  const versions = records.systemVersions.filter((version) => version.system === systemId)
+  const versions = getRecordsLookupIndex(records).versionsByProject.get(systemId) ?? []
   if (versions.length === 0) return undefined
   if (selector !== undefined) {
     const trimmed = selector.trim()
@@ -167,7 +162,32 @@ export function resolveSystemVersionRecord(
         formatVersionConfigurationName(version) === trimmed,
     )
   }
-  return versionOfCheckout(versions, checkoutRoot) ?? latestSystemVersion(records, versions)
+  return versionOfCheckout(versions, checkoutRoot, checkoutHeadCache) ?? latestSystemVersion(records, versions)
+}
+
+/** Project one already-resolved `system-version` record into a `SystemVersionView`. */
+export function systemVersionViewFromRecord(
+  version: RecordsSystemVersionRecord | undefined,
+  checkoutRoot?: string,
+  checkoutHeadCache?: Map<string, string | undefined>,
+): SystemVersionView | undefined {
+  if (!version) return undefined
+  const nodes = version.snapshot?.nodes ?? []
+  const head = resolveCheckoutHead(checkoutRoot, checkoutHeadCache)
+  const matchesCheckout =
+    head !== undefined ? version.commits.some((commit) => commit.commit === head) : undefined
+  return {
+    id: version.id,
+    ...(version.name ? { name: version.name } : {}),
+    ...(version.releaseTag ? { releaseTag: version.releaseTag } : {}),
+    ...(version.packageName ? { packageName: version.packageName } : {}),
+    ...(version.packageVersion ? { packageVersion: version.packageVersion } : {}),
+    configurationName: formatVersionConfigurationName(version),
+    ...(version.committedAt ? { committedAt: version.committedAt } : {}),
+    commits: version.commits,
+    requirementCount: nodes.filter((node) => node.kind === "requirement").length,
+    ...(matchesCheckout !== undefined ? { matchesCheckout } : {}),
+  }
 }
 
 /**
@@ -183,21 +203,7 @@ export function systemVersionFor(
   selectedVersion?: string,
 ): SystemVersionView | undefined {
   const version = resolveSystemVersionRecord(records, systemId, selectedVersion, checkoutRoot)
-  if (!version) return undefined
-  const nodes = version.snapshot?.nodes ?? []
-  const matchesCheckout = checkoutMatches(version, checkoutRoot)
-  return {
-    id: version.id,
-    ...(version.name ? { name: version.name } : {}),
-    ...(version.releaseTag ? { releaseTag: version.releaseTag } : {}),
-    ...(version.packageName ? { packageName: version.packageName } : {}),
-    ...(version.packageVersion ? { packageVersion: version.packageVersion } : {}),
-    configurationName: formatVersionConfigurationName(version),
-    ...(version.committedAt ? { committedAt: version.committedAt } : {}),
-    commits: version.commits,
-    requirementCount: nodes.filter((node) => node.kind === "requirement").length,
-    ...(matchesCheckout !== undefined ? { matchesCheckout } : {}),
-  }
+  return systemVersionViewFromRecord(version, checkoutRoot)
 }
 
 /** Build the workspace-level configuration label across all displayed systems (SRQ-REQ-038). */
@@ -220,36 +226,48 @@ export function formatWorkspaceVersionConfigurationName(
   return labels.length > 0 ? labels.join(" + ") : undefined
 }
 
+function findNearestGitMarkerDir(startDir: string): string | null {
+  let current = resolve(startDir)
+  for (;;) {
+    if (existsSync(join(current, ".git"))) return current
+    const parent = dirname(current)
+    if (parent === current) return null
+    current = parent
+  }
+}
+
+/** Resolve git HEAD once per git worktree within a single evaluation pass. */
+function resolveCheckoutHead(
+  checkoutRoot?: string,
+  checkoutHeadCache?: Map<string, string | undefined>,
+): string | undefined {
+  if (!checkoutRoot) return undefined
+  if (!existsSync(checkoutRoot)) return undefined
+  const cacheKey = findNearestGitMarkerDir(checkoutRoot) ?? resolve(checkoutRoot)
+  if (checkoutHeadCache?.has(cacheKey)) {
+    return checkoutHeadCache.get(cacheKey)
+  }
+  let head: string | undefined
+  try {
+    head = resolveCommitSha(checkoutRoot, "HEAD")
+  } catch (error) {
+    if (error instanceof GitReadError) head = undefined
+    else throw error
+  }
+  checkoutHeadCache?.set(cacheKey, head)
+  return head
+}
+
 /** The version of the list that speaks about the checkout. */
 function versionOfCheckout(
   versions: readonly RecordsSystemVersionRecord[],
   checkoutRoot?: string,
+  checkoutHeadCache?: Map<string, string | undefined>,
 ): RecordsSystemVersionRecord | undefined {
-  if (!checkoutRoot) return undefined
+  const head = resolveCheckoutHead(checkoutRoot, checkoutHeadCache)
+  if (!head) return undefined
   for (const version of versions) {
-    if (checkoutMatches(version, checkoutRoot) === true) return version
+    if (version.commits.some((commit) => commit.commit === head)) return version
   }
   return undefined
-}
-
-/**
- * Whether the version speaks about the checkout.
- *
- * The version names the commits of its repositories. The checkout is at one of them
- * when the HEAD of the checkout is one of the commits of the version. A checkout that
- * is not a repository has no answer, and the answer is then unknown.
- */
-function checkoutMatches(
-  version: RecordsSystemVersionRecord,
-  checkoutRoot?: string,
-): boolean | undefined {
-  if (!checkoutRoot) return undefined
-  let head: string
-  try {
-    head = resolveCommitSha(checkoutRoot, "HEAD")
-  } catch (error) {
-    if (error instanceof GitReadError) return undefined
-    throw error
-  }
-  return version.commits.some((commit) => commit.commit === head)
 }

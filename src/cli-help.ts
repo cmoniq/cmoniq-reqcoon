@@ -17,6 +17,7 @@ Usage:
   reqcoon version
   reqcoon report  [--root <dir>] [--project <id>] [--system-version <id|name>] [--json]
   reqcoon ontology [<term or SRQ> | --check] [--root <dir>] [--json]
+  reqcoon workflows [--root <dir>] [--project <id>] [--kind <ui|agent|dev|ops|cli|...>] [--check] [--map-layer] [--json]
   reqcoon search  [--root <dir>] [--project <id>] [--path <file>] [--kind <VIS|PRQ|UC|SRQ>] [--limit <n>] [--json] [<query...>]
   reqcoon impact  [--root <dir>] [--project <id>] [--path <file> ...] [--base <ref>] [--id <ID> ...] [--query <text>] [--no-git] [--json]
   reqcoon show    <ID...> [--root <dir>] [--project <id>] [--chain | --tree] [--tests] [--hashes-only] [--json]

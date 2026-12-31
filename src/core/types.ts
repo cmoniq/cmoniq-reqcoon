@@ -80,5 +80,27 @@ export type {
 /** The report of a project and of a workspace. */
 export type { ReverseImplRow, SystemAlignmentReport, WorkspaceAlignmentReport } from "./report-types.js"
 
+/** Multi-kind anticipated workflow specifications (`WORKFLOWS.md`, SRQ-REQ-097). */
+export type {
+  EvaluatedWorkflowConnection,
+  EvaluatedWorkflowNode,
+  GeneralWorkflowStepRow,
+  KnownWorkflowKind,
+  ParsedWorkflowSection,
+  UiWorkflowStepRow,
+  WorkflowConnectionRef,
+  WorkflowProofEntry,
+  WorkflowStepRow,
+} from "./workflow-types.js"
+
+/** Map-derived project connections and uncheckable mapped dependencies (SRQ-REQ-007, SRQ-REQ-096). */
+export type {
+  NotCheckableMappedDependency,
+  ProjectMapConnection,
+  ProjectMapConnectionsReport,
+  ProjectMapLibrary,
+  ResolvedWorkspaceConnectionMap,
+} from "./map-connections.js"
+
 /** The documented state of a requirement and the review of a human. */
 export type { AlignmentState, HumanReviewRecord, HumanReviewStatus, RequirementDocState } from "./review-types.js"

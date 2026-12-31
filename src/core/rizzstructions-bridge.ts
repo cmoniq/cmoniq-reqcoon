@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, isAbsolute, join, relative, resolve } from "node:path"
+import { connectFrom } from "@cmoniq/cmoniq-logging"
 import { loadWorkspaceRizzstructionsConfig } from "./manifest.js"
 import type {
   DomainInstructionSetReport,
@@ -224,6 +225,7 @@ function readInstructionSet(
 
   let registry: RegistryFile
   try {
+    connectFrom("rizzstructions", "file")
     registry = JSON.parse(readFileSync(targetsFile, "utf8")) as RegistryFile
   } catch {
     return { targetId, linked: false, missingFiles: [workspaceConfig.targetsFile] }
@@ -282,6 +284,7 @@ export function loadWorkspaceInstructions(
 
   let registry: RegistryFile
   try {
+    connectFrom("rizzstructions", "file")
     registry = JSON.parse(readFileSync(targetsFile, "utf8")) as RegistryFile
   } catch {
     return undefined

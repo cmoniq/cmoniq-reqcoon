@@ -54,6 +54,7 @@ import { runSessionAuditCommand } from "./cli-session-audit.js"
 import { runImpactCommand } from "./cli-impact.js"
 import { runSearchCommand } from "./cli-search.js"
 import { runShowCommand } from "./cli-show.js"
+import { runWorkflowsCommand } from "./cli-workflows.js"
 import { importReviews } from "./cli-import-reviews.js"
 import { runLoggedCommand } from "./logging/command-run.js"
 import { closeLogger } from "./logging/logger.js"
@@ -151,6 +152,8 @@ async function runCommand(argv: string[]): Promise<number> {
   }
 
   if (cmd === "ontology") return runOntology(rest, root, writeOut)
+
+  if (cmd === "workflows") return await runWorkflowsCommand(rest, root, writeOut)
 
   if (cmd === "report") {
     return await runReportCommand(rest, root, writeOut)
@@ -258,12 +261,7 @@ async function runCommand(argv: string[]): Promise<number> {
         return 0
       }
       const projectFlag = readFlag(subRest, "--project")
-      const projects = projectFlag
-        ? projectFlag
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean)
-        : undefined
+      const projects = projectFlag ? projectFlag.split(",").map((s) => s.trim()).filter(Boolean) : undefined
       const result = reqcoonCheckDrift(bridgeOpts, projects)
       await writeOut(`${JSON.stringify(result, null, 2)}\n`)
       return 0

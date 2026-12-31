@@ -33,7 +33,7 @@
 **reqcoon** (`@cmoniq/cmoniq-reqcoon`) is a local-first, strictly report-only requirement traceability engine, content-hash drift detector, read-only MCP bridge, and interactive **Topology Cockpit** UI. It links `VIS → PRQ → EPI → UC → SRQ` specifications to implementation files, tests, normative references, and docs in a zero-config local graph — surfacing drift, gaps, and stale human reviews without ever blocking a commit.
 
 <!-- generated: public-kit.readme-glance -->
-- **Why** — Two orthogonal status sets · Zero-config local SQLite & JSON manifests · Concept-aware search & text hashes · Strictly read-only MCP bridge → [more](#why-reqcoon)
+- **Why** — Two orthogonal status sets · Zero-config local SQLite & JSON manifests · Concept-aware search & text hashes · Multi-kind workflows & shared System Map (`@cmoniq/cmoniq-map`) · Strictly read-only MCP bridge → [more](#why-reqcoon)
 - **Better with** — <img src="./assets/companions/rattorney.svg" alt="" width="20" height="20" align="absmiddle" /> rattorney → [gains](#better-with-cmoniq)
 - **Start** — `npm install -g @cmoniq/cmoniq-reqcoon` then `reqcoon report --json` → [Get Started](#get-started)
 - **Surface** — `reqcoon report` · `reqcoon search` · `reqcoon impact` · `reqcoon show <ID...>` · `reqcoon ontology` · `reqcoon test` · `reqcoon ui` / `cockpit` · `reqcoon mcp --readonly` / `bridge` · `reqcoon propose` · `reqcoon session-audit` · `reqcoon config migrate` · `reqcoon init` / `uninstall` · `reqcoon-records` / `reqcoon-records-access` → [Interface Surface](#interface-surface)
@@ -62,6 +62,7 @@ WITH reqcoon — one deterministic local graph from intent to proof:
 - **Two orthogonal status sets** — separates Automated Alignment Status (`aligned`, `stale`, `drifted`, `unimplemented`, `orphan`) from Human Review Status (`unreviewed`, `fulfilled`, `violated`, `unavailable`) so agents and audits never overwrite human sign-off.
 - **Zero-config local SQLite & JSON manifests** — stores records locally in embedded SQLite by default with pure-JSON workspace and project configs (`.reqcoon/workspace.json`, `.reqcoon/projects/<id>.json`, `alignment.json`), plus an optional remote records service with durable offline outbox replay.
 - **Concept-aware search & text hashes** — queries requirements by keyword, linked file (`--path`), tier (`--kind VIS|PRQ|UC|SRQ`), or shared `.reqcoon/ontology.json` concept aliases, returning stable `textHash` digests for downstream staleness checks.
+- **Multi-kind workflows & shared System Map (`@cmoniq/cmoniq-map`)** — parses and hashes `WF-<PREFIX>-NN` workflow specs (`ui`, `agent`, `dev`, `ops`, `cli`, custom) declared via `paths.workflows` without adding a `.specify/` tier, validates optional `Connections:` against `@cmoniq/cmoniq-map`, and renders the interactive System Map with compact `Requirements` and `Workflows` layers inside the Topology Cockpit.
 - **Strictly read-only MCP bridge** — `reqcoon mcp --readonly` exposes exactly five read-only lookup tools (`reqcoon_project_summary`, `reqcoon_list_gaps`, `reqcoon_check_drift`, `reqcoon_search`, `reqcoon_show`) scoped to an explicit project allowlist and hard-refuses mutating calls.
 
 <!-- generated: public-kit.readme-companions -->

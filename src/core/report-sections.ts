@@ -4,19 +4,30 @@
  * Kept separate from `report.ts` so the main report orchestration stays concise and focused.
  */
 
+import { existsSync } from "node:fs"
+import { resolve } from "node:path"
 import type { WorkspaceRecords } from "../records/workspace-records.js"
 import { acceptedArtefactHashes } from "./artefact-tree.js"
 import type { ParsedArtefact, ParsedVision } from "./artefact-types.js"
 import { projectAudits } from "./audit-freshness.js"
+import { evaluateElements } from "./element-report.js"
+import type { AlignmentFinding } from "./findings.js"
 import type { TestResultFile } from "./functional-test-types.js"
 import type { SystemManifest } from "./manifest-types.js"
+import { MAPPED_DEPENDENCY_KIND } from "./map-connections.js"
+import type { WorkspaceOntologyView } from "./ontology.js"
+import { checkShadowedOntologyTerms } from "./ontology-terms.js"
 import type { RattorneyOngoing, RattorneyWipRequest, SystemRattorneyData } from "./rattorney-types.js"
+import { loadProjectInstructionSet } from "./rizzstructions-bridge.js"
 import type { SystemVersionTestResults } from "./system-version-records.js"
+import { expandTrackedFiles } from "./tracked-files.js"
 import type {
   EvaluatedSrqNode,
+  ReverseImplRow,
   SystemAlignmentReport,
   SystemRattorneyReport,
   SystemReqoncileReport,
+  WorkspaceAlignmentReport,
 } from "./types.js"
 
 /** Collect every SRQ ID currently tracked by an active rattorney request or unfinished non-audit task (SRQ-REQ-091). */
@@ -166,4 +177,118 @@ export function reqoncileReportFor(
     driftedCount,
     outdatedCount,
   }
+}
+
+/** Build reverse IMPL coverage rows and record `orphan-impl` warnings for unclaimed tracked files. */
+export function evaluateReverseImplCoverage(
+  manifest: SystemManifest,
+  claimedImplToSrqs: ReadonlyMap<string, ReadonlySet<string>>,
+  findings: AlignmentFinding[],
+): ReverseImplRow[] {
+  const trackedFiles =
+    manifest.mode === "external"
+      ? []
+      : expandTrackedFiles(manifest.rootDir, manifest.trackedImpl, manifest.ignoreImpl)
+  const allImplPaths = new Set<string>([...trackedFiles, ...claimedImplToSrqs.keys()])
+  return [...allImplPaths].sort().map((p) => {
+    const srqs = [...(claimedImplToSrqs.get(p) ?? [])].sort()
+    const exists = existsSync(resolve(manifest.rootDir, p))
+    const orphan = srqs.length === 0
+    if (orphan) {
+      findings.push({
+        severity: "warning",
+        kind: "orphan-impl",
+        path: p,
+        message: `Orphan IMPL file not claimed by any SRQ: ${p}`,
+      })
+    }
+    return { path: p, exists, srqs, orphan }
+  })
+}
+
+/** Assemble deduplicated workspace dependency edges from manifest-only deps, map connections, and libraries (SRQ-REQ-007). */
+export function buildWorkspaceEdges(
+  systems: readonly SystemAlignmentReport[],
+): WorkspaceAlignmentReport["edges"] {
+  const edges: WorkspaceAlignmentReport["edges"][number][] = []
+  const seen = new Set<string>()
+  const pushEdge = (edge: WorkspaceAlignmentReport["edges"][number]): void => {
+    const key = `${edge.from}\0${edge.to}\0${edge.kind}\0${edge.srq ?? ""}`
+    if (seen.has(key)) return
+    seen.add(key)
+    edges.push(edge)
+  }
+
+  for (const sys of systems) {
+    for (const dep of sys.dependencies) {
+      if (dep.kind === MAPPED_DEPENDENCY_KIND) continue
+      pushEdge({
+        from: sys.id,
+        to: dep.target,
+        kind: dep.kind,
+        ...(dep.srq ? { srq: dep.srq } : {}),
+        ...(dep.note ? { note: dep.note } : {}),
+      })
+    }
+    const mapConn = sys.mapConnections
+    if (!mapConn) continue
+    for (const conn of mapConn.connections) {
+      if (conn.direction !== "outgoing") continue
+      const srqs = conn.srqs && conn.srqs.length > 0 ? conn.srqs : [undefined]
+      for (const srq of srqs) {
+        pushEdge({
+          from: sys.id,
+          to: conn.partner,
+          kind: conn.type,
+          place: conn.place,
+          ...(srq ? { srq } : {}),
+          ...(conn.what ? { note: conn.what } : {}),
+        })
+      }
+    }
+    for (const lib of mapConn.libraries) {
+      if (lib.role !== "uses") continue
+      const srqs = lib.srqs && lib.srqs.length > 0 ? lib.srqs : [undefined]
+      for (const srq of srqs) {
+        pushEdge({
+          from: sys.id,
+          to: lib.id,
+          kind: "library",
+          place: lib.place,
+          ...(srq ? { srq } : {}),
+          ...(lib.what ? { note: lib.what } : {}),
+        })
+      }
+    }
+  }
+
+  return edges
+}
+
+/** Attach ontology term checks, project rizzstructions handbook, and evaluated elements to a workspace system. */
+export function attachWorkspaceProjectExtras(
+  workspaceRoot: string,
+  manifest: SystemManifest,
+  system: SystemAlignmentReport,
+  ontology: WorkspaceOntologyView,
+): SystemAlignmentReport {
+  const shadowedTerms = checkShadowedOntologyTerms(manifest, ontology, workspaceRoot)
+  const instructionSet = loadProjectInstructionSet(workspaceRoot, manifest)
+  if (!instructionSet) {
+    const withTerms = shadowedTerms.length ? { ...system, findings: [...system.findings, ...shadowedTerms] } : system
+    return evaluateElements(manifest, withTerms)
+  }
+  // A missing instruction file is a warning, never an incident: the project still builds,
+  // it merely points at rules or skills that are not on disk.
+  const missing = instructionSet.missingFiles.map((path) => ({
+    severity: "warning" as const,
+    kind: "missing-instruction" as const,
+    path,
+    message: `Project handbook "${instructionSet.targetId}": declared file is missing: ${path}`,
+  }))
+  return evaluateElements(manifest, {
+    ...system,
+    instructionSet,
+    findings: [...system.findings, ...shadowedTerms, ...missing],
+  })
 }

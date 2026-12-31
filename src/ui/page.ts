@@ -39,6 +39,7 @@ export function renderCockpitHtml(
      * the page of today, byte for byte (SRQ-RFL-003).
      */
     reqflect?: { zones?: Readonly<Record<string, string>> }
+    auth?: { enabled?: boolean; loggedIn?: boolean; openDialogOnBoot?: boolean }
   },
 ): string {
   const liveMode = Boolean(opts?.liveMode)
@@ -69,8 +70,8 @@ ${buildFontFacesCss(liveMode)}
 ${pageStyles(INFO_GALLERY_CSS, Object.keys(zones).length > 0)}</style>
 </head>
 <body>
-${pageMarkup(liveMode, ohpAvailable, zones, initialSystemLabel)}<script>
-${pageScript(liveMode, csrf, embeddedJson, embeddedProposals)}</script>
+${pageMarkup(liveMode, ohpAvailable, zones, initialSystemLabel, opts?.auth)}<script>
+${pageScript(liveMode, csrf, embeddedJson, embeddedProposals, opts?.auth)}</script>
 </body>
 </html>`
 }

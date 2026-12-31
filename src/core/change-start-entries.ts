@@ -24,6 +24,7 @@ import type {
   EvaluatedSrqNode,
   EvaluatedUcNode,
   EvaluatedVisionNode,
+  EvaluatedWorkflowNode,
   SystemAlignmentReport,
   SystemManifest,
   WorkspaceAlignmentReport,
@@ -102,19 +103,39 @@ export function emitAffectedEntries(input: {
 }): void {
   const { report, sys, manifest, epics, ucs, reasons, affected, mergeBundle } = input
   const { srqReasons, ucReasons, epiReasons, prqReasons, visReasons } = reasons
+  const workflowsById = new Map((sys.workflows ?? []).map((w) => [w.id, w]))
+  const collectWorkflows = (
+    srqs: readonly EvaluatedSrqNode[],
+    ucList: readonly EvaluatedUcNode[] = [],
+  ): readonly EvaluatedWorkflowNode[] => {
+    const picked = new Map<string, EvaluatedWorkflowNode>()
+    for (const srq of srqs) {
+      for (const wfId of srq.workflows ?? []) {
+        const wf = workflowsById.get(wfId)
+        if (wf) picked.set(wf.id, wf)
+      }
+    }
+    for (const uc of ucList) {
+      for (const wfId of uc.workflows ?? []) {
+        const wf = workflowsById.get(wfId)
+        if (wf) picked.set(wf.id, wf)
+      }
+    }
+    return [...picked.values()]
+  }
 
   const emitVision = (vis: EvaluatedVisionNode): void => {
     const matched = visReasons.get(vis.id)
     if (!matched) return
+    const visUcs = vis.prqs.flatMap((p) => [...p.directUcs, ...p.epics.flatMap((e) => e.ucs)])
     const visSrqs = [
       ...new Map(
-        vis.prqs
-          .flatMap((p) => [...p.directUcs, ...p.epics.flatMap((e) => e.ucs)])
+        visUcs
           .flatMap((u) => u.srqs)
           .map((s) => [s.id, s]),
       ).values(),
     ]
-    const artefacts = collectArtefactsFromSrqs(visSrqs, vis.references)
+    const artefacts = collectArtefactsFromSrqs(visSrqs, vis.references, collectWorkflows(visSrqs, visUcs))
     mergeBundle(artefacts)
     affected.push({
       project: sys.id,
@@ -135,7 +156,7 @@ export function emitAffectedEntries(input: {
     if (!matched) return
     const prqUcs = [...prq.directUcs, ...prq.epics.flatMap((e) => e.ucs)]
     const prqSrqs = [...new Map(prqUcs.flatMap((u) => u.srqs).map((s) => [s.id, s])).values()]
-    const artefacts = collectArtefactsFromSrqs(prqSrqs, prq.references)
+    const artefacts = collectArtefactsFromSrqs(prqSrqs, prq.references, collectWorkflows(prqSrqs, prqUcs))
     mergeBundle(artefacts)
     affected.push({
       project: sys.id,
@@ -157,7 +178,7 @@ export function emitAffectedEntries(input: {
     const matched = epiReasons.get(epic.id)
     if (!matched) return
     const epicSrqs = [...new Map(epic.ucs.flatMap((u) => u.srqs).map((s) => [s.id, s])).values()]
-    const artefacts = collectArtefactsFromSrqs(epicSrqs, epic.references)
+    const artefacts = collectArtefactsFromSrqs(epicSrqs, epic.references, collectWorkflows(epicSrqs, epic.ucs))
     mergeBundle(artefacts)
     affected.push({
       project: sys.id,
@@ -178,7 +199,7 @@ export function emitAffectedEntries(input: {
   const emitUc = (uc: EvaluatedUcNode): void => {
     const matched = ucReasons.get(uc.id)
     if (!matched) return
-    const artefacts = collectArtefactsFromSrqs(uc.srqs, uc.references)
+    const artefacts = collectArtefactsFromSrqs(uc.srqs, uc.references, collectWorkflows(uc.srqs, [uc]))
     mergeBundle(artefacts)
     affected.push({
       project: sys.id,
@@ -199,7 +220,7 @@ export function emitAffectedEntries(input: {
   const emitSrq = (srq: EvaluatedSrqNode): void => {
     const matched = srqReasons.get(srq.id)
     if (!matched) return
-    const artefacts = collectArtefactsFromSrqs([srq])
+    const artefacts = collectArtefactsFromSrqs([srq], [], collectWorkflows([srq]))
     mergeBundle(artefacts)
     affected.push({
       project: sys.id,

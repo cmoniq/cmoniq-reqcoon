@@ -2,6 +2,31 @@
 
 All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
+## 0.11.0 - 2026-12-31
+
+### added
+
+- move requirement lookup and chain propagation guidance into reqcoon via contribution contract (SRQ-REQ-081, SRQ-REQ-092, SRQ-RIZ-009, SRQ-RIZ-040, SRQ-RIZ-075, SRQ-RIZ-086)
+- wire multi-kind workflows and mount shared cmoniq-map with Requirements layer (SRQ-REQ-097, SRQ-REQ-007, SRQ-REQ-010)
+
+### changed
+
+- update SRQ verification cells after reqcoon guidance migration (SRQ-REQ-081, SRQ-REQ-092, SRQ-RIZ-009, SRQ-RIZ-040, SRQ-RIZ-075, SRQ-RIZ-086)
+
+### fixed
+
+- isolate reqcoon preview renderer from host map and config env (SRQ-REQ-007)
+
+### quality
+
+- sanitize public test fixtures for public-leak-scan hygiene (SRQ-REQ-097)
+
+### Documentation
+
+- use lowercase canonical tool names in guidance docs (SRQ-REQ-081)
+- document reqcoon native lookup and chain guidance, provenance, and updated boundary (SRQ-REQ-081, SRQ-REQ-092, SRQ-RIZ-009, SRQ-RIZ-040, SRQ-RIZ-075, SRQ-RIZ-086)
+- document multi-kind workflows and shared cmoniq-map integration (SRQ-REQ-097, SRQ-REQ-007, SRQ-REQ-010)
+
 ## 0.10.1 - 2026-12-30
 
 ### Changed

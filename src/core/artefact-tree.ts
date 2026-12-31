@@ -24,6 +24,7 @@ import type { RattorneyWipRequest } from "./rattorney-types.js"
 import { artefactAuditState } from "./records-state.js"
 import { artefactRequirementReview } from "./review-states.js"
 import { rollupFromSrqs } from "./rollup.js"
+import type { EvaluatedWorkflowNode } from "./workflow-types.js"
 
 /** What the tree is built from. */
 export interface ArtefactTreeInput {
@@ -40,6 +41,9 @@ export interface ArtefactTreeInput {
   /** Optional local test result file for chain test-result freshness. */
   readonly testResults?: TestResultFile
   readonly records?: WorkspaceRecords
+  /** Traced workflows indexed by UC ID and SRQ ID (SRQ-REQ-097). */
+  readonly workflowsByUc?: ReadonlyMap<string, readonly EvaluatedWorkflowNode[]>
+  readonly workflowsBySrq?: ReadonlyMap<string, readonly EvaluatedWorkflowNode[]>
   readonly wipRequests: readonly RattorneyWipRequest[]
 }
 
@@ -107,25 +111,32 @@ function toDownstreamSrqInputs(
   srqs: readonly EvaluatedSrqNode[],
   termsHashById: ReadonlyMap<string, string>,
   testResults: TestResultFile | undefined,
+  workflowsBySrq?: ReadonlyMap<string, readonly EvaluatedWorkflowNode[]>,
 ) {
-  return srqs.map((s) => ({
-    id: s.id,
-    srqHash: s.srqHash,
-    wording: s.requirement,
-    ...(termsHashById.has(s.id) ? { termsHash: termsHashById.get(s.id)! } : {}),
-    impl: s.impl,
-    tests: s.tests,
-    docs: s.docs,
-    references: s.references,
-    ...(testResults
-      ? {
-          localTestResult: {
-            status: s.testStatus,
-            ...(testResults.generatedAt ? { generatedAt: testResults.generatedAt } : {}),
-          },
-        }
-      : {}),
-  }))
+  return srqs.map((s) => {
+    const srqWfs = workflowsBySrq?.get(s.id)
+    return {
+      id: s.id,
+      srqHash: s.srqHash,
+      wording: s.requirement,
+      ...(termsHashById.has(s.id) ? { termsHash: termsHashById.get(s.id)! } : {}),
+      impl: s.impl,
+      tests: s.tests,
+      docs: s.docs,
+      references: s.references,
+      ...(srqWfs && srqWfs.length > 0
+        ? { workflows: srqWfs.map((wf) => ({ id: wf.id, workflowHash: wf.workflowHash })) }
+        : {}),
+      ...(testResults
+        ? {
+            localTestResult: {
+              status: s.testStatus,
+              ...(testResults.generatedAt ? { generatedAt: testResults.generatedAt } : {}),
+            },
+          }
+        : {}),
+    }
+  })
 }
 
 /**
@@ -135,7 +146,7 @@ function toDownstreamSrqInputs(
  * as unattached, not hidden.
  */
 export function buildArtefactTree(input: ArtefactTreeInput): ArtefactTree {
-  const { manifest, prqs, epics, ucs, visions, srqsByUc, rawSrqs = [], testResults, records, wipRequests } = input
+  const { manifest, prqs, epics, ucs, visions, srqsByUc, rawSrqs = [], testResults, records, workflowsByUc, workflowsBySrq, wipRequests } = input
   const referenceFindings: AlignmentFinding[] = []
 
   const termsHashById = new Map<string, string>()
@@ -166,12 +177,16 @@ export function buildArtefactTree(input: ArtefactTreeInput): ArtefactTree {
       const prq = prqs.get(prqId)
       for (const visId of prq?.visions ?? []) connectedIds.add(visId)
     }
+    const ucWorkflows = workflowsByUc?.get(ucId) ?? []
     const ucAudit = artefactAuditState(records, ucId, {
       systemId: manifest.id,
       selfHashes: allArtefactHashes.get(ucId) ?? [],
       references,
+      ...(ucWorkflows.length > 0
+        ? { workflows: ucWorkflows.map((wf) => ({ id: wf.id, workflowHash: wf.workflowHash })) }
+        : {}),
       chainNodeHashes: chainHashesFor([...connectedIds]),
-      downstreamSrqs: toDownstreamSrqInputs(srqs, termsHashById, testResults),
+      downstreamSrqs: toDownstreamSrqInputs(srqs, termsHashById, testResults, workflowsBySrq),
     })
     evaluatedUcs.set(ucId, {
       id: ucId,
@@ -185,6 +200,7 @@ export function buildArtefactTree(input: ArtefactTreeInput): ArtefactTree {
       needs: uc.needs,
       srqs,
       references,
+      ...(ucWorkflows.length > 0 ? { workflows: ucWorkflows.map((wf) => wf.id) } : {}),
       rollup: rollupFromSrqs(srqs),
       requirementReview: artefactRequirementReview(records, ucId, manifest.rootDir, uc.file, manifest.id),
       ...(ucAudit ? { semanticAudit: ucAudit } : {}),
@@ -220,7 +236,7 @@ export function buildArtefactTree(input: ArtefactTreeInput): ArtefactTree {
         selfHashes: allArtefactHashes.get(epiId) ?? [],
         references: epiReferences,
         chainNodeHashes: chainHashesFor([...epiConnectedIds]),
-        downstreamSrqs: toDownstreamSrqInputs(epiSrqs, termsHashById, testResults),
+        downstreamSrqs: toDownstreamSrqInputs(epiSrqs, termsHashById, testResults, workflowsBySrq),
       })
       prqEpics.push({
         id: epiId,
@@ -256,7 +272,7 @@ export function buildArtefactTree(input: ArtefactTreeInput): ArtefactTree {
       selfHashes: allArtefactHashes.get(prqId) ?? [],
       references: prqReferences,
       chainNodeHashes: chainHashesFor([...prqConnectedIds]),
-      downstreamSrqs: toDownstreamSrqInputs(prqSrqs, termsHashById, testResults),
+      downstreamSrqs: toDownstreamSrqInputs(prqSrqs, termsHashById, testResults, workflowsBySrq),
     })
 
     prqNodes.push({

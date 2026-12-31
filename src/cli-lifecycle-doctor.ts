@@ -4,7 +4,14 @@
 import {
   cmoniqToolsPath,
   readCmoniqToolsRegistry,
+  readConnectionData,
+  readMapExtension,
 } from "@cmoniq/cmoniq-config"
+import {
+  formatDoctorConnectionLines,
+  inspectDoctorConnections,
+  type DoctorConnectionsReport,
+} from "@cmoniq/cmoniq-map"
 import {
   checkToolSkills,
   formatToolSkillDrift,
@@ -72,6 +79,7 @@ export interface ReqcoonDoctorResult {
   readonly registryPath: string
   readonly telemetry: { readonly dailyPulse: boolean; readonly checkIns: boolean }
   readonly checks: readonly ReqcoonDoctorCheck[]
+  readonly connections: DoctorConnectionsReport
 }
 
 /** Refresh Reqcoon's tools-registry entry and compiled IDE skills idempotently. */
@@ -214,6 +222,11 @@ export function runReqcoonDoctor(options: ReqcoonDoctorOptions = {}): ReqcoonDoc
     registryPath,
     telemetry: readReqcoonTelemetryStatus(env),
     checks,
+    connections: inspectDoctorConnections(
+      REQCOON_TOOL,
+      () => readConnectionData(env),
+      () => readMapExtension(env),
+    ),
   }
 }
 
@@ -234,7 +247,9 @@ export function renderReqcoonUpdate(result: ReqcoonUpdateResult): string {
 
 /** Render human-readable output for `reqcoon doctor`. */
 export function renderReqcoonDoctor(result: ReqcoonDoctorResult): string {
-  return result.checks
-    .map((check) => `${check.ok ? "ok  " : "FAIL"} ${check.name}: ${check.detail}${check.remediation ? ` -> ${check.remediation}` : ""}`)
-    .join("\n")
+  const lines = result.checks.map(
+    (check) => `${check.ok ? "ok  " : "FAIL"} ${check.name}: ${check.detail}${check.remediation ? ` -> ${check.remediation}` : ""}`,
+  )
+  for (const line of formatDoctorConnectionLines(result.connections)) lines.push(`map  ${line}`)
+  return lines.join("\n")
 }

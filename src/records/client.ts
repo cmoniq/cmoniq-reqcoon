@@ -133,6 +133,7 @@ export class RecordsClient {
     this.endpoint = options.endpoint.replace(/\/+$/, "")
     this.access = options.access
     this.fetchImpl =
+      // connection: outside — the service of reqcoon itself
       options.fetchImpl ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init))
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
     this.cache = options.cache
@@ -172,6 +173,7 @@ export class RecordsClient {
     let signal = AbortSignal.timeout(this.timeoutMs)
     const send = (): Promise<Response> => {
       signal = AbortSignal.timeout(this.timeoutMs)
+      // connection: outside — the service of reqcoon itself
       return this.fetchImpl(`${this.endpoint}${recordsOperationPath(operation)}`, {
         method: "POST",
         headers: {

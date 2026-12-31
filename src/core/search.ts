@@ -115,6 +115,17 @@ export function searchRequirements(
           ucIdsByPath.add(uc.id)
         }
       }
+      for (const wf of sys.workflows ?? []) {
+        const wfPathHit =
+          matchesSysPath(wf.file, pathNeedle) ||
+          wf.proofs.some((p) => matchesSysPath(p.path, pathNeedle))
+        if (!wfPathHit) continue
+        for (const reqId of wf.tracesTo) {
+          if (reqId.startsWith("SRQ-")) srqIdsByPath.add(reqId)
+          else if (reqId.startsWith("UC-")) ucIdsByPath.add(reqId)
+          else if (reqId.startsWith("PRQ-")) prqIdsByPath.add(reqId)
+        }
+      }
     }
 
     if (!options.kind || options.kind === "VIS") {
@@ -252,6 +263,45 @@ export function searchRequirements(
         })
       }
     }
+
+    if (!options.kind) {
+      for (const wf of sys.workflows ?? []) {
+        const proofPaths = wf.proofs.map((p) => p.path)
+        const wfPathHit =
+          !pathNeedle ||
+          matchesSysPath(wf.file, pathNeedle) ||
+          proofPaths.some((p) => matchesSysPath(p, pathNeedle))
+        if (pathNeedle && !wfPathHit) continue
+        const connText = wf.connections.map((c) => `${c.from} ${c.to} ${c.type}`).join(" ")
+        const hay = `${wf.id} ${wf.kind} ${wf.title} ${wf.actorSurfaces} ${wf.trigger} ${wf.successCriterion} ${wf.tracesTo.join(" ")} ${wf.moments.join(" ")} ${connText} ${wf.mapView ?? ""} ${wf.file} ${proofPaths.join(" ")}`
+        if (!matchTokens(hay, tokens)) continue
+        const matchedOn: string[] = []
+        if (pathNeedle) matchedOn.push("path")
+        if (tokens.length && tokens.some((t) => wf.id.toLowerCase().includes(t))) matchedOn.push("id")
+        if (tokens.length && tokens.some((t) => wf.title.toLowerCase().includes(t))) matchedOn.push("title")
+        if (tokens.length && tokens.some((t) => wf.kind.toLowerCase() === t)) matchedOn.push("workflow-kind")
+        if (tokens.length && matchedOn.length === 0) matchedOn.push("workflow")
+        const score =
+          (matchedOn.includes("id") ? 12 : 0) +
+          (matchedOn.includes("title") ? 6 : 0) +
+          (matchedOn.includes("workflow-kind") ? 4 : 0) +
+          (pathNeedle ? 5 : 0)
+        scored.push({
+          score,
+          match: {
+            project: sys.id,
+            kind: "WF",
+            workflowKind: wf.kind,
+            id: wf.id,
+            summary: `[${wf.kind}] ${wf.title}`,
+            state: wf.valid ? "valid" : "invalid",
+            file: wf.file,
+            matchedOn,
+            workflowHash: wf.workflowHash,
+          },
+        })
+      }
+    }
   }
 
   scored.sort((a, b) =>
@@ -291,7 +341,7 @@ export function formatSearchText(result: SearchRequirementsResult): string {
   }
   for (const m of result.matches) {
     const via = m.matchedOn.length ? ` [${m.matchedOn.join(",")}]` : ""
-    const hash = m.textHash ? ` text=${m.textHash}` : ""
+    const hash = m.textHash ? ` text=${m.textHash}` : m.workflowHash ? ` wf=${m.workflowHash}` : ""
     lines.push(`  [${m.project}] ${m.kind} ${m.id} (${m.state})${via}${hash} — ${m.summary}`)
   }
   return lines.join("\n") + "\n"

@@ -15,6 +15,10 @@ function windowTitle(kind, sys, id) {
     const s = sys.srqs.find(x => x.id === id);
     return s ? s.id : id;
   }
+  if (kind === "WF") {
+    const wf = (sys.workflows || []).find(x => x.id === id);
+    return wf ? wf.id + " — " + wf.title : id;
+  }
   if (kind === "IMPL" || kind === "TEST" || kind === "DOC") return fileName(id);
   const art = findArtefact(sys, kind, id);
   return art ? art.title : id;
@@ -36,7 +40,7 @@ function openEntityWindow(kind, sys, id, toggle = true, opts = {}) {
     toggle: toggle,
     dockPane: dockPane,
   });
-  if (win && typeof syncCockpitHash === "function" && ["VIS", "PRQ", "EPI", "UC", "SRQ"].includes(kind)) {
+  if (win && typeof syncCockpitHash === "function" && ["VIS", "PRQ", "EPI", "UC", "SRQ", "WF"].includes(kind)) {
     syncCockpitHash(sys.id, id);
   }
   return win;
@@ -156,7 +160,7 @@ function buildDetailWindow(win, spec) {
   const kindEl = el.querySelector(".float-win-kind");
   if (kindEl) {
     kindEl.textContent = win.kind;
-    const own = (win.kind === "PROJECT" || win.kind === "DOMAIN" || win.kind === "SKILL") ? "kind-system" : kindClass(win.kind);
+    const own = (win.kind === "PROJECT" || win.kind === "DOMAIN" || win.kind === "SKILL" || win.kind === "WF") ? "kind-system" : kindClass(win.kind);
     kindEl.className = "lc-kind-badge float-win-kind scope-badge " + own;
     kindEl.dataset.kind = own.replace(/^kind-/, "");
   }

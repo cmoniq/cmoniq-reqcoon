@@ -45,8 +45,8 @@ function projectConfig(id: string, target: string): Record<string, unknown> {
 
 const REGISTRY = {
   general: {
-    description: "The rules of Simon's own harness.",
-    alwaysSkills: ["follow-simons-conventions", "absent-skill"],
+    description: "Global rules for the workspace harness.",
+    alwaysSkills: ["follow-project-conventions", "absent-skill"],
     reminders: [
       { id: "precise", title: "PRECISE CHANGES", enabled: true },
       { id: "retired", title: "RETIRED", enabled: false },
@@ -97,13 +97,13 @@ function workspace(): string {
   mkdirSync(join(dir, "harness/targets/alpha/skills/known-skill"), { recursive: true })
   mkdirSync(join(dir, "harness/targets/beta"), { recursive: true })
   mkdirSync(join(dir, "harness/skills/shared-skill"), { recursive: true })
-  mkdirSync(join(dir, "harness/skills/follow-simons-conventions"), { recursive: true })
+  mkdirSync(join(dir, "harness/skills/follow-project-conventions"), { recursive: true })
   mkdirSync(join(dir, "harness/domains/web-design/skills/design-craft"), { recursive: true })
   writeFileSync(join(dir, "harness/targets/alpha/AGENTS.md"), "# rules\n")
   writeFileSync(join(dir, "harness/targets/beta/AGENTS.md"), "# rules\n")
   writeFileSync(join(dir, "harness/targets/alpha/skills/known-skill/SKILL.md"), "# skill\n")
   writeFileSync(join(dir, "harness/skills/shared-skill/SKILL.md"), "# shared skill\n")
-  writeFileSync(join(dir, "harness/skills/follow-simons-conventions/SKILL.md"), "# always skill\n")
+  writeFileSync(join(dir, "harness/skills/follow-project-conventions/SKILL.md"), "# always skill\n")
   writeFileSync(join(dir, "harness/domains/web-design/AGENTS.md"), "# domain rules\n")
   writeFileSync(join(dir, "harness/domains/web-design/skills/design-craft/SKILL.md"), "# domain skill\n")
   writeFileSync(join(dir, "harness/targets.json"), JSON.stringify(REGISTRY, null, 2))
@@ -284,10 +284,10 @@ test("the workspace instructions read the always-on layer and the domains", () =
     assert.ok(instructions)
 
     assert.equal(instructions!.uiUrl, "http://127.0.0.1:4174")
-    assert.equal(instructions!.general?.description, "The rules of Simon's own harness.")
+    assert.equal(instructions!.general?.description, "Global rules for the workspace harness.")
     assert.deepEqual(
       instructions!.general?.alwaysSkills.map((s) => s.id),
-      ["follow-simons-conventions", "absent-skill"],
+      ["follow-project-conventions", "absent-skill"],
     )
     assert.equal(instructions!.general?.alwaysSkills[0]!.exists, true)
     assert.equal(instructions!.general?.alwaysSkills[1]!.exists, false)

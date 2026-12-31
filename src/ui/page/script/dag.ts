@@ -300,6 +300,9 @@ export const SCRIPT_DAG = `function renderDag() {
     const loadProject = (ev) => {
       ev.stopPropagation();
       const targetId = btn.dataset.loadSys;
+      if (typeof setSystemMapOpen === "function" && typeof systemMapOpen !== "undefined" && systemMapOpen) {
+        setSystemMapOpen(false);
+      }
       selectedSystemId = targetId;
       inspectedSystemId = targetId;
       selectedNode = null;
@@ -322,6 +325,9 @@ export const SCRIPT_DAG = `function renderDag() {
       renderProjectStrip();
     };
     const selectProject = () => {
+      if (typeof setSystemMapOpen === "function" && typeof systemMapOpen !== "undefined" && systemMapOpen) {
+        setSystemMapOpen(false);
+      }
       selectedSystemId = el.dataset.sys;
       inspectedSystemId = el.dataset.sys;
       selectedNode = null;

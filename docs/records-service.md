@@ -701,7 +701,7 @@ reqcoon-records serve [--host <address>] [--port <port>] [--endpoint <url>] [--a
 ```
 
 The login of the database is read from the environment and never from the command line,
-so that it never shows in the process list of the board:
+so that it never shows in the process list of the server:
 
 | Name | What it holds |
 |---|---|
@@ -718,7 +718,7 @@ directory: a service that starts without them would answer everybody the same, a
 login that disappears silently is no login.
 
 The stack of the service — its own database, its own network, no port of the database on
-the host — is in the repository of the board
+the host — lives in the deployment repository of the server
 (`configs/reqcoon-records-stack/compose.yaml`).
 
 ## 11. Live deployment & cutover verification

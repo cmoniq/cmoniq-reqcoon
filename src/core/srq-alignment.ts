@@ -10,7 +10,7 @@
 import type { WorkspaceRecords } from "../records/workspace-records.js"
 import type { LatestVersionTestReports } from "../records/version-view.js"
 import { srqStatusFromTestReport } from "./system-version.js"
-import type { ParsedArtefact, ParsedSrq } from "./artefact-types.js"
+import type { FileHashEntry, ParsedArtefact, ParsedSrq } from "./artefact-types.js"
 import type { EvaluatedSrqNode } from "./evaluated-nodes.js"
 import type { AlignmentFinding } from "./findings.js"
 import type { SrqTestStatus, TestClass, TestResultFile } from "./functional-test-types.js"
@@ -24,6 +24,8 @@ import { auditState, type AuditChanges } from "./records-state.js"
 import type { RattorneyWipRequest } from "./rattorney-types.js"
 import { alignmentReviewState, requirementReviewView } from "./review-states.js"
 import type { AlignmentState, RequirementDocState } from "./review-types.js"
+import type { EvaluatedWorkflowNode } from "./workflow-types.js"
+import { combineWorkflowHashes } from "./workflows.js"
 
 /**
  * The groups of files that changed since the last audit, as the reason names them.
@@ -35,6 +37,7 @@ function changedGroups(changes: AuditChanges): string[] {
   if (changes.tests) groups.push("TEST")
   if (changes.documentation) groups.push("DOC")
   if (changes.references) groups.push("REF")
+  if (changes.workflows) groups.push("WF")
   if (changes.chain) groups.push("CHAIN")
   if (changes.testResults) groups.push("TEST_RESULT")
   return groups
@@ -56,6 +59,10 @@ export interface SrqEvaluationInput {
   readonly records?: WorkspaceRecords
   /** Accepted current hashes for upstream chain nodes (`VIS`, `PRQ`, `EPI`, `UC`) above this SRQ (SRQ-REQ-006). */
   readonly chainNodeHashes?: ReadonlyMap<string, readonly string[]>
+  /** Workflows (`WF-*`) tracing to this SRQ (SRQ-REQ-097). */
+  readonly workflows?: readonly EvaluatedWorkflowNode[]
+  /** Optional per-project file hash cache avoiding repeated disk reads across linked SRQs. */
+  readonly fileHashCache?: Map<string, FileHashEntry>
   readonly wipRequests: readonly RattorneyWipRequest[]
 }
 
@@ -74,7 +81,7 @@ export interface SrqEvaluation {
  * truthfully and states the state the evidence supports.
  */
 export function evaluateSrq(input: SrqEvaluationInput): SrqEvaluation {
-  const { manifest, raw, declared, ucs, testResults, versionTestReports, explicitVersionSelected, records, chainNodeHashes, wipRequests } = input
+  const { manifest, raw, declared, ucs, testResults, versionTestReports, explicitVersionSelected, records, chainNodeHashes, workflows = [], fileHashCache, wipRequests } = input
   const findings: AlignmentFinding[] = []
 
   if (!VALID_DOC_STATES.has(raw.docState as RequirementDocState)) {
@@ -97,15 +104,15 @@ export function evaluateSrq(input: SrqEvaluationInput): SrqEvaluation {
   const docPaths = declared.docs.filter((docPath) => docPath !== raw.file)
 
   const srqHash = hashSrqDefinition(raw)
-  const implHashed = hashRelativeFiles(manifest.rootDir, declared.impl)
-  const testHashed = hashRelativeFiles(manifest.rootDir, declared.tests)
+  const implHashed = hashRelativeFiles(manifest.rootDir, declared.impl, fileHashCache)
+  const testHashed = hashRelativeFiles(manifest.rootDir, declared.tests, fileHashCache)
   // The linked test artefacts carry their class: the report says which proof is the
   // code proof and which one needs the running board.
   const classedTestEntries = testHashed.entries.map((e) => {
     const cls = declared.testClasses.get(e.path)
     return cls ? { ...e, class: cls } : e
   })
-  const docHashed = hashRelativeFiles(manifest.rootDir, docPaths)
+  const docHashed = hashRelativeFiles(manifest.rootDir, docPaths, fileHashCache)
   const referenceHashed = hashReferenceFiles(manifest.rootDir, raw.references)
   const escapedReferences = new Set(referenceHashed.escaped)
 
@@ -162,6 +169,9 @@ export function evaluateSrq(input: SrqEvaluationInput): SrqEvaluation {
       tests: testHashed.entries,
       docs: docHashed.entries,
       references: referenceHashed.entries,
+      ...(workflows.length > 0
+        ? { workflows: workflows.map((wf) => ({ id: wf.id, workflowHash: wf.workflowHash })) }
+        : {}),
       ...(chainNodeHashes ? { chainNodeHashes } : {}),
       ...(testResults
         ? {
@@ -329,10 +339,12 @@ export function evaluateSrq(input: SrqEvaluationInput): SrqEvaluation {
       testHash: testHashed.combinedHash,
       docHash: docHashed.combinedHash,
       referenceHash: referenceHashed.combinedHash,
+      ...(workflows.length > 0 ? { workflowHash: combineWorkflowHashes(workflows) } : {}),
       impl: implHashed.entries,
       tests: classedTestEntries,
       docs: docHashed.entries,
       references: referenceHashed.entries,
+      ...(workflows.length > 0 ? { workflows: workflows.map((wf) => wf.id) } : {}),
       ...(semanticAudit ? { semanticAudit } : {}),
       agenticState,
       ...(srqWip.length ? { activeRequests: srqWip } : {}),

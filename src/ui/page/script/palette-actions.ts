@@ -25,6 +25,17 @@ function collectReqcoonPaletteActions() {
       run: () => projectsBtn.click(),
     });
   }
+  const systemMapBtn = document.getElementById("systemMapToggleBtn");
+  if (systemMapBtn && !systemMapBtn.hidden) {
+    const isMapActive = systemMapBtn.getAttribute("aria-pressed") === "true";
+    actions.push({
+      kind: "action",
+      label: isMapActive ? "Return to Topology view" : "Open System Map",
+      detail: "View · layered interface map with Requirements and Workflows",
+      keywords: "map system interface layers requirements workflows cmoniq-map",
+      run: () => systemMapBtn.click(),
+    });
+  }
   const infoBtn = document.getElementById("infoBtn");
   if (infoBtn && document.documentElement.getAttribute("data-embed") !== "pane") {
     actions.push({

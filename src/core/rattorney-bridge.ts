@@ -1,3 +1,4 @@
+import { connectTo } from "@cmoniq/cmoniq-logging"
 import { loadWorkspaceRattorneyConfig } from "./rattorney-config.js"
 import { optionalLogger } from "../logging/logger.js"
 import { traceHeaders } from "../logging/trace.js"
@@ -161,6 +162,7 @@ async function readOngoing(config: WorkspaceRattorneyConfig): Promise<RattorneyO
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), SERVICE_TIMEOUT_MS)
   try {
+    connectTo("rattorney", "http")
     const response = await fetch(url, {
       method: "GET",
       headers: {

@@ -5,7 +5,8 @@ import type {
   RecordsTestReportRecord,
   RecordsTestResult,
 } from "../records/model.js"
-import { allSemanticAudits, type WorkspaceRecords } from "../records/workspace-records.js"
+import { type WorkspaceRecords } from "../records/workspace-records.js"
+import { getRecordsLookupIndex } from "./records-index.js"
 import type { SrqTestStatus } from "./functional-test-types.js"
 import type { AgenticAuditSummary, ReqoncileSrqAudit } from "./reqoncile-types.js"
 import { normalizeWording, wordingOfSnapshotText } from "./requirement-text.js"
@@ -151,19 +152,22 @@ export function projectAudits(
   project: string,
   requirementIds?: ReadonlySet<string>,
 ): readonly RecordsSemanticAuditRecord[] {
-  const systemByVersionId = new Map(
-    records.systemVersions.map((candidate) => [candidate.id, candidate.system]),
-  )
-  return allSemanticAudits(records).filter((audit) => {
-    if (audit.kind === "session-audit") return audit.system === project
-    const owner = systemByVersionId.get(audit.systemVersionId)
-    if (owner !== undefined) return owner === project
-    if (requirementIds === undefined) return true
-    return (
-      requirementIds.has(audit.startNode) ||
-      audit.nodes.some((node) => node.kind === "requirement" && requirementIds.has(node.id))
-    )
-  })
+  const index = getRecordsLookupIndex(records)
+  const own = index.auditsByProject.get(project)
+  if (index.orphanAudits.length === 0) {
+    return own ?? []
+  }
+  const matchingOrphans =
+    requirementIds === undefined
+      ? index.orphanAudits
+      : index.orphanAudits.filter(
+          (audit) =>
+            requirementIds.has(audit.startNode) ||
+            audit.nodes.some((node) => node.kind === "requirement" && requirementIds.has(node.id)),
+        )
+  if (!own || own.length === 0) return matchingOrphans
+  if (matchingOrphans.length === 0) return own
+  return [...own, ...matchingOrphans]
 }
 
 function srqResultInReport(

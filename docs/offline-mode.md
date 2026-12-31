@@ -5,8 +5,8 @@
 
 ## 1. The Offline Promise
 
-- **The board's reqcoon service (D61) is the single authority.** The local cache is never a second store of record: it holds a **disposable snapshot** (what to read) and a **durable outbox** (what to write on reconnect).
-- **Work continues seamlessly while the board is offline.** `reqoncile` registers its audit reports and reconciliation tasks through `reqcoon`; when the board service is unreachable (or not yet configured), `reqcoon` writes them atomically to the local outbox and overlays them immediately in `reqcoon report` and `reqcoon ui`.
+- **The remote reqcoon service (when configured) is the single authority.** The local cache is never a second store of record: it holds a **disposable snapshot** (what to read) and a **durable outbox** (what to write on reconnect). When no remote service is configured (`REQCOON_RECORDS_URL` unset), records live locally in `.reqcoon/records.db`.
+- **Work continues seamlessly while the remote service is offline.** `reqoncile` registers its audit reports and reconciliation tasks through `reqcoon`; when the remote service is unreachable, `reqcoon` writes them atomically to the local outbox and overlays them immediately in `reqcoon report` and `reqcoon ui`.
 - **Automatic sync on reconnect.** Whenever `reqcoon` contacts a configured service (`REQCOON_SERVICE_URL`) — during a write, on `reqcoon sync`, or on a best-effort check — it drains the pending outbox in creation order (`seq`) and refreshes the snapshot.
 
 ## 2. Cache Layout
@@ -44,9 +44,9 @@ Stored outside the repository under `$XDG_CACHE_HOME/reqcoon/` (or `$REQCOON_CAC
 | `audits` | Immutable (`SRQ-REQ-063`) | Idempotent `PUT`. Never conflicts; already-present records count as applied. |
 | `tasks` | Derived per system/id | Idempotent `PUT`. |
 | `test-results` | Immutable (`SRQ-REQ-063`) | Idempotent `PUT`. |
-| `reviews` | Mutable (human verdict) | Guarded by `If-Match` revision precondition. If the board returns `409 Conflict`, the entry is **parked** (`state: "parked"`) with both versions (`boardValue` and `refusedValue`) — never silently overwritten. |
+| `reviews` | Mutable (human verdict) | Guarded by `If-Match` revision precondition. If the remote server returns `409 Conflict`, the entry is **parked** (`state: "parked"`) with both versions (`boardValue` and `refusedValue`) — never silently overwritten. |
 
-## 4. Board Service HTTP Contract (D61)
+## 4. Remote Service HTTP Contract
 
 The client (`src/store/remote.ts`) speaks a minimal JSON HTTP protocol to `$REQCOON_SERVICE_URL` (optional bearer token via `$REQCOON_SERVICE_TOKEN`):
 
@@ -75,7 +75,7 @@ a record is the hash of its content, so a delivery that is repeated changes noth
 
 - `reqcoon record-audit --root <dir> --system <id> [--audits-file <path>] [--tasks-file <path>] [--records-file <path>] [--json]` — registers `reqoncile` outputs into the reqcoon store (writes online + drains outbox if reachable, or queues in outbox when offline). The `--records-file` names a file with the records of the service of the records (`{"records": [...]}` or a plain list): each record is checked against the rules of the service first, persisted directly into the workspace's local SQLite store (`.reqcoon/records.db`) when `REQCOON_RECORDS_URL` is unset (`SRQ-REQ-080`), or queued in the durable outbox when a remote service is configured and unreachable (`SRQ-REQ-064`).
 - `reqcoon cache-status [--root <dir>] [--json]` — reports configured service URL, snapshot age, pending outbox count, and parked conflicts across all checkouts under the cache root.
-- `reqcoon sync [--root <dir>] [--dry-run] [--json]` — pulls the latest snapshot from the board service and replays pending outbox entries across every checkout (including deleted worktrees). The queued records of the service of the records — the human reviews of the requirements among them — are delivered to that service as well: they speak another protocol, so the client of the records delivers them, not the board client (SRQ-REQ-064). The JSON carries them under `records`: `written`, `pending` and `parked`, with the `reason` when no service of the records is configured — the records keep waiting until it is.
+- `reqcoon sync [--root <dir>] [--dry-run] [--json]` — pulls the latest snapshot from the remote service and replays pending outbox entries across every checkout (including deleted worktrees). The queued records of the service of the records — the human reviews of the requirements among them — are delivered to that service as well: they speak another protocol, so the client of the records delivers them, not the legacy sync client (SRQ-REQ-064). The JSON carries them under `records`: `written`, `pending` and `parked`, with the `reason` when no service of the records is configured — the records keep waiting until it is.
 
 The records of the service have their own tool:
 

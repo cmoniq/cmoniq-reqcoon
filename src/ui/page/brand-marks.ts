@@ -53,6 +53,39 @@ let cachedSpriteHtml: string | null = null
 let cachedLockupTemplatesHtml: string | null = null
 const cachedFavicons = new Map<string, string>()
 const cachedLockups = new Map<string, string>()
+const cachedMarkSvgs = new Map<string, string | null>()
+const SAFE_MARK_SLUG_RE = /^[a-z0-9-]+$/
+
+/**
+ * Load one 32x32 boxed brand-mark SVG for `/assets/brands/mark-<slug>.svg`.
+ * Returns `null` when the slug is invalid or no mark asset exists for it.
+ */
+export function readBrandMarkSvg(slug: string): string | null {
+  if (!SAFE_MARK_SLUG_RE.test(slug)) return null
+  if (cachedMarkSvgs.has(slug)) return cachedMarkSvgs.get(slug) ?? null
+
+  let svg: string | null = null
+  const root = findBrandMarksRootDir()
+  if (root) {
+    const boxedPath = join(root, "boxed", `${slug}.svg`)
+    const flatPath = join(root, `${slug}.svg`)
+    if (existsSync(boxedPath)) {
+      svg = readFileSync(boxedPath, "utf8").trim()
+    } else if (existsSync(flatPath)) {
+      svg = readFileSync(flatPath, "utf8").trim()
+    }
+  }
+  if (!svg && slug === "reqcoon") {
+    svg = FALLBACK_REQCOON_BOXED_SVG
+  }
+  cachedMarkSvgs.set(slug, svg)
+  return svg
+}
+
+/** True when `/assets/brands/mark-<slug>.svg` can serve a real brand mark for `slug`. */
+export function hasBrandMarkAsset(slug: string): boolean {
+  return readBrandMarkSvg(slug) !== null
+}
 
 export function buildBrandMarksSpriteHtml(): string {
   if (cachedSpriteHtml !== null) return cachedSpriteHtml

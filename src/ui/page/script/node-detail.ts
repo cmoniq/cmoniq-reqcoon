@@ -173,6 +173,8 @@ function renderSrqNodeDetail(sys, s) {
       </div>
     </div>
 
+    \${typeof renderWorkflowsSection === "function" ? renderWorkflowsSection(sys, s.workflows) : ""}
+
     \${renderReqoncileAuditCard(s, sys)}
 
     \${renderSrqOntologyCard(s)}
@@ -217,6 +219,9 @@ function renderNodeDetail(sys, kind, id) {
   }
   if (node.kind === "VIS") {
     return renderVisionNodeDetail(sys, node.id);
+  }
+  if (node.kind === "WF") {
+    return renderWorkflowNodeDetail(sys, node.id);
   }
   return renderArtefactNodeDetail(sys, node.kind, node.id);
 }

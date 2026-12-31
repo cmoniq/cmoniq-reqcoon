@@ -54,17 +54,21 @@ function syncEmbedPaneChrome() {
 function parseCockpitHash(rawHash) {
   const text = String(rawHash || "").replace(/^#/, "").trim();
   if (!text) return null;
+  if (text === "map") return { project: "", node: "", view: "map" };
   const params = new URLSearchParams(text);
+  const view = (params.get("view") || "").trim();
   const project = (params.get("project") || "").trim();
   const node = (params.get("node") || "").trim();
-  if (!project && !node) return null;
-  return { project, node };
+  if (!project && !node && view !== "map") return null;
+  return { project, node, view };
 }
 
 function findNodeInSystem(sys, nodeId) {
   if (!sys || !nodeId) return null;
   const srq = (sys.srqs || []).find(s => s.id === nodeId);
   if (srq) return { sys, kind: "SRQ", id: srq.id, graphKey: "SRQ:" + srq.id };
+  const wf = (sys.workflows || []).find(w => w.id === nodeId);
+  if (wf) return { sys, kind: "WF", id: wf.id, graphKey: null };
   const vis = (sys.visions || []).find(v => v.id === nodeId);
   if (vis) return { sys, kind: "VIS", id: vis.id, graphKey: "VIS:" + vis.id };
   for (const prq of sys.prqs || []) {
@@ -74,6 +78,9 @@ function findNodeInSystem(sys, nodeId) {
       for (const uc of epi.ucs || []) {
         if (uc.id === nodeId) return { sys, kind: "UC", id: uc.id, graphKey: "UC:" + uc.id };
       }
+    }
+    for (const uc of prq.directUcs || []) {
+      if (uc.id === nodeId) return { sys, kind: "UC", id: uc.id, graphKey: "UC:" + uc.id };
     }
   }
   const looseUc = (sys.unattachedUcs || []).find(u => u.id === nodeId);
@@ -115,6 +122,13 @@ function applyCockpitDeepLink() {
   const rawHash = typeof window !== "undefined" && window && window.location ? window.location.hash : "";
   const parsed = parseCockpitHash(rawHash);
   if (!parsed) return false;
+  if (parsed.view === "map" && !parsed.project && !parsed.node) {
+    if (typeof setSystemMapOpen === "function") setSystemMapOpen(true);
+    return true;
+  }
+  if (typeof setSystemMapOpen === "function" && typeof systemMapOpen !== "undefined" && systemMapOpen) {
+    setSystemMapOpen(false);
+  }
   const systems = (report && report.systems) || [];
 
   if (parsed.node) {
@@ -122,10 +136,10 @@ function applyCockpitDeepLink() {
     if (found) {
       selectedSystemId = found.sys.id;
       inspectedSystemId = found.sys.id;
-      selectedNode = { kind: found.kind, id: found.id, graphKey: found.graphKey };
-      camFocusKey = found.graphKey;
+      selectedNode = found.graphKey ? { kind: found.kind, id: found.id, graphKey: found.graphKey } : null;
+      if (found.graphKey) camFocusKey = found.graphKey;
       renderAll(true);
-      if (typeof frameCameraOn === "function") frameCameraOn(found.graphKey, false);
+      if (found.graphKey && typeof frameCameraOn === "function") frameCameraOn(found.graphKey, false);
       if (typeof openEntityWindow === "function") {
         openEntityWindow(found.kind, found.sys, found.id, false, { dockPane: shouldDockInspectorPane() });
       }

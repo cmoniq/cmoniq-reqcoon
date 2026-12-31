@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto"
 import type { AddressInfo } from "node:net"
 import { evaluateWorkspace, type EvaluateWorkspaceOptions } from "../core/report.js"
+import { buildRequirementsMapLayer } from "../core/requirements-map-layer.js"
+import { buildWorkflowMapLayer } from "../core/workflow-map.js"
 import { loadRattorneyOngoing } from "../core/rattorney-bridge.js"
 import { RECORDS_SERVICE_URL_ENV, readRecordsAs } from "../records/records-connection.js"
 import { recordsAccessDirectory } from "../records/access-config.js"
@@ -11,13 +13,15 @@ import { loadCockpitDeveloperAccess } from "./cockpit-access.js"
 import { createReqcoonCockpitDiscovery } from "./cockpit-links.js"
 import { readSelfHostedFont } from "./fonts.js"
 import { readJson, sendJson, sendWriteError } from "./http-json.js"
-import { CockpitLogin, cockpitSessionIdFromCookie, renderCockpitLoginPage } from "./login.js"
+import { CockpitLogin, cockpitSessionIdFromCookie } from "./login.js"
 import { handleCockpitLogin, handleCockpitLogout } from "./login-endpoint.js"
+import { handleMapRouteRequest } from "./map-routes.js"
 import { renderCockpitHtml } from "./page.js"
 import { buildBrandLockupSvg } from "./page/brand-marks.js"
 import { handleProposalDecision } from "./proposal-endpoint.js"
 import { proposalReplayGuard } from "./proposal-guard.js"
 import { proposalViewsOfWorkspace } from "./proposal-view.js"
+import { createCockpitRecordsCache } from "./records-cache.js"
 import { createReqflectMount } from "./reqflect-mount.js"
 import { handleRequirementReview } from "./requirement-review-endpoint.js"
 
@@ -76,14 +80,15 @@ export async function startCockpitServer(options: StartCockpitServerOptions): Pr
   //
   // The Cockpit may open without a login: then it shows the requirements and the links
   // of the workspace, and the records stay away.
-  const endpoint = options.recordsEndpoint ?? process.env[RECORDS_SERVICE_URL_ENV]
+  const endpoint =
+    options.recordsEndpoint !== undefined ? options.recordsEndpoint : env[RECORDS_SERVICE_URL_ENV]
   const developer = loadCockpitDeveloperAccess(accessDirectory)
   const login = new CockpitLogin({ passwordHash: developer?.passwordHash })
 
   // The way to the records of the developer: the service of the records when one is
   // configured, the local store of the workspace when none is.
   const recordsWay = {
-    ...(endpoint ? { endpoint } : {}),
+    ...(endpoint !== undefined ? { endpoint } : {}),
     ...(developer ? { access: developer.token } : {}),
   }
 
@@ -105,15 +110,23 @@ export async function startCockpitServer(options: StartCockpitServerOptions): Pr
       ...recordsWay,
       directory: accessDirectory,
       workspaceRoot: options.workspaceRoot,
+      env,
       guard: proposalReplayGuard(options.workspaceRoot),
     })
+
+  const recordsCache = createCockpitRecordsCache({
+    ...(endpoint !== undefined ? { endpoint } : {}),
+    workspaceRoot: options.workspaceRoot,
+    env,
+    readRecords,
+  })
 
   // The report of the workspace and the proposals of its systems: the two travel
   // together, because the state of a proposal is the comparison of its facts with the
   // text of the workspace today.
   const buildState = async (withRecords = false, evalOptions?: EvaluateWorkspaceOptions) => {
     const rattorney = await loadRattorneyOngoing(options.workspaceRoot)
-    const read = withRecords ? await readRecords() : undefined
+    const read = withRecords ? await recordsCache.read(false) : undefined
     const records = read?.available ? read : undefined
     const report = evaluateWorkspace(
       options.workspaceRoot,
@@ -128,6 +141,19 @@ export async function startCockpitServer(options: StartCockpitServerOptions): Pr
 
   const buildReport = async (withRecords = false, evalOptions?: EvaluateWorkspaceOptions) =>
     (await buildState(withRecords, evalOptions)).report
+
+  const buildLightweightReport = async (
+    withRecords: boolean,
+    forceRefresh: boolean,
+    evalOptions?: EvaluateWorkspaceOptions,
+  ) => {
+    const read = withRecords ? await recordsCache.read(forceRefresh) : undefined
+    const records = read?.available ? read : undefined
+    return evaluateWorkspace(options.workspaceRoot, options.manifestPaths, undefined, records, {
+      ...evalOptions,
+      lightweight: true,
+    })
+  }
 
   const server = createRequestServer(async (req, res) => {
     const method = req.method ?? "GET"
@@ -202,12 +228,17 @@ export async function startCockpitServer(options: StartCockpitServerOptions): Pr
       return
     }
 
-    if (method === "GET" && urlPath === "/") {
+    if (method === "GET" && (urlPath === "/" || urlPath === "/login")) {
       const state = await buildState(Boolean(session), evalOptions)
       const page = renderCockpitHtml(state.report, {
         liveMode: true,
         csrfToken,
         proposals: state.proposals,
+        auth: {
+          enabled: login.enabled || urlPath === "/login",
+          loggedIn: Boolean(session),
+          openDialogOnBoot: urlPath === "/login" && !session,
+        },
         ...(reqflect.available ? { reqflect: { zones: reqflect.zones } } : {}),
       })
       res.writeHead(200, {
@@ -219,14 +250,27 @@ export async function startCockpitServer(options: StartCockpitServerOptions): Pr
       return
     }
 
-    if (method === "GET" && urlPath === "/login") {
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" })
-      res.end(renderCockpitLoginPage({ csrfToken, ...(session ? { loggedIn: true } : {}) }))
+    if (method === "GET" && urlPath === "/api/report") {
+      sendJson(res, 200, await buildReport(Boolean(session), evalOptions), reqflect.headers(urlPath))
       return
     }
 
-    if (method === "GET" && urlPath === "/api/report") {
-      sendJson(res, 200, await buildReport(Boolean(session), evalOptions), reqflect.headers(urlPath))
+    const mapWithRecords = login.enabled ? Boolean(session) : true
+    if (
+      handleMapRouteRequest(req, res, parsedUrl, {
+        workspaceRoot: options.workspaceRoot,
+        ...(options.manifestPaths ? { manifestPaths: options.manifestPaths } : {}),
+        env,
+        getRequirementsLayer: async (forceRefresh, reqcoonUiUrl) => {
+          const rep = await buildLightweightReport(mapWithRecords, forceRefresh, evalOptions)
+          return buildRequirementsMapLayer(rep, reqcoonUiUrl ? { reqcoonUiUrl } : {})
+        },
+        getWorkflowsLayer: async (forceRefresh, reqcoonUiUrl) => {
+          const rep = await buildLightweightReport(mapWithRecords, forceRefresh, evalOptions)
+          return buildWorkflowMapLayer(rep, reqcoonUiUrl ? { reqcoonUiUrl } : {})
+        },
+      })
+    ) {
       return
     }
 
@@ -265,6 +309,7 @@ export async function startCockpitServer(options: StartCockpitServerOptions): Pr
         }
         try {
           const body = await readJson(req)
+          recordsCache.invalidate()
           const answer =
             urlPath === "/api/review"
               ? await handleAlignmentReview(body, {
@@ -295,7 +340,12 @@ export async function startCockpitServer(options: StartCockpitServerOptions): Pr
     sendJson(res, 404, { ok: false, error: "Not found" })
   })
 
-  const closed = new Promise<void>((resolve) => server.once("close", () => resolve()))
+  const closed = new Promise<void>((resolve) =>
+    server.once("close", () => {
+      recordsCache.close()
+      resolve()
+    }),
+  )
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject)
     server.listen(port, host, () => resolve())
@@ -307,6 +357,10 @@ export async function startCockpitServer(options: StartCockpitServerOptions): Pr
     port: addr.port,
     token: csrfToken,
     closed,
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+    close: () =>
+      new Promise<void>((resolve) => {
+        recordsCache.close()
+        server.close(() => resolve())
+      }),
   }
 }

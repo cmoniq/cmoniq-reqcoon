@@ -155,6 +155,7 @@ const KIND_META = {
   IMPL:   { label: "Implementation", short: "Code" },
   TEST:   { label: "Test",           short: "Test" },
   DOC:    { label: "Documentation",  short: "Doc" },
+  WF:     { label: "Workflow",       short: "Workflow" },
 };
 
 /* The functional proof of an alignment — the state of the last recorded test run. */

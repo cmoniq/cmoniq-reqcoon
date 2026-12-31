@@ -47,6 +47,7 @@ import {
   type RecordsShowEntry,
   type RecordsShowResult,
   type RecordsState,
+  type RecordsWorkflowShowEntry,
 } from "./records-answers.js"
 
 export {
@@ -345,6 +346,7 @@ export function reqcoonShow(
   const kind = showFileKindOf(params.files)
   const states = projectsOf(options, allowed, params.project)
   const requirements: RecordsShowEntry[] = []
+  const workflows: RecordsWorkflowShowEntry[] = []
   const stateList: { readonly project: string; readonly state: RecordsState }[] = []
 
   for (const state of states) {
@@ -371,12 +373,19 @@ export function reqcoonShow(
         ...(uiLink ? { uiLink } : {}),
       })
     }
+    for (const workflow of state.workflows ?? []) {
+      if (!wanted.has(workflow.id)) continue
+      found.add(workflow.id)
+      const uiLink = buildReqcoonNodeUiLink(state.project, workflow.id, "requirement-review", options.env)
+      workflows.push({ id: workflow.id, project: state.project, text: workflow.text, hash: workflow.hash, links: workflow.links, ...(uiLink ? { uiLink } : {}) })
+    }
   }
 
   return {
     readOnly: true,
     ids: [...params.ids],
     requirements,
+    ...(workflows.length > 0 ? { workflows } : {}),
     notFound: [...wanted].filter((id) => !found.has(id)),
     states: stateList,
   }

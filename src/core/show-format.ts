@@ -20,6 +20,8 @@ export function formatShowText(result: ShowRequirementsResult): string {
       lines.push(`Version: ${relPrefix}${item.release.tag} (${item.release.revision.slice(0, 7)})`)
     }
     if (item.textHash) lines.push(`Text hash: ${item.textHash}`)
+    if (item.workflowKind) lines.push(`Workflow kind: ${item.workflowKind}${item.workflowValid === false ? " (INVALID)" : ""}`)
+    if (item.workflowHash) lines.push(`Workflow hash: ${item.workflowHash}`)
     if (item.title) lines.push(`Title: ${item.title}`)
     if (item.area) lines.push(`Area: ${item.area}`)
     if (item.requirement) lines.push(`Requirement: ${item.requirement}`)
@@ -77,6 +79,41 @@ export function formatShowText(result: ShowRequirementsResult): string {
         `REFERENCES: ${item.references.map((f) => `${f.path}${f.exists ? (f.sha256 ? ` (${f.sha256})` : "") : " (MISSING)"}`).join(", ")}`,
       )
     }
+    if (item.kind === "WF") {
+      if (item.tracesTo?.length) lines.push(`Traces to: ${item.tracesTo.join(", ")}`)
+      if (item.actorSurfaces) lines.push(`Actor & surfaces: ${item.actorSurfaces}`)
+      if (item.trigger) lines.push(`Trigger: ${item.trigger}`)
+      if (item.interactionBudget) lines.push(`Interaction budget: ${item.interactionBudget}`)
+      if (item.successCriterion) lines.push(`Success criterion: ${item.successCriterion}`)
+      if (item.mapView) {
+        lines.push(`Map view: ${item.mapView}${item.mapViewStatus ? ` [${item.mapViewStatus}]` : ""}`)
+      }
+      if (item.connectionStates?.length) {
+        lines.push("Connections (cmoniq-map):")
+        for (const conn of item.connectionStates) {
+          const tags = [conn.status, conn.place, conn.checkResult].filter(Boolean).join(", ")
+          lines.push(`  - ${conn.from} -> ${conn.to} (${conn.type}) [${tags}]${conn.address ? ` @ ${conn.address}` : ""}`)
+        }
+      } else if (item.connections?.length) {
+        lines.push(`Connections: ${item.connections.map((c) => `${c.from} -> ${c.to} (${c.type})`).join(", ")}`)
+      }
+      if (item.proofs?.length) {
+        lines.push(
+          `Proofs: ${item.proofs.map((p) => `${p.path} (${!p.exists ? "MISSING" : p.tagged ? "tagged" : "untagged"})`).join(", ")}`,
+        )
+      }
+      if (item.steps?.length) {
+        lines.push(`Steps: ${item.steps.length}${item.moments?.length ? ` · Moments: ${item.moments.join(", ")}` : ""}${item.hasStatechart ? " · stateDiagram-v2" : ""}`)
+      }
+      if (item.recoveryBranches?.length) {
+        lines.push(`Recovery branches: ${item.recoveryBranches.length}`)
+      }
+    }
+    if (item.workflows?.length) {
+      lines.push(
+        `WORKFLOWS: ${item.workflows.map((w) => `${w.id} [${w.kind}] — ${w.title} (${w.file}${w.valid ? "" : ", INVALID"})`).join(" | ")}`,
+      )
+    }
     if (item.content) {
       lines.push("--- Content ---")
       lines.push(item.content)
@@ -94,7 +131,7 @@ export function formatShowText(result: ShowRequirementsResult): string {
         }
       }
       if (item.chain.edges.length) {
-        lines.push(`  Edges: ${item.chain.edges.map((e) => `${e.from} --${e.kind}--> ${e.to}${e.srq ? ` (${e.srq})` : ""}`).join(" | ")}`)
+        lines.push(`  Edges: ${item.chain.edges.map((e) => `${e.from} --${e.kind}--> ${e.to}${e.place ? ` [${e.place}]` : ""}${e.srq ? ` (${e.srq})` : ""}`).join(" | ")}`)
       }
     }
     if (item.testsInfo) {

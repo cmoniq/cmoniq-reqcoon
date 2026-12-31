@@ -31,6 +31,7 @@ export {
   type ChangeStartResult,
   type LinkedArtefactsBundle,
   type LinkedFilePresence,
+  type LinkedWorkflowRef,
 } from "./change-start.js"
 export {
   formatRequirementHashesText,

@@ -83,6 +83,14 @@ export interface RecordsRequirementState {
   readonly review?: RecordsReviewState
 }
 
+/** One committed workflow node held in a snapshot (never carries runtime `place`). */
+export interface RecordsWorkflowState {
+  readonly id: string
+  readonly text: string
+  readonly hash: string
+  readonly links: readonly string[]
+}
+
 /** The state of one project, as the records of the service hold it. */
 export interface RecordsProjectState {
   readonly project: string
@@ -94,6 +102,8 @@ export interface RecordsProjectState {
   readonly version?: RecordsVersionState
   /** The requirements of the snapshot of the version. */
   readonly requirements: readonly RecordsRequirementState[]
+  /** The committed workflow nodes of the snapshot of the version (SRQ-REQ-097). */
+  readonly workflows?: readonly RecordsWorkflowState[]
   /** What is missing for the version — never shown as good. */
   readonly missing: readonly string[]
   /** The test reports of the version. */
@@ -182,6 +192,14 @@ export function projectState(
     records.testReports,
     projectVersionIds,
   )
+  const workflows: RecordsWorkflowState[] = nodes
+    .filter((node) => node.kind === "workflow")
+    .map((node) => ({
+      id: node.id,
+      text: node.text ?? "",
+      hash: node.hash,
+      links: [...(node.links ?? [])],
+    }))
   const outdatedAudits = requirements
     .filter((requirement) => requirement.audit?.outdated === true)
     .map((requirement) => requirement.id)
@@ -196,6 +214,7 @@ export function projectState(
       ...(versionTime(version, view, reviews) ? { time: versionTime(version, view, reviews)! } : {}),
     },
     requirements,
+    ...(workflows.length > 0 ? { workflows } : {}),
     missing: projectMissing(version, view, requirements),
     testReports: view.testReports,
     releaseNotes: view.releaseNotes,

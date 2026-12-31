@@ -94,6 +94,10 @@ export interface SystemManifest {
     readonly requirements: readonly string[]
     /** The vision statements of the project (`VIS-<PREFIX>-NNN`). */
     readonly vision: readonly string[]
+    /** Optional multi-kind workflow specification files (`WORKFLOWS.md`), relative to `rootDir` (SRQ-REQ-097). */
+    readonly workflows: readonly string[]
+    /** Optional structural design contract file (`DESIGN.md`) for UI workflow Moment/link checks, relative to `rootDir`. */
+    readonly design?: string
     /** Recorded functional test results of this system (`<id>.json`). */
     readonly testResults: string
     /** Recorded human reviews of this system (`<id>.json`). */

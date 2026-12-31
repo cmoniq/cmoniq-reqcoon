@@ -142,7 +142,8 @@ document.getElementById("camModeBtn")?.addEventListener("click", () => {
 });
 
 window.addEventListener("keydown", (e) => {
-  if (!drawerOpen) {
+  const mapActive = typeof systemMapOpen !== "undefined" && systemMapOpen;
+  if (!drawerOpen && !mapActive) {
     const infoLayer = document.getElementById("infoLayer");
     const pop = document.getElementById("filtersPopover");
     const tag = document.activeElement ? document.activeElement.tagName : "";
@@ -176,6 +177,13 @@ window.addEventListener("keydown", (e) => {
   }
   // The topmost window closes before anything else: it is the thing under the cursor.
   if (closeTopDetailWindow()) {
+    return;
+  }
+  if (mapActive) {
+    const openMapInspector = document.querySelector("#systemMapMount .lc-map-panel.is-open");
+    if (!openMapInspector && typeof setSystemMapOpen === "function") {
+      setSystemMapOpen(false);
+    }
     return;
   }
   const prevEscKey = selectedNode ? selectedNode.graphKey : null;
@@ -241,7 +249,7 @@ function hideStageLoading() {
     loading.hidden = true;
     loading.removeAttribute("aria-busy");
   }
-  if (vp) vp.hidden = false;
+  if (vp) vp.hidden = typeof systemMapOpen !== "undefined" && systemMapOpen;
 }
 
 if (LIVE) {

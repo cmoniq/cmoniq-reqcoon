@@ -33,6 +33,12 @@ export function renderShellCss(galleryCss: string): string {
 ${galleryCss}
   .left-col { display: flex; flex-direction: column; flex: 1 1 auto; height: 100%; min-width: 0; min-height: 0; }
   .stage-body { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  .system-map-panel { display: flex; flex-direction: column; width: 100%; height: 100%; overflow: auto; padding: var(--space-4); gap: var(--space-3); box-sizing: border-box; }
+  .system-map-panel[hidden] { display: none; }
+  .system-map-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+  .system-map-head-left { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; min-width: 0; }
+  .system-map-head-actions { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; }
+  .system-map-mount { flex: 1 1 auto; min-height: 0; }
   .graph-viewport { width: 100%; height: 100%; overflow: hidden; cursor: grab; position: relative; }
   .graph-viewport.dragging { cursor: grabbing; }
   .full-graph-btn { position: absolute; top: var(--space-3); right: var(--space-3); z-index: 4; }

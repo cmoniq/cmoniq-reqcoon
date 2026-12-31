@@ -92,15 +92,25 @@ export function compactReportForEmbed(report: WorkspaceAlignmentReport): unknown
  * is the reading of the workspace. A proposal is shown next to the requirement it changes,
  * so the page needs both.
  */
+export interface ScriptAuthOptions {
+  readonly enabled?: boolean
+  readonly loggedIn?: boolean
+  readonly openDialogOnBoot?: boolean
+}
+
 export function renderScriptSession(
   liveMode: boolean,
   csrf: string,
   embeddedJson: string,
   embeddedProposals: string,
+  auth?: ScriptAuthOptions,
 ): string {
   return `
 const LIVE = ${liveMode ? "true" : "false"};
 const CSRF = ${JSON.stringify(csrf)};
+const AUTH_ENABLED = ${auth?.enabled ? "true" : "false"};
+const AUTH_LOGGED_IN = ${auth?.loggedIn ? "true" : "false"};
+const AUTH_OPEN_ON_BOOT = ${auth?.openDialogOnBoot ? "true" : "false"};
 function hydrateEmbeddedReport(r) {
   for (const sys of (r && r.systems) || []) {
     const sm = new Map((sys.srqs || []).map(s => [s.id, s]));

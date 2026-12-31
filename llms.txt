@@ -16,7 +16,9 @@ Local-first requirement traceability and drift detection.
 ## Agent CLI commands
 - `reqcoon report [--root <dir>] [--json]`
 - `reqcoon search [--root <dir>] [--project <id>] [--path <file>] [--kind <VIS|PRQ|UC|SRQ>] [--limit <n>] [--json] [<query...>]`
+- `reqcoon impact [--root <dir>] [--project <id>] [--path <file> ...] [--base <ref>] [--id <ID> ...] [--query <text>] [--no-git] [--json]`
 - `reqcoon show <ID...> [--root <dir>] [--project <id>] [--chain | --tree] [--tests] [--json]`
+- `reqcoon workflows [--root <dir>] [--project <id>] [--kind <kind>] [--check] [--map-layer] [--json]`
 - `reqcoon ontology [<term or SRQ> | --check] [--root <dir>] [--json]`
 - `reqcoon test [--root <dir>] [--project <id>]`
 - `reqcoon ui [--root <dir>] [--host <h>] [--port <p>] [--no-open]`

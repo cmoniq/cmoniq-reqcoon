@@ -34,7 +34,11 @@ export const SCRIPT_OVERVIEW = `function renderVersionRecordsCard(sys) {
 }
 
 function renderSystemOverview(sys) {
-  const deps = sys.dependencies || [];
+  const deps = (sys.dependencies || []).filter(d => d.kind !== "mapped");
+  const mapConn = sys.mapConnections || null;
+  const mapConnections = mapConn ? (mapConn.connections || []) : [];
+  const mapLibraries = mapConn ? (mapConn.libraries || []) : [];
+  const mapNotCheckable = mapConn ? (mapConn.notCheckable || []) : [];
   const r = sys.rollup;
   const ready = sys.srqs.filter(s => contradictsFulfilment(s, sys.findings).length === 0 && s.alignmentReview?.human !== "fulfilled");
   const reviewableCount = ready.length;
@@ -166,6 +170,8 @@ function renderSystemOverview(sys) {
       \` : ""}
     </div>
 
+    \${renderWorkflowsSection(sys, (sys.workflows || []).map(w => w.id))}
+
     \${renderVersionRecordsCard(sys)}
 
     \${renderInstructionSetPanel(sys)}
@@ -173,6 +179,30 @@ function renderSystemOverview(sys) {
     \${renderReqoncilePanel(sys)}
 
     \${renderRattorneyPanel(sys)}
+
+    \${(mapConnections.length || mapLibraries.length || mapNotCheckable.length) ? \`
+      <div class="lc-card card" data-map-connections="true">
+        <div class="lc-card-head card-head"><h3>Map Connections (\${mapConnections.length + mapLibraries.length})</h3><span class="lc-mono lc-small-print quiet-id">\${esc(mapConn.extensionState || "absent")}</span></div>
+        \${mapConnections.length ? \`
+          <h4>Connections (\${mapConnections.length})</h4>
+          <ul class="lc-row-list file-list">
+            \${mapConnections.map(c => \`<li class="lc-row file-item" data-map-place="\${esc(c.place)}"><span class="lc-row-main file-item-body"><span class="lc-row-name fname">\${esc(c.from)} → \${esc(c.to)} (\${esc(c.type)})\${c.srqs && c.srqs.length ? " · " + esc(c.srqs.join(", ")) : ""}</span><span class="lc-row-detail lc-mono lc-small-print quiet-id">\${esc(c.at || c.what || c.direction)}</span></span><span class="lc-meta-chip pill">\${esc(c.place)}</span></li>\`).join("")}
+          </ul>
+        \` : ""}
+        \${mapLibraries.length ? \`
+          <h4>Libraries (\${mapLibraries.length})</h4>
+          <ul class="lc-row-list file-list">
+            \${mapLibraries.map(l => \`<li class="lc-row file-item" data-map-place="\${esc(l.place)}"><span class="lc-row-main file-item-body"><span class="lc-row-name fname">\${esc(l.role)} \${esc(l.id)}\${l.srqs && l.srqs.length ? " · " + esc(l.srqs.join(", ")) : ""}</span>\${l.what ? \`<span class="lc-row-detail lc-small-print quiet-id">\${esc(l.what)}</span>\` : ""}</span><span class="lc-meta-chip pill">\${esc(l.place)}</span></li>\`).join("")}
+          </ul>
+        \` : ""}
+        \${mapNotCheckable.length ? \`
+          <h4>Not Checkable (\${mapNotCheckable.length})</h4>
+          <ul class="lc-row-list file-list">
+            \${mapNotCheckable.map(n => \`<li class="lc-row file-item" data-map-status="not-checkable"><span class="lc-row-main file-item-body"><span class="lc-row-name fname">\${esc(n.target)}\${n.srq ? " (" + esc(n.srq) + ")" : ""}</span><span class="lc-row-detail lc-small-print quiet-id">\${esc(n.reason)} → \${esc(n.wayOut)}</span></span><span class="lc-meta-chip pill">not-checkable</span></li>\`).join("")}
+          </ul>
+        \` : ""}
+      </div>
+    \` : ""}
 
     \${deps.length ? \`
       <div class="lc-card card">
@@ -273,6 +303,9 @@ function wireReviewButton(button, sys, status, bulk = false) {
       const res = await fetch("/api/review", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": CSRF }, body: JSON.stringify(payload) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
+        if (res.status === 401 && AUTH_ENABLED && typeof openAuthDialog === "function") {
+          openAuthDialog(data.error || "Sign in to save your review.");
+        }
         toast(data.error || "The review could not be saved.", true);
         return;
       }
@@ -313,6 +346,9 @@ function wireRequirementReviewButton(button, sys, status) {
       const res = await fetch("/api/requirement-review", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": CSRF }, body: JSON.stringify(payload) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
+        if (res.status === 401 && AUTH_ENABLED && typeof openAuthDialog === "function") {
+          openAuthDialog(data.error || "Sign in to save your requirement review.");
+        }
         toast(data.error || "The requirement review could not be saved.", true);
         return;
       }

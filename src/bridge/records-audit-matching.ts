@@ -109,6 +109,7 @@ export function auditIsOutdated(
   const linkIds = node.links !== undefined ? new Set(node.links) : undefined
   const matchedLinks = new Set<string>()
   let auditHasFiles = false
+  let auditHasWorkflows = false
   const auditedSnapshotNode =
     audit.systemVersionId !== undefined
       ? findSnapshotRequirementNode(systemVersions, audit.systemVersionId, node.id)
@@ -136,6 +137,13 @@ export function auditIsOutdated(
       if (currentChainNode && currentChainNode.hash !== named.hash) return true
       continue
     }
+    if (named.kind === "workflow") {
+      auditHasWorkflows = true
+      if (linkIds?.has(named.id)) matchedLinks.add(named.id)
+      const currentWorkflow = byId.get(named.id)
+      if (currentWorkflow && currentWorkflow.hash !== named.hash) return true
+      continue
+    }
     if (NON_FILE_NODE_KINDS.has(named.kind)) continue
     auditHasFiles = true
     const linked = linkIds ? resolveLinkedNode(named.id, linkIds, byId) : byId.get(named.id)
@@ -144,10 +152,12 @@ export function auditIsOutdated(
     if (linked.hash !== named.hash) return true
   }
 
-  if (linkIds && auditHasFiles) {
+  if (linkIds && (auditHasFiles || auditHasWorkflows)) {
     for (const link of linkIds) {
       const target = byId.get(link)
       if (!target || NON_FILE_NODE_KINDS.has(target.kind)) continue
+      if (target.kind === "workflow" && !auditHasWorkflows) continue
+      if (target.kind !== "workflow" && !auditHasFiles) continue
       if (!matchedLinks.has(link)) return true
     }
   }

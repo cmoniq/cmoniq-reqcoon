@@ -17,6 +17,7 @@ import type { RecordsAuditNode } from "./model.js"
  */
 
 const REQUIREMENT_ID_PATTERN = /^(VIS|PRQ|EPI|UC|SRQ)-[A-Z0-9]+-\d+$/
+const WORKFLOW_ID_PATTERN = /^WF-[A-Z]{2,4}-\d{2,3}$/
 const MISSING_NODE_HASH = "MISSING"
 
 /** Resolved start node kind for a session audit. */
@@ -26,6 +27,7 @@ export type AuditStartNodeKind =
   | "epic"
   | "use-case"
   | "system-requirement"
+  | "workflow"
   | "implementation"
   | "test"
   | "document"
@@ -124,6 +126,10 @@ export function resolveAuditStartNode(
   system: SystemAlignmentReport,
   nodeId: string,
 ): ResolvedAuditStartNode | undefined {
+  if (WORKFLOW_ID_PATTERN.test(nodeId)) {
+    const wf = (system.workflows ?? []).find((entry) => entry.id === nodeId)
+    return wf ? { id: wf.id, kind: "workflow" } : undefined
+  }
   if (REQUIREMENT_ID_PATTERN.test(nodeId)) {
     if (findSrq(system, nodeId)) return { id: nodeId, kind: "system-requirement" }
     if (findUc(system, nodeId)) return { id: nodeId, kind: "use-case" }
@@ -147,13 +153,23 @@ export function collectAuditChainNodes(
 ): readonly RecordsAuditNode[] {
   const reqNodes: RecordsAuditNode[] = []
   const fileNodes: RecordsAuditNode[] = []
+  const workflowNodes: RecordsAuditNode[] = []
   const seenReq = new Set<string>()
   const seenFiles = new Set<string>()
+  const seenWorkflows = new Set<string>()
+  const workflowById = new Map((system.workflows ?? []).map((wf) => [wf.id, wf]))
 
   const addReq = (id: string, hash: string): void => {
     if (seenReq.has(id)) return
     seenReq.add(id)
     reqNodes.push({ id, kind: "requirement", hash })
+  }
+  const addWorkflow = (wfId: string): void => {
+    if (seenWorkflows.has(wfId)) return
+    const wf = workflowById.get(wfId)
+    if (!wf) return
+    seenWorkflows.add(wfId)
+    workflowNodes.push({ id: wf.id, kind: "workflow", hash: wf.workflowHash })
   }
   const addArtefact = (id: string, file: string, contentHash?: string): void => {
     const hash =
@@ -172,9 +188,11 @@ export function collectAuditChainNodes(
   const addSrqWithFiles = (srq: EvaluatedSrqNode): void => {
     addReq(srq.id, srq.srqHash)
     for (const file of filesOfSrq(srq)) addFile(file.path, file.kind, file.hash)
+    for (const wfId of srq.workflows ?? []) addWorkflow(wfId)
   }
   const collectUc = (uc: EvaluatedUcNode): void => {
     addArtefact(uc.id, uc.file)
+    for (const wfId of uc.workflows ?? []) addWorkflow(wfId)
     const ids = new Set(uc.srqs.map((s) => s.id))
     for (const srq of system.srqs) {
       if (ids.has(srq.id)) addSrqWithFiles(srq)
@@ -187,6 +205,27 @@ export function collectAuditChainNodes(
       for (const uc of epic.ucs) collectUc(uc)
     }
     for (const uc of prq.directUcs) collectUc(uc)
+  }
+
+  if (start.kind === "workflow") {
+    const wf = workflowById.get(start.id)
+    if (!wf) throw new Error(`Unknown workflow "${start.id}" in "${system.id}".`)
+    addWorkflow(wf.id)
+    for (const reqId of wf.tracesTo) {
+      const srq = findSrq(system, reqId)
+      if (srq) {
+        addSrqWithFiles(srq)
+        continue
+      }
+      const ucFound = findUc(system, reqId)
+      if (ucFound) {
+        addArtefact(ucFound.uc.id, ucFound.uc.file)
+      }
+    }
+    for (const proof of wf.proofs) {
+      addFile(proof.path, "test", proof.exists && proof.sha256 ? proof.sha256 : MISSING_NODE_HASH)
+    }
+    return [...reqNodes, ...workflowNodes, ...fileNodes]
   }
 
   if (
@@ -248,7 +287,7 @@ export function collectAuditChainNodes(
     collectPrq(prq)
   }
 
-  return [...reqNodes, ...fileNodes]
+  return [...reqNodes, ...workflowNodes, ...fileNodes]
 }
 
 /** Resolve the project-relative source file of a VIS, PRQ, EPI, or UC chain node. */

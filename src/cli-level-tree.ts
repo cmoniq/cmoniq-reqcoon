@@ -113,6 +113,13 @@ const REQCOON_COMMANDS: readonly LevelNode[] = [
     children: [],
   },
   {
+    name: "workflows",
+    summary: "list, validate (--check), or export a cmoniq-map layer (--map-layer) for multi-kind workflows",
+    usage: "[--root <dir>] [--project <id>] [--kind <ui|agent|dev|ops|cli|...>] [--check] [--map-layer] [--json]",
+    flags: ["--root", "--project", "--kind", "--check", "--map-layer", "--json"],
+    children: [],
+  },
+  {
     name: "search",
     summary: "the requirements that speak of the terms",
     usage: "[--root <dir>] [--project <id>] [--path <file>] [--kind <VIS|PRQ|UC|SRQ>] [--limit <n>] [--json] [<query...>]",

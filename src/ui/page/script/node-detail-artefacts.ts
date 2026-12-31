@@ -85,6 +85,121 @@ function renderAgenticStateBadge(agentic) {
   return \`<span class="lc-telemetry-tag telemetry-tag \${cls}" data-agentic-state="\${esc(st)}"><span class="lc-telemetry-led telemetry-led" aria-hidden="true"></span><span>Agentic: \${esc(st)}\${esc(conf)}</span></span>\`;
 }
 
+function renderWorkflowsSection(sys, workflowIds) {
+  if (!workflowIds || !workflowIds.length) return "";
+  const all = sys.workflows || [];
+  const items = workflowIds
+    .map(id => all.find(w => w.id === id))
+    .filter(Boolean);
+  if (!items.length) return "";
+  const rows = items.map(wf => {
+    const missingProof = (wf.proofs || []).some(p => !p.exists);
+    const untaggedProof = (wf.proofs || []).some(p => p.exists && !p.tagged);
+    const tone = !wf.valid || missingProof ? "bad" : untaggedProof ? "warn" : "good";
+    const statusLabel = !wf.valid || missingProof ? "Invalid" : untaggedProof ? "Untagged" : "Valid";
+    return \`
+      <li>
+        <button type="button" class="lc-row file-item clickable" data-jump-workflow="\${esc(wf.id)}">
+          <span class="lc-row-main file-item-body">
+            <span class="lc-row-name fname">\${esc(wf.title)}</span>
+            <span class="lc-row-detail quiet-id">\${esc(wf.id)} · \${esc(wf.file)}:\${esc(String(wf.startLine || 1))}</span>
+          </span>
+          <span class="lc-meta-chip presence-tag">\${esc(wf.kind)}</span>
+          <span class="lc-meta-chip presence-tag" data-tone="\${tone}">\${esc(statusLabel)}</span>
+        </button>
+      </li>
+    \`;
+  }).join("");
+  return \`
+    <div class="lc-card card" data-workflows-card="true">
+      <h3>Workflows (\${items.length})</h3>
+      <ul class="lc-row-list file-list">\${rows}</ul>
+    </div>
+  \`;
+}
+
+function renderWorkflowNodeDetail(sys, wfId) {
+  const wf = (sys.workflows || []).find(w => w.id === wfId);
+  if (!wf) return '<div class="lc-small-print muted">Workflow not found.</div>';
+  const isUi = wf.kind === "ui";
+  const statusCls = wf.valid ? "st-aligned" : "st-drifted";
+  const statusLabel = wf.valid ? "Contract valid" : "Contract findings";
+  const steps = wf.steps || [];
+  const stepTableHtml = steps.length
+    ? (isUi
+      ? \`<table class="lc-table"><thead><tr><th scope="col">Step</th><th scope="col">Place</th><th scope="col">Affordance</th><th scope="col">UI State</th><th scope="col">Moment</th><th scope="col">Next</th></tr></thead><tbody>\${steps.map(row => \`<tr><td class="lc-mono mono">\${esc(row.step)}</td><td>\${esc(row.place)}</td><td>\${formatInlineCode(row.affordance)}</td><td>\${formatInlineCode(row.uiState)}</td><td>\${esc(row.moment || "—")}</td><td>\${esc(row.nextPlace)}</td></tr>\`).join("")}</tbody></table>\`
+      : \`<table class="lc-table"><thead><tr><th scope="col">Step</th><th scope="col">Surface</th><th scope="col">Action</th><th scope="col">State &amp; Output</th><th scope="col">Next</th></tr></thead><tbody>\${steps.map(row => \`<tr><td class="lc-mono mono">\${esc(row.step)}</td><td>\${esc(row.surface)}</td><td>\${formatInlineCode(row.action)}</td><td>\${formatInlineCode(row.stateOutput)}</td><td>\${esc(row.next)}</td></tr>\`).join("")}</tbody></table>\`)
+    : '<div class="lc-small-print muted">No step table rows parsed.</div>';
+
+  const connStates = wf.connectionStates && wf.connectionStates.length ? wf.connectionStates : (wf.connections || []).map(c => ({ ...c, status: "ok" }));
+  const connHtml = connStates.length
+    ? \`<div class="lc-card card" data-workflow-connections="\${esc(wf.id)}">
+        <h3>Cross-Tool Connections (cmoniq-map)</h3>
+        <ul class="lc-row-list file-list">\${connStates.map(c => {
+          const tone = c.status === "missing" || c.checkResult === "wrong" ? "bad" : (c.status === "not-checkable" || c.place === "not-installed" || c.checkResult === "proposed") ? "warn" : "good";
+          const badge = [c.place, c.checkResult, c.status].filter(Boolean).join(" · ");
+          return \`<li class="lc-row file-item"><span class="lc-row-main file-item-body"><span class="lc-row-name fname lc-mono mono">\${esc(c.from)} → \${esc(c.to)} (\${esc(c.type)})</span>\${c.address ? \`<span class="lc-row-detail quiet-id">\${esc(c.address)}</span>\` : (c.reason ? \`<span class="lc-row-detail quiet-id">\${esc(c.reason)}</span>\` : "")}</span><span class="lc-meta-chip presence-tag" data-tone="\${tone}">\${esc(badge)}</span></li>\`;
+        }).join("")}</ul>
+      </div>\`
+    : "";
+
+  const tracedRows = (wf.tracesTo || []).map(reqId => {
+    const targetAttr = reqId.startsWith("SRQ-") ? \`data-jump-srq="\${esc(reqId)}"\`
+      : reqId.startsWith("UC-") ? \`data-jump-uc="\${esc(reqId)}"\`
+      : reqId.startsWith("PRQ-") ? \`data-jump-prq="\${esc(reqId)}"\`
+      : "";
+    if (!targetAttr) return \`<li class="lc-row file-item"><span class="lc-row-name fname lc-mono mono">\${esc(reqId)}</span></li>\`;
+    return \`<li><button type="button" class="lc-row file-item clickable" \${targetAttr}><span class="lc-row-main file-item-body"><span class="lc-row-name fname lc-mono mono">\${esc(reqId)}</span></span></button></li>\`;
+  }).join("");
+
+  const proofRows = (wf.proofs || []).map(p => {
+    const tone = !p.exists ? "bad" : p.tagged ? "good" : "warn";
+    const label = !p.exists ? "Missing" : p.tagged ? "Tagged" : "Untagged";
+    return \`<li><button type="button" class="lc-row file-item clickable" data-jump-file="\${esc(p.path)}" data-jump-kind="TEST"><span class="lc-row-main file-item-body"><span class="lc-row-name fname">\${esc(fileName(p.path))}</span><span class="lc-row-detail fdir">\${dirNameHtml(p.path)}</span></span><span class="lc-meta-chip presence-tag" data-tone="\${tone}">\${esc(label)}</span></button></li>\`;
+  }).join("");
+
+  const recoveryRows = (wf.recoveryBranches || []).map(branch => \`<li class="lc-row file-item"><span class="lc-row-main file-item-body"><span class="lc-row-name fname">\${formatInlineCode(branch)}</span></span></li>\`).join("");
+
+  return \`
+    <div class="lc-card card" data-workflow-detail="\${esc(wf.id)}">
+      <div class="status-strip">
+        <span class="lc-telemetry-tag telemetry-tag \${statusCls}"><span class="lc-telemetry-led telemetry-led" aria-hidden="true"></span><span>\${esc(statusLabel)}</span></span>
+        <span class="lc-meta-chip presence-tag" data-workflow-kind="\${esc(wf.kind)}">\${esc(wf.kind)}</span>
+        \${wf.mapView ? \`<span class="lc-meta-chip presence-tag">Map view: \${esc(wf.mapView)}</span>\` : ""}
+        <span class="lc-mono lc-small-print quiet-id">\${esc(wf.id)}</span>
+      </div>
+      <h3>\${esc(wf.title)}</h3>
+      \${wf.actorSurfaces ? \`<div class="detail-check-line"><strong>Actor &amp; surfaces</strong> \${formatInlineCode(wf.actorSurfaces)}</div>\` : ""}
+      \${wf.trigger ? \`<div class="detail-check-line"><strong>Trigger</strong> \${formatInlineCode(wf.trigger)}</div>\` : ""}
+      \${wf.interactionBudget ? \`<div class="detail-check-line"><strong>Interaction budget</strong> \${formatInlineCode(wf.interactionBudget)}</div>\` : ""}
+      \${wf.successCriterion ? \`<div class="detail-check-line"><strong>Success criterion</strong> \${formatInlineCode(wf.successCriterion)}</div>\` : ""}
+      <details class="lc-disclosure tech">
+        <summary>Source location &amp; workflow hash</summary>
+        <div class="lc-disclosure-body tech-body">
+          <div class="lc-small-print muted">Defined in: <span class="lc-mono mono">\${esc(wf.file)}:\${esc(String(wf.startLine || 1))}-\${esc(String(wf.endLine || 1))}</span></div>
+          <div class="lc-small-print muted">Workflow hash: <span class="lc-mono mono">\${esc(wf.workflowHash || "")}</span></div>
+        </div>
+      </details>
+    </div>
+
+    <div class="lc-card card">
+      <h3>\${isUi ? "Breadboard Steps" : "Operational Flow Steps"} (\${steps.length})</h3>
+      \${stepTableHtml}
+    </div>
+
+    \${recoveryRows ? \`<div class="lc-card card"><h3>Recovery &amp; Edge Branches (\${wf.recoveryBranches.length})</h3><ul class="lc-row-list file-list">\${recoveryRows}</ul></div>\` : ""}
+
+    \${connHtml}
+
+    <div class="lc-card card">
+      <h3>Traces To (\${(wf.tracesTo || []).length})</h3>
+      \${tracedRows ? \`<ul class="lc-row-list file-list">\${tracedRows}</ul>\` : '<div class="lc-small-print muted">None</div>'}
+      <h4>Executable Proof Tests (\${(wf.proofs || []).length})</h4>
+      \${proofRows ? \`<ul class="lc-row-list file-list">\${proofRows}</ul>\` : '<div class="lc-small-print muted">None linked</div>'}
+    </div>
+  \`;
+}
+
 function renderArtefactNodeDetail(sys, kind, id) {
   const art = findArtefact(sys, kind, id);
   if (!art) return '<div class="lc-small-print muted">Node not found.</div>';
@@ -120,6 +235,8 @@ function renderArtefactNodeDetail(sys, kind, id) {
         <div class="lc-disclosure-body tech-body lc-mono mono muted">\${esc(art.file)}</div>
       </details>
     </div>
+
+    \${typeof renderWorkflowsSection === "function" ? renderWorkflowsSection(sys, art.workflows) : ""}
 
     \${renderReqoncileAuditCard(art, sys)}
 

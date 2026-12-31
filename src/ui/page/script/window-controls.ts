@@ -12,8 +12,14 @@ function wireWindowActions(el, sys, win) {
   el.querySelectorAll("[data-jump-srq]").forEach(node => node.addEventListener("click", () => {
     openEntityWindow("SRQ", sys, node.dataset.jumpSrq, false);
   }));
+  el.querySelectorAll("[data-jump-uc]").forEach(node => node.addEventListener("click", () => {
+    openEntityWindow("UC", sys, node.dataset.jumpUc, false);
+  }));
   el.querySelectorAll("[data-jump-prq]").forEach(node => node.addEventListener("click", () => {
     openEntityWindow("PRQ", sys, node.dataset.jumpPrq, false);
+  }));
+  el.querySelectorAll("[data-jump-workflow]").forEach(node => node.addEventListener("click", () => {
+    openEntityWindow("WF", sys, node.dataset.jumpWorkflow, false);
   }));
   el.querySelectorAll("[data-jump-file]").forEach(node => node.addEventListener("click", () => {
     openEntityWindow(node.dataset.jumpKind || "IMPL", sys, node.dataset.jumpFile, false);

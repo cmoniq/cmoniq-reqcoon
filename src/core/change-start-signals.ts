@@ -5,6 +5,7 @@
  * stay independent of the workspace graph traversal.
  */
 
+import type { ConnectionData } from "@cmoniq/cmoniq-config"
 import { spawnSync } from "node:child_process"
 import { relative, resolve } from "node:path"
 import type { WorkspaceRecords } from "../records/workspace-records.js"
@@ -14,7 +15,9 @@ import type { RattorneyOngoing } from "./rattorney-types.js"
 import type {
   AgenticAuditSummary,
   EvaluatedSrqNode,
+  EvaluatedWorkflowNode,
   FileHashEntry,
+  WorkflowConnectionRef,
 } from "./types.js"
 
 /** A linked file path and whether it currently exists on disk. */
@@ -23,12 +26,25 @@ export interface LinkedFilePresence {
   readonly exists: boolean
 }
 
+/** Lightweight workflow reference included in change-start impact bundles (SRQ-REQ-097). */
+export interface LinkedWorkflowRef {
+  readonly id: string
+  readonly kind: string
+  readonly title: string
+  readonly file: string
+  readonly workflowHash: string
+  readonly valid: boolean
+  readonly proofPaths: readonly string[]
+  readonly connections: readonly WorkflowConnectionRef[]
+}
+
 /** Aggregated linked artefacts for an affected requirement or an entire change-start lookup. */
 export interface LinkedArtefactsBundle {
   readonly impl: readonly LinkedFilePresence[]
   readonly tests: readonly LinkedFilePresence[]
   readonly docs: readonly LinkedFilePresence[]
   readonly references: readonly FileHashEntry[]
+  readonly workflows: readonly LinkedWorkflowRef[]
 }
 
 /** One requirement affected by a starting change or linked-file modification (SRQ-REQ-022). */
@@ -65,6 +81,8 @@ export interface ChangeStartOptions {
   readonly rattorneyOngoing?: RattorneyOngoing
   /** Optional records from the records service (attaches agentic states and reviews). */
   readonly records?: WorkspaceRecords
+  /** Optional machine connection data for `@cmoniq/cmoniq-map` workflow impact checks. */
+  readonly connectionData?: ConnectionData
   readonly allowProjects?: ReadonlySet<string>
 }
 
@@ -198,17 +216,31 @@ export function detectGitChangedPaths(
   return [...found].sort()
 }
 
-/** Collect and deduplicate linked implementation, test, doc, and reference artefacts from SRQs. */
+/** Collect and deduplicate linked implementation, test, doc, reference, and workflow artefacts. */
 export function collectArtefactsFromSrqs(
   srqs: readonly EvaluatedSrqNode[],
   extraRefs: readonly FileHashEntry[] = [],
+  extraWorkflows: readonly EvaluatedWorkflowNode[] = [],
 ): LinkedArtefactsBundle {
   const impl = new Map<string, LinkedFilePresence>()
   const tests = new Map<string, LinkedFilePresence>()
   const docs = new Map<string, LinkedFilePresence>()
   const references = new Map<string, FileHashEntry>()
+  const workflows = new Map<string, LinkedWorkflowRef>()
 
   for (const ref of extraRefs) references.set(ref.path, ref)
+  for (const wf of extraWorkflows) {
+    workflows.set(wf.id, {
+      id: wf.id,
+      kind: wf.kind,
+      title: wf.title,
+      file: wf.file,
+      workflowHash: wf.workflowHash,
+      valid: wf.valid,
+      proofPaths: wf.proofs.map((p) => p.path),
+      connections: wf.connections,
+    })
+  }
   for (const srq of srqs) {
     for (const f of srq.impl) impl.set(f.path, { path: f.path, exists: f.exists })
     for (const f of srq.tests) tests.set(f.path, { path: f.path, exists: f.exists })
@@ -221,6 +253,7 @@ export function collectArtefactsFromSrqs(
     tests: [...tests.values()].sort((a, b) => a.path.localeCompare(b.path)),
     docs: [...docs.values()].sort((a, b) => a.path.localeCompare(b.path)),
     references: [...references.values()].sort((a, b) => a.path.localeCompare(b.path)),
+    workflows: [...workflows.values()].sort((a, b) => a.id.localeCompare(b.id)),
   }
 }
 
@@ -351,6 +384,9 @@ export function formatChangeStartText(result: ChangeStartResult): string {
     }
     if (item.artefacts.references.length) {
       lines.push(`REFERENCES: ${item.artefacts.references.map((f) => `${f.path}${f.exists ? "" : " (MISSING)"}`).join(", ")}`)
+    }
+    if (item.artefacts.workflows.length) {
+      lines.push(`WORKFLOWS: ${item.artefacts.workflows.map((w) => `${w.id} [${w.kind}] (${w.file})`).join(", ")}`)
     }
   }
   return `${lines.join("\n")}\n`

@@ -16,6 +16,7 @@ import {
 } from "../records/version-view.js"
 import type { WorkspaceRecords } from "../records/workspace-records.js"
 import type { SrqTestStatus, TestResultFile, TestRunStatus } from "./functional-test-types.js"
+import { getRecordsLookupIndex } from "./records-index.js"
 
 /** Summary of the latest test run of one kind (`unit` or `deployment`) on a version (SRQ-REQ-057). */
 export interface VersionTestKindSummary {
@@ -122,9 +123,7 @@ export function buildSystemVersionTestResults(options: {
 }): SystemVersionTestResults {
   const { records, versionId, localTestResults, explicitVersionSelected } = options
   if (records?.available && versionId) {
-    const versionReports = records.testReports.filter(
-      (report) => report.systemVersionId === versionId,
-    )
+    const versionReports = getRecordsLookupIndex(records).testReportsByVersion.get(versionId) ?? []
     if (versionReports.length > 0 || explicitVersionSelected) {
       const latest = latestTestsByKind(versionReports)
       return {

@@ -12,6 +12,7 @@ import { reportFileWarning } from "../cli-refusals.js"
  */
 export async function writeReportFile(port: number, target: string): Promise<void> {
   try {
+    // connection: outside — the web interface of reqcoon itself
     const response = await fetch(`http://127.0.0.1:${port}/api/report`)
     if (!response.ok) throw new Error(`the cockpit answered ${response.status}`)
     const payload = await response.text()

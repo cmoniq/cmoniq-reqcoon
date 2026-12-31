@@ -3,7 +3,7 @@
   "tool": "reqcoon",
   "version": "0.1.0",
   "sourceRizzdeck": "rizzdeck/rizzdeck.json",
-  "inputHash": "b52c2327d4614608a7774264e459ff8cf49b969e317dfd9baad1488303c0388e",
+  "inputHash": "3187e00f36e18ce43bfc0756c988e1d1dce7c62c2bc14c49b47b75a4e0c52fc9",
   "readOnly": true,
   "skills": [
     {
@@ -123,6 +123,83 @@
         "section": "record-session-audit",
         "callout": "important"
       }
+    }
+  ],
+  "contributions": [
+    {
+      "id": "requirement-identification",
+      "ref": "reqcoon/requirement-identification",
+      "owner": "reqcoon",
+      "label": "requirement identification",
+      "purpose": "Guides the agent to identify, verify, or cite governing requirements and workspace ontology concepts before recording a request reading.",
+      "wireId": "requirement-identification",
+      "supersedesLegacyRuleId": "requirement-identification",
+      "on": [
+        "prompt"
+      ],
+      "priority": "critical",
+      "cadence": "per-turn",
+      "factKeys": [
+        "lines",
+        "briefText",
+        "nudgeText"
+      ],
+      "factJoin": {
+        "lines": "\n"
+      },
+      "followUpChecks": [
+        {
+          "tools": [
+            "reqcoon_search",
+            "mcp__reqcoon__reqcoon_search",
+            "reqcoon_reqcoon_search",
+            "reqcoon_show",
+            "mcp__reqcoon__reqcoon_show",
+            "reqcoon_reqcoon_show"
+          ]
+        },
+        {
+          "commandMatches": "\\breqcoon\\s+(?:search|show)\\b"
+        }
+      ],
+      "forms": {
+        "full": "{{lines}}",
+        "brief": "{{briefText}}",
+        "nudge": "{{nudgeText}}"
+      },
+      "digest": "sha256:725a0110c70e5085a47f59bb1a7a1b651ee1f50a4488b92b4e2416abaefe82dd"
+    },
+    {
+      "id": "chain-propagation-instruction",
+      "ref": "reqcoon/chain-propagation-instruction",
+      "owner": "reqcoon",
+      "label": "requirement chain",
+      "purpose": "Names the requirement chain, affected WF-* workflows, linked tests/docs, and internal orphan files for a read or changed file once per file and workflow per session.",
+      "wireId": "chain-propagation-instruction",
+      "supersedesLegacyRuleId": "chain-propagation-instruction",
+      "on": [
+        "tool.after",
+        "prompt"
+      ],
+      "priority": "high",
+      "cadence": "step",
+      "factKeys": [
+        "lines",
+        "briefText",
+        "nudgeText"
+      ],
+      "factJoin": {
+        "lines": "\n"
+      },
+      "pace": {
+        "perRevision": true
+      },
+      "forms": {
+        "full": "{{lines}}",
+        "brief": "{{briefText}}",
+        "nudge": "{{nudgeText}}"
+      },
+      "digest": "sha256:bc7b2dc75eb4aff49419789137ad67f5963328d9823a2307a15f1159c2b58ec4"
     }
   ]
 }

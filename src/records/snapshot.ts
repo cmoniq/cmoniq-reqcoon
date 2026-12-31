@@ -1,5 +1,6 @@
 import { posix } from "node:path"
 import { isArtefactPageFile, parseArtefactPage, parseSrqRows, parseVisionPage } from "../core/parser.js"
+import { appendWorkflowSnapshotNodes } from "./snapshot-workflows.js"
 import { hashSrqDefinition, hashSrqTerms, sha256Content } from "../core/hash.js"
 import { joinSnapshotRequirementText } from "../core/requirement-text.js"
 import {
@@ -70,6 +71,8 @@ interface SnapshotManifest {
   readonly visionDirs: readonly string[]
   /** The directories of the product requirements, relative to the root of the repository. */
   readonly intentDirs: readonly string[]
+  /** Optional project-relative workflow specification files (`paths.workflows`, SRQ-REQ-097). */
+  readonly workflowPaths: readonly string[]
   /** The links of the manifest. */
   readonly links: readonly {
     readonly srq: string
@@ -165,6 +168,7 @@ function readSnapshotManifest(
     requirementDirs: readStringList(paths.requirements, [`${base}/system-requirements`]),
     visionDirs: readStringList(paths.vision, [`${base}/vision`]),
     intentDirs: readStringList(paths.intent, [`${base}/intent`]),
+    workflowPaths: readStringList(paths.workflows, []),
     links,
   }
 }
@@ -349,11 +353,9 @@ export function buildSystemVersionSnapshot(
     for (const refPath of paths) {
       if (!isSafeRelativeRef(refPath)) continue
       const full = repoPath(manifest.root, refPath)
-      const type = pathTypeAtCommit(first.path, sha, full)
-      if (type !== "file") continue
+      if (pathTypeAtCommit(first.path, sha, full) !== "file") continue
       if (!knownIds.has(full)) {
-        const content = readFileAtCommit(first.path, sha, full)
-        nodes.push({ id: full, kind: RECORDS_SNAPSHOT_NODE_KINDS.reference, hash: sha256Content(content) })
+        nodes.push({ id: full, kind: RECORDS_SNAPSHOT_NODE_KINDS.reference, hash: sha256Content(readFileAtCommit(first.path, sha, full)) })
         knownIds.add(full)
       }
       connect(ownerId, full)
@@ -361,37 +363,25 @@ export function buildSystemVersionSnapshot(
     }
   }
 
-  // The links are written into the nodes now that every node is known.
+  appendWorkflowSnapshotNodes({
+    repoDir: first.path, sha, manifestRoot: manifest.root, workflowPaths: manifest.workflowPaths,
+    nodes, knownIds, repoPath, isSafeRelativeRef, connect,
+  })
+
   for (const node of nodes) {
     const links = linksOfNode.get(node.id)
-    if (!links || links.size === 0) continue
-    node.links = [...links].sort()
+    if (links && links.size > 0) node.links = [...links].sort()
   }
 
   const check = checkRecordsSecrets(
-    nodes.flatMap((node) => [
-      { text: node.id },
-      ...(node.text ? [{ text: node.text }] : []),
-      ...(node.links ?? []).map((link) => ({ text: link })),
-    ]),
+    nodes.flatMap((n) => [{ text: n.id }, ...(n.text ? [{ text: n.text }] : []), ...(n.links ?? []).map((link) => ({ text: link }))]),
   )
-  if (!check.ok) {
-    throw new RecordsSnapshotError(
-      "the content of the snapshot",
-      `the snapshot carries a ${check.category} and is not sent`,
-    )
-  }
+  if (!check.ok) throw new RecordsSnapshotError("the content of the snapshot", `the snapshot carries a ${check.category} and is not sent`)
 
   const pkg = readPackageMetadataAtCommit(first.path, sha, manifest.root)
   const content = {
-    kind: "system-version" as const,
-    schemaVersion: RECORDS_SCHEMA_VERSION,
-    system: options.system,
-    commits,
-    snapshot: { nodes: nodes as readonly RecordsSnapshotNode[] },
-    committedAt,
-    ...pkg,
+    kind: "system-version" as const, schemaVersion: RECORDS_SCHEMA_VERSION, system: options.system,
+    commits, snapshot: { nodes: nodes as readonly RecordsSnapshotNode[] }, committedAt, ...pkg,
   }
-  const id = recordsContentId("system-version", recordsIdentityContent(content))
-  return { ...content, id }
+  return { ...content, id: recordsContentId("system-version", recordsIdentityContent(content)) }
 }

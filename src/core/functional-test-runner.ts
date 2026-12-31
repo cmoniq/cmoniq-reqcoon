@@ -33,6 +33,7 @@ export function runTestCommand(
     let exitGraceTimer: NodeJS.Timeout | undefined
 
     const useProcessGroup = process.platform !== "win32"
+    // connection: outside — the test command of the project
     const child = spawn(command, {
       cwd,
       shell: true,

@@ -214,10 +214,22 @@ export interface RecordsShowEntry {
   readonly uiLink?: ToolUiLink
 }
 
+/** One committed workflow returned by `reqcoon_show` from the snapshot (SRQ-REQ-097). */
+export interface RecordsWorkflowShowEntry {
+  readonly id: string
+  readonly project: string
+  readonly text: string
+  readonly hash: string
+  readonly links: readonly string[]
+  readonly uiLink?: ToolUiLink
+}
+
 export interface RecordsShowResult {
   readonly readOnly: true
   readonly ids: readonly string[]
   readonly requirements: readonly RecordsShowEntry[]
+  /** Committed workflow nodes matching requested `WF-*` IDs, when present in the snapshot. */
+  readonly workflows?: readonly RecordsWorkflowShowEntry[]
   /** The ids that no allowed project holds — the same answer as `reqcoon show` gives. */
   readonly notFound: readonly string[]
   /** The state of the projects that were asked about, as the records hold it. */

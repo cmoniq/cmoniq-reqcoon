@@ -5,12 +5,15 @@
  * without them; `query.ts` re-exports them, so that every caller keeps one import.
  */
 
+import type { ConnectionPlace } from "@cmoniq/cmoniq-map"
 import type { OntologyAuthorityRef, OntologyNeighborRef, OntologyValidity } from "./ontology.js"
 import type { WorkspaceRecords } from "../records/workspace-records.js"
 import type { AlignmentReviewView, RequirementReviewView } from "./review-states.js"
 import type {
   AgenticAuditSummary,
   AlignmentState,
+  EvaluatedWorkflowConnection,
+  EvaluatedWorkflowNode,
   FileHashEntry,
   JudgedRelease,
   ReqoncileSrqAudit,
@@ -18,6 +21,9 @@ import type {
   SystemAlignmentReport,
   SystemVersionView,
   TestCaseResult,
+  WorkflowConnectionRef,
+  WorkflowProofEntry,
+  WorkflowStepRow,
 } from "./types.js"
 
 /**
@@ -42,14 +48,18 @@ export interface SearchRequirementsOptions {
 
 export interface SearchMatch {
   readonly project: string
-  readonly kind: QueryNodeKind | "EPI"
+  readonly kind: QueryNodeKind | "EPI" | "WF"
   readonly id: string
+  /** Workflow kind (`ui`, `agent`, `dev`, `ops`, `cli`, custom) when `kind === "WF"`. */
+  readonly workflowKind?: string
   readonly summary: string
   readonly state: string
   readonly file: string
   readonly matchedOn: readonly string[]
   /** The hash of the id and the wording alone — absent for a vision statement (SRQ-REQ-088). */
   readonly textHash?: string
+  /** Per-section content hash when `kind === "WF"` (SRQ-REQ-097). */
+  readonly workflowHash?: string
 }
 
 export interface SearchRequirementsResult {
@@ -100,6 +110,7 @@ export interface RequirementChainInfo {
     readonly from: string
     readonly to: string
     readonly kind: string
+    readonly place?: ConnectionPlace
     readonly srq?: string
     readonly note?: string
   }[]
@@ -126,8 +137,12 @@ export interface ShownRequirementItem {
   readonly dependsOn?: readonly OntologyNeighborRef[]
   readonly requiredBy?: readonly OntologyNeighborRef[]
   readonly project: string
-  readonly kind: QueryNodeKind | "EPI"
+  readonly kind: QueryNodeKind | "EPI" | "WF"
   readonly id: string
+  /** Workflow kind (`ui`, `agent`, `dev`, `ops`, `cli`, custom) when `kind === "WF"`. */
+  readonly workflowKind?: string
+  /** Per-section hash when `kind === "WF"` (SRQ-REQ-097). */
+  readonly workflowHash?: string
   /** The hash of the id and the wording alone — absent for a vision statement (SRQ-REQ-088). */
   readonly textHash?: string
   readonly title?: string
@@ -166,6 +181,24 @@ export interface ShownRequirementItem {
   readonly tests?: readonly { readonly path: string; readonly exists: boolean }[]
   readonly docs?: readonly { readonly path: string; readonly exists: boolean }[]
   readonly references?: readonly FileHashEntry[]
+  /** Workflows (`WF-*`) tracing to this UC or SRQ (SRQ-REQ-097). */
+  readonly workflows?: readonly EvaluatedWorkflowNode[]
+  /** Workflow-specific fields populated when `kind === "WF"` (SRQ-REQ-097). */
+  readonly tracesTo?: readonly string[]
+  readonly actorSurfaces?: string
+  readonly trigger?: string
+  readonly interactionBudget?: string
+  readonly successCriterion?: string
+  readonly proofs?: readonly WorkflowProofEntry[]
+  readonly connections?: readonly WorkflowConnectionRef[]
+  readonly connectionStates?: readonly EvaluatedWorkflowConnection[]
+  readonly mapView?: string
+  readonly mapViewStatus?: "ok" | "missing" | "not-checkable"
+  readonly steps?: readonly WorkflowStepRow[]
+  readonly moments?: readonly string[]
+  readonly recoveryBranches?: readonly string[]
+  readonly hasStatechart?: boolean
+  readonly workflowValid?: boolean
   readonly staleReasons?: readonly string[]
   readonly systemVersion?: SystemVersionView
   readonly release?: JudgedRelease

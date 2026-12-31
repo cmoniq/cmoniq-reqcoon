@@ -238,5 +238,76 @@
         "callout": "important"
       }
     }
+  ],
+  "contributions": [
+    {
+      "id": "requirement-identification",
+      "label": "requirement identification",
+      "purpose": "Guides the agent to identify, verify, or cite governing requirements and workspace ontology concepts before recording a request reading.",
+      "wireId": "requirement-identification",
+      "supersedesLegacyRuleId": "requirement-identification",
+      "on": [
+        "prompt"
+      ],
+      "priority": "critical",
+      "cadence": "per-turn",
+      "factKeys": [
+        "lines",
+        "briefText",
+        "nudgeText"
+      ],
+      "factJoin": {
+        "lines": "\n"
+      },
+      "followUpChecks": [
+        {
+          "tools": [
+            "reqcoon_search",
+            "mcp__reqcoon__reqcoon_search",
+            "reqcoon_reqcoon_search",
+            "reqcoon_show",
+            "mcp__reqcoon__reqcoon_show",
+            "reqcoon_reqcoon_show"
+          ]
+        },
+        {
+          "commandMatches": "\\breqcoon\\s+(?:search|show)\\b"
+        }
+      ],
+      "forms": {
+        "fullFile": "files/contribution-requirement-identification.md",
+        "brief": "{{briefText}}",
+        "nudge": "{{nudgeText}}"
+      }
+    },
+    {
+      "id": "chain-propagation-instruction",
+      "label": "requirement chain",
+      "purpose": "Names the requirement chain, affected WF-* workflows, linked tests/docs, and internal orphan files for a read or changed file once per file and workflow per session.",
+      "wireId": "chain-propagation-instruction",
+      "supersedesLegacyRuleId": "chain-propagation-instruction",
+      "on": [
+        "tool.after",
+        "prompt"
+      ],
+      "priority": "high",
+      "cadence": "step",
+      "pace": {
+        "perRevision": true
+      },
+      "factKeys": [
+        "lines",
+        "briefText",
+        "nudgeText"
+      ],
+      "factJoin": {
+        "lines": "\n"
+      },
+      "forms": {
+        "fullFile": "files/contribution-chain-propagation.md",
+        "brief": "{{briefText}}",
+        "nudge": "{{nudgeText}}"
+      }
+    }
   ]
 }

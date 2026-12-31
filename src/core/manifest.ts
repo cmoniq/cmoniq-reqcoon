@@ -269,6 +269,9 @@ export function loadSystemManifest(manifestPath: string): SystemManifest {
       // The vision statements of the project: `.specify/vision/` unless the manifest
       // names another folder.
       vision: strOrArr(pathsSec.vision, join(reqBase, "vision")).map((p) => resolvePath(rootDir, p)),
+      // Optional project-relative multi-kind workflow specifications (explicit opt-in; SRQ-REQ-097).
+      workflows: pathsSec.workflows ? strOrArr(pathsSec.workflows, "").filter(Boolean) : [],
+      ...(str(pathsSec.design) ? { design: str(pathsSec.design) } : {}),
       testResults: testResultsPath,
       reviews: reviewsPath,
       release: releasePath,

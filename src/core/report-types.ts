@@ -6,16 +6,19 @@
  * types of the cockpit keeps one import.
  */
 
+import type { ConnectionPlace } from "@cmoniq/cmoniq-map"
 import type { DiscoveredElementRow } from "./element-types.js"
 import type { EvaluatedEpicNode, EvaluatedPrqNode, EvaluatedSrqNode, EvaluatedUcNode, EvaluatedVisionNode } from "./evaluated-nodes.js"
 import type { AlignmentFinding } from "./findings.js"
 import type { JudgedRelease, TestRunStatus } from "./functional-test-types.js"
 import type { ProjectInstructionSetReport, WorkspaceInstructionsReport } from "./instruction-types.js"
 import type { ProjectMode, SystemColour, SystemDependencyDeclaration } from "./manifest-types.js"
+import type { ProjectMapConnectionsReport } from "./map-connections.js"
 import type { SystemRattorneyReport } from "./rattorney-types.js"
 import type { SystemReqoncileReport } from "./reqoncile-types.js"
 import type { HealthRollup } from "./rollup.js"
 import type { WorkspaceOntologyView } from "./ontology.js"
+import type { EvaluatedWorkflowNode } from "./workflow-types.js"
 import type {
   SystemVersionBindings,
   SystemVersionOption,
@@ -65,7 +68,11 @@ export interface SystemAlignmentReport {
   readonly reverseImpl: readonly ReverseImplRow[]
   /** The declared elements of the project (`[[coverage.elements]]`) with their claim state. */
   readonly elements?: readonly DiscoveredElementRow[]
+  /** Multi-kind anticipated workflows declared via `paths.workflows` (SRQ-REQ-097). */
+  readonly workflows?: readonly EvaluatedWorkflowNode[]
   readonly dependencies: readonly SystemDependencyDeclaration[]
+  /** Connections and shared libraries from the shared interface map with machine-local `place` (SRQ-REQ-007, SRQ-REQ-096). */
+  readonly mapConnections?: ProjectMapConnectionsReport
   readonly findings: readonly AlignmentFinding[]
   /** The project handbook of `rizzstructions` that belongs to this project, if connected. */
   readonly instructionSet?: ProjectInstructionSetReport
@@ -90,6 +97,7 @@ export interface WorkspaceAlignmentReport {
     readonly from: string
     readonly to: string
     readonly kind: string
+    readonly place?: ConnectionPlace
     readonly srq?: string
     readonly note?: string
   }[]

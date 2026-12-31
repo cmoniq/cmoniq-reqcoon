@@ -1,28 +1,34 @@
-import { existsSync } from "node:fs"
+import type { ConnectionData } from "@cmoniq/cmoniq-config"
 import { resolve } from "node:path"
 import type { WorkspaceRecords } from "../records/workspace-records.js"
 import { latestTestsByKind } from "../records/version-view.js"
 import { buildArtefactTree } from "./artefact-tree.js"
-import { evaluateElements } from "./element-report.js"
 import { checkMissingProject, checkUcFindings, checkVisionFindings } from "./findings.js"
 import { readTestResultFile } from "./functional-test-results.js"
 import { buildLinkIndex, emptyLinkIndexEntry } from "./link-index.js"
 import { discoverWorkspaceManifests, loadSystemManifest } from "./manifest.js"
-import { ontologyView, readWorkspaceOntology } from "./ontology.js"
-import { checkShadowedOntologyTerms } from "./ontology-terms.js"
+import {
+  loadWorkspaceConnectionMap,
+  resolveProjectMapConnections,
+  type ResolvedWorkspaceConnectionMap,
+} from "./map-connections.js"
+import { ontologyView, readWorkspaceOntology, type WorkspaceOntologyView } from "./ontology.js"
 import { readArtefactDir, readSrqDir, readVisionDir } from "./parser.js"
 import { loadSystemRattorneyData } from "./rattorney-bridge.js"
 import type { RattorneyOngoing } from "./rattorney-types.js"
 import { readReleaseRecord } from "./release.js"
 import {
+  attachWorkspaceProjectExtras,
   buildUpstreamChainHashResolver,
+  buildWorkspaceEdges,
   collectTrackedIncompleteSrqs,
+  evaluateReverseImplCoverage,
   rattorneyReportFor,
   reqoncileReportFor,
   resolveSystemTestStatus,
 } from "./report-sections.js"
 import { rollupFromSrqs } from "./rollup.js"
-import { loadProjectInstructionSet, loadWorkspaceInstructions } from "./rizzstructions-bridge.js"
+import { loadWorkspaceInstructions } from "./rizzstructions-bridge.js"
 import { applyScopeSlice } from "./scope-slice.js"
 import { evaluateSrq } from "./srq-alignment.js"
 import {
@@ -31,12 +37,15 @@ import {
   buildSystemVersionTestResults,
   formatWorkspaceVersionConfigurationName,
   resolveSystemVersionRecord,
-  systemVersionFor,
+  systemVersionViewFromRecord,
 } from "./system-version.js"
-import { expandTrackedFiles } from "./tracked-files.js"
+import { getRecordsLookupIndex } from "./records-index.js"
+import { createWorkflowMapContext, type WorkflowMapContext } from "./workflow-map.js"
+import { evaluateSystemWorkflows } from "./workflow-report.js"
 import type {
   AlignmentFinding,
   EvaluatedSrqNode,
+  FileHashEntry,
   ReverseImplRow,
   SystemAlignmentReport,
   SystemManifest,
@@ -46,18 +55,36 @@ import type {
 /** The summary of a set of requirements — it lives with the function that builds it. */
 export { rollupFromSrqs } from "./rollup.js"
 
-/** Optional evaluation parameters for selecting a specific system version (SRQ-REQ-057). */
+/** Optional evaluation parameters for selecting a specific system version (SRQ-REQ-057) and map data (SRQ-REQ-007). */
 export interface EvaluateSystemOptions {
   /** Select a specific system version by ID, canonical name, or release tag. */
   readonly selectedVersion?: string
+  /** Optional `@cmoniq/cmoniq-config` machine connection data for workflow & map checks (SRQ-REQ-007, SRQ-REQ-097). */
+  readonly connectionData?: ConnectionData
+  /** Optional shared workflow map context across a workspace evaluation. */
+  readonly mapContext?: WorkflowMapContext
+  /** Pre-resolved workspace map shared across systems in `evaluateWorkspace`. */
+  readonly workspaceMap?: ResolvedWorkspaceConnectionMap
+  /** Environment override used when reading connection data. */
+  readonly env?: NodeJS.ProcessEnv
+  /** Skip heavy extras while keeping identical SRQ verdicts (fast `< 1s` Requirements map layer). */
+  readonly lightweight?: boolean
+  /** Optional per-run cache of resolved git HEAD SHAs keyed by git worktree root. */
+  readonly checkoutHeadCache?: Map<string, string | undefined>
 }
 
-/** Optional workspace evaluation parameters (SRQ-REQ-057). */
+/** Optional workspace evaluation parameters (SRQ-REQ-057, SRQ-REQ-007). */
 export interface EvaluateWorkspaceOptions {
   /** Select one system version across matching systems (ID, canonical name, or release tag). */
   readonly selectedVersion?: string
   /** Select a specific system version per project ID. */
   readonly selectedVersions?: Readonly<Record<string, string>>
+  /** Optional `@cmoniq/cmoniq-config` machine connection data for workflow & map checks. */
+  readonly connectionData?: ConnectionData
+  /** Environment override used when reading connection data. */
+  readonly env?: NodeJS.ProcessEnv
+  /** Skip ontology/elements/instruction/tree extras while computing identical SRQ verdicts. */
+  readonly lightweight?: boolean
 }
 
 /**
@@ -78,20 +105,17 @@ export function evaluateSystem(
   const { items: ucMap, duplicates: dupUc } = readArtefactDir(manifest.paths.useCases, "UC", manifest.rootDir)
   const { items: visionMap, duplicates: dupVision } = readVisionDir(manifest.paths.vision, manifest.rootDir)
   const rawSrqs = readSrqDir(manifest.paths.requirements, manifest.rootDir)
-
-  // Apply optional semantic `[scope]` slice over a shared requirement tree (induced subgraph).
-  const slice = manifest.scope
-    ? applyScopeSlice(prqMap, epicMap, ucMap, rawSrqs, manifest.scope)
-    : { prqs: prqMap, epics: epicMap, ucs: ucMap, srqs: rawSrqs }
-
-  for (const d of [...dupPrq, ...dupEpi, ...dupUc]) {
-    findings.push({ severity: "warning", kind: "duplicate-id", nodeId: d.id, path: d.file, message: `Duplicate artefact id ${d.id}` })
-  }
-  for (const d of dupVision) {
-    findings.push({ severity: "warning", kind: "duplicate-id", nodeId: d.id, path: d.file, message: `Duplicate vision id ${d.id}` })
-  }
-  // A product requirement that names a vision statement that is not there.
+  const slice = manifest.scope ? applyScopeSlice(prqMap, epicMap, ucMap, rawSrqs, manifest.scope) : { prqs: prqMap, epics: epicMap, ucs: ucMap, srqs: rawSrqs }
+  for (const d of [...dupPrq, ...dupEpi, ...dupUc]) findings.push({ severity: "warning", kind: "duplicate-id", nodeId: d.id, path: d.file, message: `Duplicate artefact id ${d.id}` })
+  for (const d of dupVision) findings.push({ severity: "warning", kind: "duplicate-id", nodeId: d.id, path: d.file, message: `Duplicate vision id ${d.id}` })
   findings.push(...checkVisionFindings(slice.prqs, visionMap))
+  const definedSpecIds = new Set<string>([...visionMap.keys(), ...slice.prqs.keys(), ...slice.epics.keys(), ...slice.ucs.keys(), ...slice.srqs.map((s) => s.id)])
+  const evaluatedWorkflows = evaluateSystemWorkflows({
+    manifest, definedSpecIds,
+    ...(options?.mapContext ? { mapContext: options.mapContext } : {}),
+    ...(options?.connectionData ? { connectionData: options.connectionData } : {}),
+  })
+  findings.push(...evaluatedWorkflows.findings)
 
   const linkBySrq = buildLinkIndex(manifest.links)
 
@@ -116,6 +140,8 @@ export function evaluateSystem(
   const rattorneyData = loadSystemRattorneyData(manifest.id, rattorneyOngoing)
   const wipRequests = rattorneyData?.requests ?? []
   const trackedIncompleteSrqs = collectTrackedIncompleteSrqs(rattorneyOngoing, wipRequests)
+  const lightweight = options?.lightweight === true
+  const checkoutHeadCache = options?.checkoutHeadCache ?? new Map<string, string | undefined>()
   const selectedVersion = options?.selectedVersion
   const explicitVersionSelected = selectedVersion !== undefined
   const activeVersionRecord = resolveSystemVersionRecord(
@@ -123,13 +149,18 @@ export function evaluateSystem(
     manifest.id,
     selectedVersion,
     manifest.rootDir,
+    checkoutHeadCache,
   )
-  const systemVersion = systemVersionFor(records, manifest.id, manifest.rootDir, selectedVersion)
-  const availableVersions = availableSystemVersions(records, manifest.id)
+  const systemVersion = systemVersionViewFromRecord(
+    activeVersionRecord,
+    manifest.rootDir,
+    checkoutHeadCache,
+  )
+  const availableVersions = lightweight ? [] : availableSystemVersions(records, manifest.id)
   const versionTestReports =
     records?.available && activeVersionRecord
       ? latestTestsByKind(
-          records.testReports.filter((r) => r.systemVersionId === activeVersionRecord.id),
+          getRecordsLookupIndex(records).testReportsByVersion.get(activeVersionRecord.id) ?? [],
         )
       : undefined
   const testResultsByKind = buildSystemVersionTestResults({
@@ -138,7 +169,7 @@ export function evaluateSystem(
     localTestResults: testResults,
     explicitVersionSelected,
   })
-  const versionBindings = buildSystemVersionBindings(records, activeVersionRecord)
+  const versionBindings = lightweight ? undefined : buildSystemVersionBindings(records, activeVersionRecord)
   const upstreamChainHashesForSrq = buildUpstreamChainHashResolver({
     rootDir: manifest.rootDir,
     visions: visionMap,
@@ -150,6 +181,7 @@ export function evaluateSystem(
   const seenSrqIds = new Set<string>()
   const evaluatedSrqs: EvaluatedSrqNode[] = []
   const claimedImplToSrqs = new Map<string, Set<string>>()
+  const fileHashCache = new Map<string, FileHashEntry>()
 
   for (const raw of slice.srqs) {
     if (seenSrqIds.has(raw.id)) {
@@ -167,6 +199,8 @@ export function evaluateSystem(
       ...(explicitVersionSelected ? { explicitVersionSelected } : {}),
       ...(records ? { records } : {}),
       chainNodeHashes: upstreamChainHashesForSrq(raw.serves),
+      workflows: evaluatedWorkflows.workflowsBySrq.get(raw.id) ?? [],
+      fileHashCache,
       wipRequests,
     })
     evaluatedSrqs.push(evaluation.node)
@@ -205,42 +239,35 @@ export function evaluateSystem(
 
   // Reverse IMPL coverage & orphan detection.
   // External projects operate on a read-only contribution slice and never scan whole repos for orphans.
-  const trackedFiles =
-    manifest.mode === "external"
-      ? []
-      : expandTrackedFiles(manifest.rootDir, manifest.trackedImpl, manifest.ignoreImpl)
-  const allImplPaths = new Set<string>([...trackedFiles, ...claimedImplToSrqs.keys()])
-  const reverseImpl: ReverseImplRow[] = [...allImplPaths]
-    .sort()
-    .map((p) => {
-      const srqs = [...(claimedImplToSrqs.get(p) ?? [])].sort()
-      const exists = existsSync(resolve(manifest.rootDir, p))
-      const orphan = srqs.length === 0
-      if (orphan) {
-        findings.push({
-          severity: "warning",
-          kind: "orphan-impl",
-          path: p,
-          message: `Orphan IMPL file not claimed by any SRQ: ${p}`,
-        })
-      }
-      return { path: p, exists, srqs, orphan }
-    })
+  const reverseImpl: ReverseImplRow[] = lightweight
+    ? []
+    : evaluateReverseImplCoverage(manifest, claimedImplToSrqs, findings)
 
   // Assemble hierarchical PRQ -> EPI -> UC -> SRQ tree.
-  const tree = buildArtefactTree({
-    manifest,
-    prqs: slice.prqs,
-    epics: slice.epics,
-    ucs: slice.ucs,
-    visions: visionMap,
-    srqsByUc,
-    rawSrqs: slice.srqs,
-    ...(testResults ? { testResults } : {}),
-    ...(records ? { records } : {}),
-    wipRequests,
-  })
+  const tree = lightweight
+    ? { prqs: [], visions: [], unattachedUcs: [], referenceFindings: [] }
+    : buildArtefactTree({
+        manifest, prqs: slice.prqs, epics: slice.epics, ucs: slice.ucs, visions: visionMap, srqsByUc, rawSrqs: slice.srqs,
+        ...(testResults ? { testResults } : {}),
+        ...(records ? { records } : {}),
+        workflowsByUc: evaluatedWorkflows.workflowsByUc, workflowsBySrq: evaluatedWorkflows.workflowsBySrq, wipRequests,
+      })
   findings.push(...tree.referenceFindings)
+
+  const resolvedMap = lightweight
+    ? undefined
+    : resolveProjectMapConnections({
+        projectId: manifest.id,
+        manifestPath: manifest.manifestPath,
+        dependencies: manifest.dependencies,
+        workspaceMap:
+          options?.workspaceMap ??
+          loadWorkspaceConnectionMap({
+            ...(options?.connectionData !== undefined ? { connectionData: options.connectionData } : {}),
+            ...(options?.env !== undefined ? { env: options.env } : {}),
+          }),
+      })
+  if (resolvedMap) findings.push(...resolvedMap.findings)
 
   const orphanCount = reverseImpl.filter((r) => r.orphan).length
   const incidentCount = findings.filter((f) => f.severity === "incident").length
@@ -275,7 +302,9 @@ export function evaluateSystem(
     unattachedUcs: tree.unattachedUcs,
     srqs: evaluatedSrqs,
     reverseImpl,
+    ...(evaluatedWorkflows.workflows.length > 0 ? { workflows: evaluatedWorkflows.workflows } : {}),
     dependencies: manifest.dependencies,
+    ...(resolvedMap ? { mapConnections: resolvedMap.report } : {}),
     findings,
     ...(reqoncile ? { reqoncile } : {}),
     ...(rattorney ? { rattorney } : {}),
@@ -290,52 +319,47 @@ export function evaluateWorkspace(
   records?: WorkspaceRecords,
   options?: EvaluateWorkspaceOptions,
 ): WorkspaceAlignmentReport {
+  const lightweight = options?.lightweight === true
   const paths = manifestPaths ? [...manifestPaths] : discoverWorkspaceManifests(workspaceRoot)
-  const ontology = ontologyView(readWorkspaceOntology(workspaceRoot))
+  const ontology: WorkspaceOntologyView = lightweight
+    ? { state: "absent", diagnostics: [], concepts: [], dependsOn: [] }
+    : ontologyView(readWorkspaceOntology(workspaceRoot))
+  let sharedMapContext: WorkflowMapContext | undefined
+  const getMapContext = (): WorkflowMapContext => {
+    if (!sharedMapContext) sharedMapContext = createWorkflowMapContext(options?.connectionData)
+    return sharedMapContext
+  }
+  const workspaceMap = lightweight
+    ? undefined
+    : loadWorkspaceConnectionMap({
+        ...(options?.connectionData !== undefined ? { connectionData: options.connectionData } : {}),
+        ...(options?.env !== undefined ? { env: options.env } : {}),
+      })
+  const checkoutHeadCache = new Map<string, string | undefined>()
   const systems = paths.map((p) => {
     const manifest = loadSystemManifest(p)
     const selectedVersion = options?.selectedVersions?.[manifest.id] ?? options?.selectedVersion
+    const sysOptions: EvaluateSystemOptions = {
+      ...(selectedVersion !== undefined ? { selectedVersion } : {}),
+      ...(options?.connectionData ? { connectionData: options.connectionData } : {}),
+      ...(options?.env !== undefined ? { env: options.env } : {}),
+      ...(workspaceMap ? { workspaceMap } : {}),
+      ...(manifest.paths.workflows.length > 0 ? { mapContext: getMapContext() } : {}),
+      ...(lightweight ? { lightweight: true } : {}),
+      checkoutHeadCache,
+    }
     const system = evaluateSystem(
       manifest,
       workspaceRoot,
       rattorneyOngoing,
       records,
-      selectedVersion !== undefined ? { selectedVersion } : undefined,
+      sysOptions,
     )
-    const shadowedTerms = checkShadowedOntologyTerms(manifest, ontology, workspaceRoot)
-    const instructionSet = loadProjectInstructionSet(workspaceRoot, manifest)
-    if (!instructionSet) {
-      const withTerms = shadowedTerms.length ? { ...system, findings: [...system.findings, ...shadowedTerms] } : system
-      return evaluateElements(manifest, withTerms)
-    }
-    // A missing instruction file is a warning, never an incident: the project still builds,
-    // it merely points at rules or skills that are not on disk.
-    const missing = instructionSet.missingFiles.map((path) => ({
-      severity: "warning" as const,
-      kind: "missing-instruction" as const,
-      path,
-      message: `Project handbook "${instructionSet.targetId}": declared file is missing: ${path}`,
-    }))
-    const withInstruction = {
-      ...system,
-      instructionSet,
-      findings: [...system.findings, ...shadowedTerms, ...missing],
-    }
-    return evaluateElements(manifest, withInstruction)
+    if (lightweight) return system
+    return attachWorkspaceProjectExtras(workspaceRoot, manifest, system, ontology)
   })
 
-  const edges: WorkspaceAlignmentReport["edges"][number][] = []
-  for (const sys of systems) {
-    for (const dep of sys.dependencies) {
-      edges.push({
-        from: sys.id,
-        to: dep.target,
-        kind: dep.kind,
-        ...(dep.srq ? { srq: dep.srq } : {}),
-        ...(dep.note ? { note: dep.note } : {}),
-      })
-    }
-  }
+  const edges = buildWorkspaceEdges(systems)
 
   const allSrqs = systems.flatMap((s) => s.srqs)
   const totalOrphans = systems.reduce((acc, s) => acc + s.rollup.orphanImpl, 0)
@@ -343,7 +367,9 @@ export function evaluateWorkspace(
 
   // The instructions of the workspace itself — the always-on layer and the domains. The
   // bridge only reads; a workspace without `rizzstructions` has no such report.
-  const workspaceInstructions = loadWorkspaceInstructions(workspaceRoot, systems)
+  const workspaceInstructions = lightweight
+    ? undefined
+    : loadWorkspaceInstructions(workspaceRoot, systems)
 
   const versionConfigurationName = formatWorkspaceVersionConfigurationName(systems)
 

@@ -3,9 +3,10 @@ import type {
   RecordsAgenticRequirementReview,
   RecordsHumanRequirementReviewRecord,
 } from "../records/review-model.js"
-import { allSemanticAudits, type WorkspaceRecords } from "../records/workspace-records.js"
-import { projectAudits, selectSemanticAudit } from "./audit-freshness.js"
+import { type WorkspaceRecords } from "../records/workspace-records.js"
+import { selectSemanticAudit } from "./audit-freshness.js"
 import { combineFileHashes, hashArtefactText } from "./hash.js"
+import { getRecordsLookupIndex } from "./records-index.js"
 import { humanAlignmentReviewState, type RequirementAudit } from "./records-state.js"
 import type { FileHashEntry, HumanReviewRecord, HumanReviewStatus } from "./types.js"
 
@@ -135,7 +136,12 @@ function humanRequirementReviewState(
   targetId: string,
   project?: string,
 ): { status: RequirementReviewStatus; review?: RequirementReviewRecord } {
-  const record = newestRequirementReview(records.requirementReviews, targetId, project)
+  const index = getRecordsLookupIndex(records)
+  const record = newestRequirementReview(
+    index.requirementReviewsByTarget.get(targetId) ?? [],
+    targetId,
+    project,
+  )
   if (!record) return { status: "unreviewed" }
   const review: RequirementReviewRecord = {
     status: record.status,
@@ -159,10 +165,7 @@ function agenticRequirementReviewState(
   currentHash: string,
   project?: string,
 ): { status: AgenticRequirementReviewStatus; review?: RecordsAgenticRequirementReview } {
-  const audits =
-    project !== undefined
-      ? projectAudits(records, project, new Set([targetId]))
-      : allSemanticAudits(records)
+  const audits = getRecordsLookupIndex(records).auditsCoveringAnyNode(project, targetId)
   const selected = selectSemanticAudit(
     audits,
     (report) => report.requirementReview !== undefined && coversTarget(report, targetId),
@@ -238,9 +241,7 @@ export function alignmentReviewState(
         review: human.review,
         current,
         audits: records
-          ? project !== undefined
-            ? projectAudits(records, project, new Set([srqId]))
-            : allSemanticAudits(records)
+          ? getRecordsLookupIndex(records).auditsCoveringAnyNode(project, srqId)
           : [],
         srqId,
       })

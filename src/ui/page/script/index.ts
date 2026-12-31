@@ -7,6 +7,7 @@
  * a constant.
  */
 
+import { SCRIPT_AUTH_DIALOG } from "./auth-dialog.js"
 import { SCRIPT_CAMERA_HUD } from "./camera-hud.js"
 import { SCRIPT_CAMERA } from "./camera.js"
 import { SCRIPT_CHAIN_EDGES } from "./chain-edges.js"
@@ -28,9 +29,10 @@ import { SCRIPT_PALETTE_ACTIONS } from "./palette-actions.js"
 import { SCRIPT_PANELS } from "./panels.js"
 import { SCRIPT_PROJECT_STRIP } from "./project-strip.js"
 import { SCRIPT_PROPOSALS } from "./proposals.js"
-import { renderScriptSession } from "./session.js"
+import { renderScriptSession, type ScriptAuthOptions } from "./session.js"
 import { SCRIPT_STATE } from "./state.js"
 import { SCRIPT_STICKY_ANCESTORS } from "./sticky-ancestors.js"
+import { SCRIPT_SYSTEM_MAP } from "./system-map.js"
 import { SCRIPT_THEME } from "./theme.js"
 import { SCRIPT_TOP_DOWN_GRAPH } from "./top-down-graph.js"
 import { SCRIPT_TOP_DOWN_LAYOUT } from "./top-down-layout.js"
@@ -50,9 +52,10 @@ export function pageScript(
   csrf: string,
   embeddedJson: string,
   embeddedProposals: string,
+  auth?: ScriptAuthOptions,
 ): string {
   return [
-    renderScriptSession(liveMode, csrf, embeddedJson, embeddedProposals),
+    renderScriptSession(liveMode, csrf, embeddedJson, embeddedProposals, auth),
     SCRIPT_STATE,
     SCRIPT_DAG,
     SCRIPT_OVERHEAD_PROJECTOR,
@@ -80,8 +83,10 @@ export function pageScript(
     SCRIPT_OVERVIEW,
     SCRIPT_INFO_DIALOG,
     SCRIPT_DEEP_LINK,
+    SCRIPT_SYSTEM_MAP,
     SCRIPT_PALETTE_ACTIONS,
     SCRIPT_COCKPIT_SWITCHER,
     SCRIPT_VIEW,
+    SCRIPT_AUTH_DIALOG,
   ].join("")
 }

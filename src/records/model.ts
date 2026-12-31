@@ -90,6 +90,7 @@ export const RECORDS_SNAPSHOT_NODE_KINDS = {
   test: "test",
   doc: "document",
   reference: "reference",
+  workflow: "workflow",
 } as const
 
 /** The snapshot of the commits of a system version. */

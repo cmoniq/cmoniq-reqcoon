@@ -109,6 +109,9 @@ function wireProposalDecisionButton(button, sys, status) {
       const res = await fetch("/api/proposal-decision", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": CSRF }, body: JSON.stringify(payload) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
+        if (res.status === 401 && AUTH_ENABLED && typeof openAuthDialog === "function") {
+          openAuthDialog(data.error || "Sign in to save your decision.");
+        }
         toast(data.error || "The decision could not be saved.", true);
         return;
       }
