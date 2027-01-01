@@ -7,7 +7,7 @@
   </picture>
 </p>
 
-<p align="center"><strong>Track every requirement from product intent to code, tests, and docs in a zero-config local graph — catching drift, gaps, and stale human reviews automatically.</strong></p>
+<p align="center"><strong>Track every requirement and user workflow from product intent to code, tests, and docs in a zero-config local graph — catching drift, gaps, and stale human reviews automatically.</strong></p>
 
 <p align="center">
   <img src="./assets/badges.svg" alt="Apache-2.0 · Node.js >= 22 · Report-Only · Read-Only MCP" width="586" />
@@ -34,7 +34,7 @@
 
 <!-- generated: public-kit.readme-glance -->
 - **Why** — Two orthogonal status sets · Zero-config local SQLite & JSON manifests · Concept-aware search & text hashes · Multi-kind workflows & shared System Map (`@cmoniq/cmoniq-map`) · Strictly read-only MCP bridge → [more](#why-reqcoon)
-- **Better with** — <img src="./assets/companions/rattorney.svg" alt="" width="20" height="20" align="absmiddle" /> rattorney → [gains](#better-with-cmoniq)
+- **Better with** — <img src="./assets/companions/rattorney.svg" alt="" width="20" height="20" align="absmiddle" /> rattorney · <img src="./assets/companions/rizzstructions.svg" alt="" width="20" height="20" align="absmiddle" /> rizzstructions · <img src="./assets/companions/wotter.svg" alt="" width="20" height="20" align="absmiddle" /> wotter · <img src="./assets/companions/tracehound.svg" alt="" width="20" height="20" align="absmiddle" /> tracehound → [gains](#better-with-cmoniq)
 - **Start** — `npm install -g @cmoniq/cmoniq-reqcoon` then `reqcoon report --json` → [Get Started](#get-started)
 - **Surface** — `reqcoon report` · `reqcoon search` · `reqcoon impact` · `reqcoon show <ID...>` · `reqcoon ontology` · `reqcoon test` · `reqcoon ui` / `cockpit` · `reqcoon mcp --readonly` / `bridge` · `reqcoon propose` · `reqcoon session-audit` · `reqcoon config migrate` · `reqcoon init` / `uninstall` · `reqcoon-records` / `reqcoon-records-access` → [Interface Surface](#interface-surface)
 <!-- /generated -->
@@ -81,6 +81,47 @@ rattorney init --yes
 ```
 
 → [github.com/cmoniq/cmoniq-rattorney](https://github.com/cmoniq/cmoniq-rattorney)
+
+</details>
+
+<details>
+<summary><img src="./assets/companions/rizzstructions.svg" alt="" width="20" height="20" align="absmiddle" />&nbsp; <strong>+ rizzstructions</strong> — Your agent receives matching requirements, chains, and documented workflow steps automatically at the exact file or command that touches a rule.</summary>
+
+reqcoon publishes requirement, chain, and workflow-step guidance to rizzstructions, and rizzstructions delivers the matching rules before your agent edits code or runs a step command.
+
+```bash
+npm install -g @cmoniq/cmoniq-rizzstructions
+rizzstructions init --yes
+```
+
+→ [github.com/cmoniq/cmoniq-rizzstructions](https://github.com/cmoniq/cmoniq-rizzstructions)
+
+</details>
+
+<details>
+<summary><img src="./assets/companions/wotter.svg" alt="" width="20" height="20" align="absmiddle" />&nbsp; <strong>+ wotter</strong> — See live service and connection health from wotter right inside the shared interface map of the reqcoon Cockpit.</summary>
+
+The reqcoon Cockpit opens the shared cmoniq-map view and overlays live service and connection checks from wotter alongside reqcoon workflow focus lenses.
+
+```bash
+npm install -g @cmoniq/cmoniq-wotter
+wotter init --yes
+```
+
+→ [github.com/cmoniq/cmoniq-wotter](https://github.com/cmoniq/cmoniq-wotter)
+
+</details>
+
+<details>
+<summary><img src="./assets/companions/tracehound.svg" alt="" width="20" height="20" align="absmiddle" />&nbsp; <strong>+ tracehound</strong> — See which declared connections were actually observed in recent runs inside the shared interface map of reqcoon.</summary>
+
+reqcoon asks tracehound for recorded connection liveness and shows live and quiet edges alongside reqcoon workflow lenses on the shared map.
+
+```bash
+npm install -g @cmoniq/cmoniq-tracehound
+```
+
+→ [github.com/cmoniq/cmoniq-tracehound](https://github.com/cmoniq/cmoniq-tracehound)
 
 </details>
 
@@ -153,7 +194,7 @@ Browse the `reqcoon` listing on [Glama](https://glama.ai/mcp/servers/cmoniq/cmon
 | Document | What's Inside |
 | :--- | :--- |
 | **[Quickstart Guide](docs/quickstart.md)** | 5-minute install, copy-paste agent prompt, workspace setup, search/show/report commands, and launching the Topology Cockpit |
-| **[Technical Reference](docs/reference.md)** | Complete CLI commands and flags, two-status alignment model, JSON workspace and project manifests, ontology graph, read-only MCP bridge, and records service |
+| **[Technical Reference](docs/reference.md)** | Complete CLI commands and flags, two-status alignment model, multi-kind workflow tracing, JSON workspace and project manifests, ontology graph, read-only MCP bridge, and records service |
 | **[`llms.txt`](llms.txt)** | Compact machine-friendly entry point for coding agents |
 
 ## License

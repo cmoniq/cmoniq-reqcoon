@@ -2,6 +2,16 @@
 
 All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
+## 0.12.1 - 2027-01-01
+
+### Changed
+
+- Updated MCP server latency verification to check response times against the live records service.
+
+### Documentation
+
+- Updated `README.md` and `llms.txt` with companion integrations for `rizzstructions`, `wotter`, and `tracehound`, plus workflow tracing and shared interface map summaries.
+
 ## 0.12.0 - 2026-12-31
 
 ### Added

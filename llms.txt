@@ -1,14 +1,14 @@
 <!-- generated: public-kit.llms-header -->
 # reqcoon (@cmoniq/cmoniq-reqcoon)
 
-> Track every requirement from product intent to code, tests, and docs in a zero-config local graph — catching drift, gaps, and stale human reviews automatically.
+> Track every requirement and user workflow from product intent to code, tests, and docs in a zero-config local graph — catching drift, gaps, and stale human reviews automatically.
 
 Local-first requirement traceability and drift detection.
 
 ## Entry points
 - [README](README.md): Overview, highlights, quick start, and companions.
 - [Quickstart guide](docs/quickstart.md): 5-minute install, copy-paste agent prompt, workspace setup, search/show/report commands, and launching the Topology Cockpit
-- [Technical reference](docs/reference.md): Complete CLI commands and flags, two-status alignment model, JSON workspace and project manifests, ontology graph, read-only MCP bridge, and records service
+- [Technical reference](docs/reference.md): Complete CLI commands and flags, two-status alignment model, multi-kind workflow tracing, JSON workspace and project manifests, ontology graph, read-only MCP bridge, and records service
 <!-- /generated -->
 - [Install skill](skills/install-reqcoon/SKILL.md): Self-contained bootstrap procedure for install, `init`, `doctor`, `update`, and `uninstall`.
 - [Architecture diagram spec](assets/architecture.json): Machine-readable local traceability graph (Markdown specs, code/tests/docs, Topology Cockpit, read-only MCP bridge).
@@ -39,6 +39,9 @@ Local-first requirement traceability and drift detection.
 <!-- generated: public-kit.llms-companions -->
 ## Works with
 - [rattorney](https://github.com/cmoniq/cmoniq-rattorney): See which requirements your agents are working on right now.
+- [rizzstructions](https://github.com/cmoniq/cmoniq-rizzstructions): Your agent receives matching requirements, chains, and documented workflow steps automatically at the exact file or command that touches a rule.
+- [wotter](https://github.com/cmoniq/cmoniq-wotter): See live service and connection health from wotter right inside the shared interface map of the reqcoon Cockpit.
+- [tracehound](https://github.com/cmoniq/cmoniq-tracehound): See which declared connections were actually observed in recent runs inside the shared interface map of reqcoon.
 - A guide for your agent (rizzstructions): Your agent gets the guide to the tool when the work calls for the tool. You install no extra skill.
 - Details of a run (tracehound): Hunt down the details of a run of the tool: logged steps, warnings and refusals, in order.
 - Tools that show their requirements (reqflect): See the requirements behind a rattorney command or a reqcoon page, and give feedback on the spot.
