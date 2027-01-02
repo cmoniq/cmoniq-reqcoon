@@ -78,9 +78,10 @@ function isTurnOnlyEnd(reason: string | undefined): boolean {
 }
 
 function extractTouchPath(event: Extract<Event, { kind: "tool.after" }>): string | undefined {
+  if (typeof event.path === "string" && event.path.trim().length > 0) return event.path.trim()
   const input = event.input
   if (!input || typeof input !== "object") return undefined
-  for (const key of ["filePath", "path", "file", "Path", "TargetFile"]) {
+  for (const key of ["file_path", "filePath", "path", "file", "Path", "TargetFile", "notebook_path"]) {
     const val = input[key]
     if (typeof val === "string" && val.trim().length > 0) return val.trim()
   }

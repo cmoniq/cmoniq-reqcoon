@@ -2,6 +2,12 @@
 
 All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
+## 0.13.1 - 2027-01-02
+
+### Fixed
+
+- Included `WORKFLOWS.md` in the published npm tarball so `reqcoon init`, `reqcoon update`, and `reqcoon doctor` validate the bundled rizzdeck cleanly after installing from npm.
+
 ## 0.13.0 - 2027-01-02
 
 ### Added
