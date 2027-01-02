@@ -72,7 +72,7 @@
     "@cmoniq/cmoniq-ide-adapter": "^0.20.0",
     "@cmoniq/cmoniq-logging": "^0.8.0",
     "@cmoniq/cmoniq-map": "^0.4.0",
-    "@cmoniq/cmoniq-rizzler": "^0.10.0"
+    "@cmoniq/cmoniq-rizzler": "^0.11.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
