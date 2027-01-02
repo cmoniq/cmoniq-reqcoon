@@ -1,9 +1,12 @@
 import { existsSync } from "node:fs"
 import { readFlag } from "./cli-args.js"
+import { runWorkflowsNudgeCommand } from "./cli-workflows-nudge.js"
 import type { AlignmentFinding } from "./core/findings.js"
 import { discoverWorkspaceManifests, loadSystemManifest } from "./core/manifest.js"
 import { evaluateWorkspace } from "./core/report.js"
 import { buildWorkflowMapLayer } from "./core/workflow-map.js"
+import { readActiveWorkflowNudgeDismissals } from "./core/workflow-nudge-dismissals.js"
+import { collectUnwiredWorkflowNudges } from "./core/workflow-rizzdeck-nudge.js"
 import { WORKFLOW_KIND_PATTERN, type EvaluatedWorkflowNode } from "./core/workflow-types.js"
 import { eventOf } from "./logging/events.js"
 import { reportRefusal } from "./logging/output.js"
@@ -41,6 +44,10 @@ export async function runWorkflowsCommand(
   root: string,
   writeOut: (text: string) => Promise<void>,
 ): Promise<number> {
+  if (rest[0] === "nudge") {
+    return await runWorkflowsNudgeCommand(rest.slice(1), writeOut)
+  }
+
   const projectFilter = readFlag(rest, "--project")
   const kindFilterRaw = readFlag(rest, "--kind")
   const kindFilter = kindFilterRaw?.trim().toLowerCase()
@@ -122,6 +129,15 @@ export async function runWorkflowsCommand(
     }
   }
 
+  const dismissals = readActiveWorkflowNudgeDismissals({ env: process.env })
+  const nudges = collectUnwiredWorkflowNudges({
+    workspaceRoot: root,
+    manifests: allManifests,
+    ...(projectFilter ? { projectFilter } : {}),
+    ...(kindFilter ? { kindFilter } : {}),
+    dismissals,
+  })
+
   const ok = workflowFindings.length === 0
   const payload = {
     generatedAt: report.generatedAt,
@@ -133,6 +149,7 @@ export async function runWorkflowsCommand(
     workflows: items.map(({ project, workflow }) => ({ project, ...workflow })),
     notChecked,
     findings: workflowFindings.map(({ project, finding }) => ({ project, ...finding })),
+    nudges,
   }
 
   if (asJson) {
@@ -168,6 +185,18 @@ export async function runWorkflowsCommand(
     lines.push("Workflow findings:")
     for (const { project, finding } of workflowFindings) {
       lines.push(`  - [${project}] (${finding.kind}) ${finding.message}`)
+    }
+  }
+  if (nudges.length > 0) {
+    lines.push("")
+    lines.push("Rizzdeck nudges (non-blocking — workflows with Step commands not compiled by any rizzdeck):")
+    for (const nudge of nudges) {
+      lines.push(
+        `  - [${nudge.project}] ${nudge.workflow} (${nudge.file}:${nudge.startLine}) — declare in a rizzdeck, or dismiss:`,
+      )
+      lines.push(`      ${nudge.snoozeCommand}`)
+      lines.push(`      ${nudge.silenceCommand}`)
+      lines.push(`      ${nudge.silenceProjectCommand}`)
     }
   }
   await writeOut(`${lines.join("\n")}\n`)

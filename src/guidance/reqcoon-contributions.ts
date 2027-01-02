@@ -18,7 +18,7 @@ export const REQCOON_CONTRIBUTION_CONTRACT_VERSION = 1
 /** Canonical contribution IDs compiled in `reqcoon/rizzplay/reqcoon.json`. */
 export const REQUIREMENT_IDENTIFICATION_CONTRIBUTION_REF = "reqcoon/requirement-identification"
 export const CHAIN_PROPAGATION_CONTRIBUTION_REF = "reqcoon/chain-propagation-instruction"
-export const WORKFLOW_STEPS_CONTRIBUTION_REF = "reqcoon/workflow-steps"
+export const WORKFLOW_RIZZDECK_NUDGE_CONTRIBUTION_REF = "reqcoon/workflow-rizzdeck-nudge"
 
 const DEFAULT_TIMEOUT_MS = 1000
 const MAX_LEVELS_UP = 6
@@ -33,7 +33,7 @@ export interface ReqcoonContributionContentRef {
 export interface ReqcoonContributionRefs {
   readonly requirementIdentification?: ReqcoonContributionContentRef
   readonly chainPropagation?: ReqcoonContributionContentRef
-  readonly workflowSteps?: ReqcoonContributionContentRef
+  readonly workflowRizzdeckNudge?: ReqcoonContributionContentRef
 }
 
 /** Generic `POST /state` contribution publication payload. */
@@ -107,8 +107,8 @@ export function loadBundledReqcoonContributionRefs(
       ...(findRef(CHAIN_PROPAGATION_CONTRIBUTION_REF)
         ? { chainPropagation: findRef(CHAIN_PROPAGATION_CONTRIBUTION_REF) }
         : {}),
-      ...(findRef(WORKFLOW_STEPS_CONTRIBUTION_REF)
-        ? { workflowSteps: findRef(WORKFLOW_STEPS_CONTRIBUTION_REF) }
+      ...(findRef(WORKFLOW_RIZZDECK_NUDGE_CONTRIBUTION_REF)
+        ? { workflowRizzdeckNudge: findRef(WORKFLOW_RIZZDECK_NUDGE_CONTRIBUTION_REF) }
         : {}),
     }
     if (!rizzplayPath) cachedRefs = refs
@@ -167,11 +167,11 @@ export function buildChainPropagationContributionRequest(
   return buildContributionRequest(CHAIN_PROPAGATION_CONTRIBUTION_REF, input)
 }
 
-/** Build a `POST /state` contribute or withdraw payload for `reqcoon/workflow-steps`. */
-export function buildWorkflowStepsContributionRequest(
+/** Build a `POST /state` contribute or withdraw payload for `reqcoon/workflow-rizzdeck-nudge`. */
+export function buildWorkflowRizzdeckNudgeContributionRequest(
   input: ReqcoonContributionInput,
 ): ReqcoonContributionStateRequest {
-  return buildContributionRequest(WORKFLOW_STEPS_CONTRIBUTION_REF, input)
+  return buildContributionRequest(WORKFLOW_RIZZDECK_NUDGE_CONTRIBUTION_REF, input)
 }
 
 /** Read `rizzstructions` service address and negotiated contribution contract version. */

@@ -85,9 +85,9 @@ rattorney init --yes
 </details>
 
 <details>
-<summary><img src="./assets/companions/rizzstructions.svg" alt="" width="20" height="20" align="absmiddle" />&nbsp; <strong>+ rizzstructions</strong> — Your agent receives matching requirements, chains, and documented workflow steps automatically at the exact file or command that touches a rule.</summary>
+<summary><img src="./assets/companions/rizzstructions.svg" alt="" width="20" height="20" align="absmiddle" />&nbsp; <strong>+ rizzstructions</strong> — Your agent receives matching requirements, chains, and non-blocking rizzdeck nudges automatically when reading or editing tracked files and workflows.</summary>
 
-reqcoon publishes requirement, chain, and workflow-step guidance to rizzstructions, and rizzstructions delivers the matching rules before your agent edits code or runs a step command.
+reqcoon publishes requirement, chain, and snoozeable workflow-rizzdeck nudge guidance to rizzstructions, and rizzstructions delivers the matching rules at prompt and post-file moments.
 
 ```bash
 npm install -g @cmoniq/cmoniq-rizzstructions

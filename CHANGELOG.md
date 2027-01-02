@@ -2,6 +2,25 @@
 
 All notable changes to `@cmoniq/cmoniq-reqcoon` are documented in this file.
 
+## 0.13.0 - 2027-01-02
+
+### Added
+
+- Added a low-priority, snoozeable `rizzstructions` nudge (`reqcoon workflows nudge dismiss [--clear]`) when an agent reads or edits a `WORKFLOWS.md` file whose `Step commands:` are not yet wired into a project `rizzdeck`.
+
+### Changed
+
+- Retired runtime `workflow-steps` live-guidance delivery from `reqcoon`; workflow `Step commands:` are now compiled directly into `rizzdeck` `tool.before` guards via `@cmoniq/cmoniq-rizzler`.
+
+### Fixed
+
+- Skipped 2-column *"Where the old IDs went"* migration tables in the `req-house-style` adherence check so legacy ID mapping tables are not misflagged as requirement tables.
+- Fixed test-path resolution in cross-tool test suites.
+
+### Documentation
+
+- Documented `reqcoon workflows nudge` and updated `README.md`, `docs/reference.md`, and `llms.txt` for `rizzdeck`-compiled workflow step guards.
+
 ## 0.12.1 - 2027-01-01
 
 ### Changed

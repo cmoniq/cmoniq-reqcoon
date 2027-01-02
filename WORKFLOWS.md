@@ -138,28 +138,28 @@ How people and agents use `reqcoon` to review requirements, find them and check 
 
 ---
 
-## `WF-REQ-06` — Use the requirements and steps that arrive during the work
+## `WF-REQ-06` — Use the requirements and nudges that arrive during the work
 
 - **Kind:** `agent`
-- **Traces to:** `SRQ-REQ-081`, `SRQ-REQ-097`, `SRQ-REQ-098`
+- **Traces to:** `SRQ-REQ-081`, `SRQ-REQ-097`, `SRQ-REQ-102`
 - **Actor & surfaces:** Coding agent · messages of `reqcoon`, delivered by `rizzstructions` in the IDE
-- **Trigger:** The agent gets a prompt, starts a command or touches a file in a registered project
+- **Trigger:** The agent gets a prompt or reads or edits a file in a registered project
 - **Interaction budget:** `0` calls; the messages arrive by themselves
-- **Success criterion:** The agent follows the steps of a workflow, and changes requirements, tests and workflows with the code
-- **Proof:** `test/reqcoon-guidance-contributions.test.ts` (`WF-REQ-06`), `test/reqcoon-workflow-hints.test.ts` (`WF-REQ-06`), `test/workflow-steps.test.ts` (`WF-REQ-06`)
+- **Success criterion:** The agent changes requirements, tests and workflows with the code, and notices unwired workflow `Step commands`
+- **Proof:** `test/reqcoon-guidance-contributions.test.ts` (`WF-REQ-06`), `test/reqcoon-workflow-hints.test.ts` (`WF-REQ-06`), `test/workflow-rizzdeck-nudge.test.ts` (`WF-REQ-06`)
 - **Connections:** `ide-adapter -> reqcoon (hook)`, `reqcoon -> rizzstructions (http)`, `registry -> reqcoon (file)`, `reqcoon -> logs (file)`
 - **Map view:** `turn`
 
 | Step | Surface | Action | State & Output | Next |
 |---|---|---|---|---|
 | 1 | Message with the prompt | Use the named requirements and terms when you record the request | The request names what it serves | Step 2 |
-| 2 | Message before a command | Follow the steps of the workflow that the command starts | The steps and recovery branches arrive word for word, once per session | Step 3 |
-| 3 | Message after a file | Read the chain of the file, and change each part that no longer fits | Requirement, code, test and workflow agree | Done |
+| 2 | Message after a file | Read the chain of the file, and change each part that no longer fits | Requirement, code, test and workflow agree | Step 3 |
+| 3 *(opt)* | Message after reading or editing `WORKFLOWS.md` | Declare unwired `Step commands` in a rizzdeck, or dismiss the low-priority nudge with `reqcoon workflows nudge dismiss` | Workflow commands compile via `rizzler`, or the nudge stays snoozed or silenced | Done |
 
 - **Recovery & edge branches:**
-  - **No message arrives:** Nothing is linked, or `reqcoon` is switched off → look it up as in `WF-REQ-05`.
-  - **The message ends with "The text goes on in":** It was too long → read the named file from that line, then rejoin Step 2.
-  - **The message says that no requirement covers the file:** Link the file in the manifest of the project, or tell the developer → rejoin Step 3.
+  - **No message arrives:** Nothing is linked, the nudge is snoozed or silenced, or `reqcoon` is switched off → look it up as in `WF-REQ-05`.
+  - **The message says that no requirement covers the file:** Link the file in the manifest of the project, or tell the developer → rejoin Step 2.
+  - **A snoozed or silenced nudge should return:** Run `reqcoon workflows nudge dismiss --clear` for that project or workflow → rejoin Step 3.
 
 ---
 
@@ -192,12 +192,12 @@ How people and agents use `reqcoon` to review requirements, find them and check 
 ## `WF-REQ-08` — Check requirements, terms and workflows before landing
 
 - **Kind:** `dev`
-- **Traces to:** `SRQ-REQ-004`, `SRQ-REQ-005`, `SRQ-REQ-019`, `SRQ-REQ-066`, `SRQ-REQ-091`, `SRQ-REQ-094`, `SRQ-REQ-096`, `SRQ-REQ-097`, `SRQ-REQ-099`
+- **Traces to:** `SRQ-REQ-004`, `SRQ-REQ-005`, `SRQ-REQ-019`, `SRQ-REQ-066`, `SRQ-REQ-091`, `SRQ-REQ-094`, `SRQ-REQ-096`, `SRQ-REQ-097`, `SRQ-REQ-099`, `SRQ-REQ-102`
 - **Actor & surfaces:** Developer, agent or CI · Terminal
 - **Trigger:** A requirement, a term, a workflow or a manifest has changed
 - **Interaction budget:** `1` command per check
 - **Success criterion:** The checks of the terms and the workflows end with `0`, and the report shows no new gap
-- **Proof:** `test/report.test.ts` (`WF-REQ-08`), `test/manifest.test.ts` (`WF-REQ-08`), `test/elements.test.ts` (`WF-REQ-08`), `test/missing-project.test.ts` (`WF-REQ-08`), `test/ontology-terms-parity.test.ts` (`WF-REQ-08`), `test/map-connections.test.ts` (`WF-REQ-08`), `test/untracked-incomplete-srq.test.ts` (`WF-REQ-08`), `test/workflows.test.ts` (`WF-REQ-08`), `test/workflow-steps.test.ts` (`WF-REQ-08`), `test/config-migrate.test.ts` (`WF-REQ-08`), `test/test-classes.test.ts` (`WF-REQ-08`)
+- **Proof:** `test/report.test.ts` (`WF-REQ-08`), `test/manifest.test.ts` (`WF-REQ-08`), `test/elements.test.ts` (`WF-REQ-08`), `test/missing-project.test.ts` (`WF-REQ-08`), `test/ontology-terms-parity.test.ts` (`WF-REQ-08`), `test/map-connections.test.ts` (`WF-REQ-08`), `test/untracked-incomplete-srq.test.ts` (`WF-REQ-08`), `test/workflows.test.ts` (`WF-REQ-08`), `test/workflow-steps.test.ts` (`WF-REQ-08`), `test/workflow-rizzdeck-nudge.test.ts` (`WF-REQ-08`), `test/config-migrate.test.ts` (`WF-REQ-08`), `test/test-classes.test.ts` (`WF-REQ-08`)
 - **Connections:** `reqcoon -> rattorney (http)`, `reqcoon -> logs (file)`
 - **Map view:** `requirements`
 - **Step commands:** `reqcoon config migrate` -> step 4

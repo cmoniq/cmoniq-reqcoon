@@ -1,7 +1,7 @@
 /**
  * IDE-agnostic Reqcoon session hook tool publishing `reqcoon/requirement-identification`,
- * `reqcoon/chain-propagation-instruction` and `reqcoon/workflow-steps` contributions to
- * `rizzstructions` (`SRQ-REQ-081`, `SRQ-REQ-098`, `SRQ-RIZ-009`, `SRQ-RIZ-075`, `SRQ-RIZ-040`).
+ * `reqcoon/chain-propagation-instruction` and `reqcoon/workflow-rizzdeck-nudge` contributions
+ * to `rizzstructions` (`SRQ-REQ-081`, `SRQ-REQ-102`, `SRQ-RIZ-009`, `SRQ-RIZ-075`, `SRQ-RIZ-040`).
  */
 import { isAbsolute } from "node:path"
 import { isWritingTool, type Action, type Event, type Tool, type ToolHost } from "@cmoniq/cmoniq-ide-adapter"
@@ -39,10 +39,9 @@ import {
   type RequirementOpeningSnapshot,
 } from "./requirement-identification-policy.js"
 import {
-  forgetGivenWorkflowSteps,
-  forgetWorkflowStepsSession,
-  publishStartedWorkflowSteps,
-} from "./workflow-steps-publish.js"
+  forgetWorkflowRizzdeckNudgeSession,
+  syncWorkflowRizzdeckNudgeForTouch,
+} from "./workflow-rizzdeck-nudge-publish.js"
 
 /** Runs after Rattorney (`0`) publishes `contract` state and before Rizzstructions (`10`) evaluates. */
 export const REQCOON_TOOL_ORDER = 5
@@ -250,22 +249,28 @@ export function createReqcoonSessionTool(options: ReqcoonSessionToolOptions = {}
     })
   }
 
-  const stepsLocation = { env, ...(options.stateDir ? { stateDir: options.stateDir } : {}) }
+  const nudgeLocation = { env, ...(options.stateDir ? { stateDir: options.stateDir } : {}) }
 
-  async function syncWorkflowSteps(event: Extract<Event, { kind: "tool.before" }>): Promise<void> {
-    if (!refs.workflowSteps || !isRegisteredToolEnabled("reqcoon", env)) return
-    const workspaceRoot = await resolveWorkspace(event.sessionId, event.cwd)
-    if (!workspaceRoot) return
-    await publishStartedWorkflowSteps({
-      program: event.ide,
-      session: event.sessionId,
-      tool: event.tool,
-      ...(event.command === undefined ? {} : { command: event.command }),
+  async function syncWorkflowRizzdeckNudge(
+    program: string,
+    session: string,
+    workspaceRoot: string | undefined,
+    rawPath: string,
+    baseDir?: string,
+  ): Promise<void> {
+    if (!refs.workflowRizzdeckNudge || !workspaceRoot || !isRegisteredToolEnabled("reqcoon", env)) return
+    const observedAt = nowIso()
+    await syncWorkflowRizzdeckNudgeForTouch({
+      program,
+      session,
+      rawPath,
+      ...(baseDir ? { baseDir } : {}),
       workspaceRoot,
-      contentRef: refs.workflowSteps,
+      contentRef: refs.workflowRizzdeckNudge,
       publisher,
-      location: stepsLocation,
-      observedAt: nowIso(),
+      location: nudgeLocation,
+      observedAt,
+      now: new Date(observedAt),
     })
   }
 
@@ -284,18 +289,8 @@ export function createReqcoonSessionTool(options: ReqcoonSessionToolOptions = {}
               env,
               ...(options.stateDir ? { stateDir: options.stateDir } : {}),
             })
-            forgetWorkflowStepsSession(event.ide, event.sessionId, stepsLocation)
+            forgetWorkflowRizzdeckNudgeSession(event.ide, event.sessionId, nudgeLocation)
           }
-          return []
-        }
-
-        if (event.kind === "compaction.after") {
-          forgetGivenWorkflowSteps(event.ide, event.sessionId, stepsLocation)
-          return []
-        }
-
-        if (event.kind === "tool.before") {
-          await syncWorkflowSteps(event)
           return []
         }
 
@@ -313,6 +308,7 @@ export function createReqcoonSessionTool(options: ReqcoonSessionToolOptions = {}
           const baseDir = await resolveBaseDir(event.sessionId, event.cwd)
           if (mode && rawPath) {
             await syncChainPropagation(event.ide, event.sessionId, ws, { mode, rawPath, baseDir })
+            await syncWorkflowRizzdeckNudge(event.ide, event.sessionId, ws, rawPath, baseDir)
           }
           if (reqIdTrackers.get(`${event.ide}\0${event.sessionId}`)?.active) {
             await syncRequirementIdentification(event.ide, event.sessionId, ws)

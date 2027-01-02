@@ -117,7 +117,7 @@ export interface GeneralWorkflowStepRow {
   readonly next: string
 }
 
-/** Commands, or tools of an MCP server, that start steps of a workflow (`Step commands`, SRQ-REQ-098). */
+/** Commands, or tools of an MCP server, that start steps of a workflow (`Step commands`, SRQ-REQ-099, SRQ-REQ-102). */
 export interface WorkflowStepCommand {
   readonly commands: readonly string[]
   readonly steps: readonly string[]

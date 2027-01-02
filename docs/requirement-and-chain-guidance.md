@@ -87,17 +87,11 @@ Agents editing code in a Reqcoon-tracked workspace face two recurring failure mo
   - Real `session.end` deletes persisted per-session state (`turn-complete` and `subagent-stop`
     preserve it).
 
-### 3. `reqcoon/workflow-steps` (`tool.before`, `tool.after`, `prompt`, `priority: high`, `pace: { perRevision: true }`)
+### 3. `reqcoon/workflow-rizzdeck-nudge` (`tool.after`, `prompt`, `priority: low`, `pace: { perRevision: true }`)
 
-- **Evidence:** The agent starts a command, or a tool of an MCP server, that a workflow names under
-  `Step commands:`. The comparison reads the program and the subcommand, so `git -C <path> commit` counts as
-  `git commit`.
-- **Intervention:** The title of the workflow, the named steps, the steps of other workflows to which they
-  point, and every recovery branch, word for word from the workflow files. When two started workflows describe
-  the same work, only the one that points to the other speaks.
-- **Silence:** A session gets the same steps once. They come again when rizzstructions did not confirm the
-  delivery, and after a summary.
-- **Size:** At most 32 lines and 7000 bytes; a longer text ends with the file and the line of the workflow.
+- **Evidence:** The agent reads or edits a declared `WORKFLOWS.md` file whose registered project holds at least one workflow with `Step commands:` that no workspace `rizzdeck/rizzdeck.json` explicitly declares for compilation (`SRQ-RZL-019`). Runs strictly on `tool.after` (zero `tool.before` scanning).
+- **Intervention:** A low-priority, non-blocking nudge naming the unwired workflow ID(s), project, and exact `reqcoon workflows nudge dismiss` commands (`--workflow <WF-ID> --for 7d`, `--workflow <WF-ID> --silence`, or `--project <id> --silence`).
+- **Silence:** Stays silent when every `Step commands` workflow in the file is compiled by a workspace rizzdeck, or when the workflow or its project has an active snooze or permanent silence stored under `<stateDir>/workflow-nudge-dismissals.json` (mode `0600`). Withdraws automatically once wired or dismissed.
 
 ## Concrete Case Requiring Information Absent from Ordinary Source Inspection
 

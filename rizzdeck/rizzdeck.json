@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "tool": "reqcoon",
   "version": "0.1.0",
+  "workflows": "../WORKFLOWS.md",
   "skills": [
     {
       "id": "req-house-style",
@@ -280,6 +281,113 @@
           ]
         }
       ]
+    },
+    {
+      "id": "use-reqcoon",
+      "license": "Apache-2.0",
+      "title": "Using `reqcoon`",
+      "description": {
+        "base": "Operates the reqcoon and reqcoon-records CLIs and read-only MCP bridge: looking up requirement chains and impact, checking terms and workflows, recording session audits and proposals, managing the shared records service, version snapshots, benchmark prompts, offline sync, and tool lifecycle. Use when running reqcoon or reqcoon-records commands. Not for writing requirements in house style (use req-house-style) or shaping workflows (use workflow-house-style)."
+      },
+      "rizzplay": {
+        "always": false,
+        "priority": "normal",
+        "triggers": [
+          {
+            "promptMatches": "\\breqcoon(?:-records)?\\b|records\\s+service|offline\\s+cache|system-version\\s+snapshot"
+          },
+          {
+            "commandMatches": "\\breqcoon(?:-records(?:-access)?)?\\b"
+          }
+        ],
+        "forms": {
+          "brief": "Use `reqcoon impact`/`search`/`show`/`ontology` to inspect governing chains before edits, `reqcoon report`/`ontology --check`/`workflows --check` before landing, `reqcoon session-audit`/`propose` for audits and wording proposals, `reqcoon-records` for service/version/prompt evidence, `reqcoon cache-status`/`sync` for offline queues, and `reqcoon init`/`update`/`doctor`/`uninstall` for lifecycle.",
+          "nudge": "Use `reqcoon` / `reqcoon-records` CLI workflows for lookups, checks, audits, proposals, snapshots, sync, and lifecycle."
+        }
+      },
+      "sections": [
+        {
+          "id": "lookup-requirements",
+          "heading": "Look up the requirements of a change",
+          "slices": [
+            {
+              "workflow": "WF-REQ-05"
+            }
+          ]
+        },
+        {
+          "id": "session-guidance",
+          "heading": "Use requirements and nudges during work",
+          "slices": [
+            {
+              "workflow": "WF-REQ-06"
+            }
+          ]
+        },
+        {
+          "id": "audit-and-propose",
+          "heading": "Record an audit or propose a wording",
+          "slices": [
+            {
+              "workflow": "WF-REQ-07"
+            }
+          ]
+        },
+        {
+          "id": "check-before-landing",
+          "heading": "Check requirements, terms, and workflows",
+          "slices": [
+            {
+              "workflow": "WF-REQ-08"
+            }
+          ]
+        },
+        {
+          "id": "shared-records-service",
+          "heading": "Run the shared records service",
+          "slices": [
+            {
+              "workflow": "WF-REQ-09"
+            }
+          ]
+        },
+        {
+          "id": "version-evidence",
+          "heading": "Keep the evidence of a version",
+          "slices": [
+            {
+              "workflow": "WF-REQ-10"
+            }
+          ]
+        },
+        {
+          "id": "benchmark-prompts",
+          "heading": "Tie benchmark results to prompts and versions",
+          "slices": [
+            {
+              "workflow": "WF-REQ-11"
+            }
+          ]
+        },
+        {
+          "id": "offline-sync",
+          "heading": "Keep working while the records service is away",
+          "slices": [
+            {
+              "workflow": "WF-REQ-12"
+            }
+          ]
+        },
+        {
+          "id": "lifecycle",
+          "heading": "Install reqcoon and keep it working",
+          "slices": [
+            {
+              "workflow": "WF-REQ-13"
+            }
+          ]
+        }
+      ]
     }
   ],
   "conditionalInstructions": [
@@ -308,6 +416,33 @@
       "standaloneFallback": {
         "skill": "workflow-house-style",
         "section": "draft-loop",
+        "callout": "important"
+      }
+    },
+    {
+      "workflow": "WF-REQ-07",
+      "priority": "normal",
+      "standaloneFallback": {
+        "skill": "use-reqcoon",
+        "section": "audit-and-propose",
+        "callout": "important"
+      }
+    },
+    {
+      "workflow": "WF-REQ-08",
+      "priority": "normal",
+      "standaloneFallback": {
+        "skill": "use-reqcoon",
+        "section": "check-before-landing",
+        "callout": "important"
+      }
+    },
+    {
+      "workflow": "WF-REQ-10",
+      "priority": "normal",
+      "standaloneFallback": {
+        "skill": "use-reqcoon",
+        "section": "version-evidence",
         "callout": "important"
       }
     }
@@ -347,6 +482,23 @@
           "commandMatches": "\\breqcoon\\s+(?:search|show)\\b"
         }
       ],
+      "situationCheck": {
+        "tools": [
+          "edit",
+          "write",
+          "bash",
+          "Edit",
+          "Write",
+          "Bash",
+          "NotebookEdit",
+          "edit_file",
+          "write_file",
+          "run_command",
+          "write_to_file",
+          "replace_file_content",
+          "multi_replace_file_content"
+        ]
+      },
       "forms": {
         "fullFile": "files/contribution-requirement-identification.md",
         "brief": "{{briefText}}",
@@ -383,16 +535,15 @@
       }
     },
     {
-      "id": "workflow-steps",
-      "label": "workflow steps",
-      "purpose": "Gives the steps and the recovery branches of a workflow when the agent starts one of its step commands, once per session.",
-      "wireId": "workflow-steps",
+      "id": "workflow-rizzdeck-nudge",
+      "label": "workflow rizzdeck nudge",
+      "purpose": "Nudges the developer and agent at low priority when reading or editing a WORKFLOWS.md with Step commands not compiled by any workspace rizzdeck, naming the unwired workflow and the dismiss command.",
+      "wireId": "workflow-rizzdeck-nudge",
       "on": [
-        "tool.before",
         "tool.after",
         "prompt"
       ],
-      "priority": "high",
+      "priority": "low",
       "cadence": "step",
       "pace": {
         "perRevision": true
@@ -406,7 +557,7 @@
         "lines": "\n"
       },
       "forms": {
-        "fullFile": "files/contribution-workflow-steps.md",
+        "fullFile": "files/contribution-workflow-rizzdeck-nudge.md",
         "brief": "{{briefText}}",
         "nudge": "{{nudgeText}}"
       }

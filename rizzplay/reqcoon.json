@@ -3,7 +3,7 @@
   "tool": "reqcoon",
   "version": "0.1.0",
   "sourceRizzdeck": "rizzdeck/rizzdeck.json",
-  "inputHash": "79d1ed52cc8e491a41dfd0235cae29e837377268b1386ce37e40ee87f7046577",
+  "inputHash": "0f95563b3bce066d408885bdb63c8d536b71a1ea588d1be0f621a37adeac53a6",
   "readOnly": true,
   "skills": [
     {
@@ -98,6 +98,28 @@
         "brief": "Show a workflow draft and wait for the approval before you write WORKFLOWS.md. Each step is something the actor does, stays under about 150 characters, and agrees with the source or --help of the command it names and with the skill for the same job. Trace to a UC only when the workflow covers all of it, tag the tests themselves, name untested steps in Proof:, and run reqcoon workflows --project <id> --check.",
         "nudge": "Workflows: draft first, steps the actor does, compared with the real command, tagged tests, reqcoon workflows --check."
       }
+    },
+    {
+      "id": "use-reqcoon",
+      "title": "Using `reqcoon`",
+      "description": "Operates the reqcoon and reqcoon-records CLIs and read-only MCP bridge: looking up requirement chains and impact, checking terms and workflows, recording session audits and proposals, managing the shared records service, version snapshots, benchmark prompts, offline sync, and tool lifecycle. Use when running reqcoon or reqcoon-records commands. Not for writing requirements in house style (use req-house-style) or shaping workflows (use workflow-house-style).",
+      "license": "Apache-2.0",
+      "always": false,
+      "priority": "normal",
+      "triggers": [
+        {
+          "promptMatches": "\\breqcoon(?:-records)?\\b|records\\s+service|offline\\s+cache|system-version\\s+snapshot"
+        },
+        {
+          "commandMatches": "\\breqcoon(?:-records(?:-access)?)?\\b"
+        }
+      ],
+      "emphasis": [],
+      "forms": {
+        "full": "# Using `reqcoon`\n\n## Look up the requirements of a change\n\n### `WF-REQ-05` — Look up the requirements of a change\n\n| Step | Surface | Action | State & Output | Next |\n| --- | --- | --- | --- | --- |\n| 1 | `reqcoon impact`, `reqcoon search`, `reqcoon_search` | Search by changed files, by path or by words | The answer lists requirements, workflows, files and tests | Step 2 |\n| 2 | `reqcoon show <id>`, `reqcoon_show` | Read the wording and the chain of each hit before you change anything | You know what has to stay true | Step 3 |\n| 3 *(opt)* | `reqcoon ontology <term>` | Look up the right term before you name something | The answer names the meaning and the words to avoid | Step 4 |\n| 4 *(opt)* | `reqcoon report`, `reqcoon_check_drift` | See what is open or outdated | The report blocks nothing | Done |\n\n- **Recovery & edge branches:**\n  - **The call is refused:** The answer names the unknown project, id or argument → correct it and rejoin Step 1.\n  - **The records service does not answer:** States show `unknown`, and the wording can still be read → do not take it for \"aligned\", and continue.\n  - **A linked file is missing:** The report names the link → repair it as in `WF-REQ-08`.\n\n## Use requirements and nudges during work\n\n### `WF-REQ-06` — Use the requirements and nudges that arrive during the work\n\n| Step | Surface | Action | State & Output | Next |\n| --- | --- | --- | --- | --- |\n| 1 | Message with the prompt | Use the named requirements and terms when you record the request | The request names what it serves | Step 2 |\n| 2 | Message after a file | Read the chain of the file, and change each part that no longer fits | Requirement, code, test and workflow agree | Step 3 |\n| 3 *(opt)* | Message after reading or editing `WORKFLOWS.md` | Declare unwired `Step commands` in a rizzdeck, or dismiss the low-priority nudge with `reqcoon workflows nudge dismiss` | Workflow commands compile via `rizzler`, or the nudge stays snoozed or silenced | Done |\n\n- **Recovery & edge branches:**\n  - **No message arrives:** Nothing is linked, the nudge is snoozed or silenced, or `reqcoon` is switched off → look it up as in `WF-REQ-05`.\n  - **The message says that no requirement covers the file:** Link the file in the manifest of the project, or tell the developer → rejoin Step 2.\n  - **A snoozed or silenced nudge should return:** Run `reqcoon workflows nudge dismiss --clear` for that project or workflow → rejoin Step 3.\n\n## Record an audit or propose a wording\n\n### `WF-REQ-07` — Record an audit of your change, or propose a wording\n\n| Step | Surface | Action | State & Output | Next |\n| --- | --- | --- | --- | --- |\n| 1 | `reqcoon session-audit --dry-run --json` | Read the whole chain and every linked file, then preview the record | The record is shown, and nothing is stored | Step 2 |\n| 2 | `reqcoon session-audit --json` | Store it as `aligned`, or as `drifted` with each `--difference` | It counts until `reqoncile` audits the requirement | Done |\n| 3 | `reqcoon propose --target <ID>` | Give the new wording with `--text` and the reason with `--reason` | The proposal waits for the decision in `WF-REQ-03` | Done |\n\n- **Recovery & edge branches:**\n  - **The audit is refused:** The message names the field, the hash or the quote that does not match the file → read the file again and rejoin Step 1.\n  - **The proposal is refused:** The message names the unknown id or the missing option → correct it and rejoin Step 3.\n  - **The records service does not answer:** The record waits on this machine → it is sent as in `WF-REQ-12`.\n\n## Check requirements, terms, and workflows\n\n### `WF-REQ-08` — Check requirements, terms and workflows before landing\n\n| Step | Surface | Action | State & Output | Next |\n| --- | --- | --- | --- | --- |\n| 1 | `reqcoon report --project <id>` | Read the gaps of the project | It lists missing files, code without a requirement and open work | Step 2 |\n| 2 | `reqcoon ontology --check` | Check the terms | Exit code `0`, or the wrong term with its place | Step 3 |\n| 3 | `reqcoon workflows --check` | Check the form of the workflows, then compare changed steps with the real command yourself | Exit code `0`, or the workflow and the broken rule | Done |\n| 4 | `reqcoon config migrate` | Only for an old TOML manifest: read the preview, then repeat it with `--apply` | The manifest is JSON | Step 1 |\n\n- **Recovery & edge branches:**\n  - **A check ends with `1`:** Correct the named place → repeat the same step.\n  - **An option is refused:** Exit code `2` and the valid values → correct it and repeat the same step.\n  - **The folder of a project is not on this machine:** The project is named as missing or not checked → run the check where the folder is.\n\n## Run the shared records service\n\n### `WF-REQ-09` — Run the shared records service\n\n| Step | Surface | Action | State & Output | Next |\n| --- | --- | --- | --- | --- |\n| 1 | `reqcoon-records-access add --client <name>` | Give each client its own access; `list` shows them | The access is stored, and no secret is shown | Step 2 |\n| 2 | `reqcoon-records serve` | Start the service, and set `REQCOON_RECORDS_URL` on each client | The clients share one store | Step 3 |\n| 3 *(opt)* | `reqcoon-records switch` | Move older reviews with `rehearse`, `compare` and `run`, in this order | `compare` lists what is missing before anything is moved | Done |\n\n- **Recovery & edge branches:**\n  - **A client is refused (`401`, `403`):** Its access is unknown, or it does not cover this record or project → correct it in Step 1.\n  - **A record is refused because it holds a secret (`400`):** Nothing is stored → remove the secret and send it again.\n  - **`compare` finds a conflict:** Do not start `run` → settle the conflict and rejoin Step 3.\n\n## Keep the evidence of a version\n\n### `WF-REQ-10` — Keep the evidence of a version\n\n| Step | Surface | Action | State & Output | Next |\n| --- | --- | --- | --- | --- |\n| 1 | `reqcoon-records snapshot --system <id>` | Check project and commit with `--dry-run`, then store the snapshot | It holds the requirements of exactly that commit | Step 2 |\n| 2 | `reqcoon-records version set` | Give the snapshot its version name | The name belongs to this commit only | Step 3 |\n| 3 | `reqcoon-records test`, `reqcoon-records release-notes` | Attach the test result and the release notes | They belong to this version | Step 4 |\n| 4 | `reqcoon-records show` | Check what the version has | Missing evidence is named | Done |\n\n- **Recovery & edge branches:**\n  - **The name belongs to another commit (`409`):** Nothing is changed → check version and commit, then rejoin Step 2.\n  - **The records service does not answer:** The record waits on this machine → it is sent as in `WF-REQ-12`.\n\n## Tie benchmark results to prompts and versions\n\n### `WF-REQ-11` — Tie benchmark results to prompts and versions\n\n| Step | Surface | Action | State & Output | Next |\n| --- | --- | --- | --- | --- |\n| 1 | `reqcoon-records prompt sync --lockfile <path> --system <id>` | Store the prompts before the benchmark | New prompts are stored, and known ones are not stored twice | Step 2 |\n| 2 | `benchhound` | Run the benchmark on a machine that reaches the records | Set-up, runs and events are stored with their versions | Step 3 |\n| 3 | `reqcoon-records prompt show <id>` | Look up the prompt that a result names | The exact text of the prompt appears | Done |\n\n- **Recovery & edge branches:**\n  - **A prompt is refused:** It holds a secret, or this version already has another text → remove the secret or raise the version, then rejoin Step 1.\n  - **The service is too old for these records:** The message says so → update the service and rejoin Step 1.\n  - **The records service does not answer:** The results wait as `provisional` → they are sent as in `WF-REQ-12`.\n\n## Keep working while the records service is away\n\n### `WF-REQ-12` — Keep working while the records service is away\n\n| Step | Surface | Action | State & Output | Next |\n| --- | --- | --- | --- | --- |\n| 1 | `reqcoon` or `reqcoon ui` | Keep working as usual | New records wait on this machine; what only the service knows shows `unavailable` | Step 2 |\n| 2 | `reqcoon cache-status` | See what waits and what is parked | Nothing is changed | Step 3 |\n| 3 | `reqcoon sync` | Send it when the service is back; the next use of `reqcoon` does it too | The output counts written, pending and parked records | Done |\n\n- **Recovery & edge branches:**\n  - **The service is still away:** The output says `offline`, with exit code `0`, and everything keeps waiting → rejoin Step 3 later.\n  - **A record is parked:** The requirement changed before its proposal was accepted → decide again as in `WF-REQ-03`.\n  - **No service is set up:** The records are in `.reqcoon/records.db` → ends here, because nothing has to be sent.\n\n## Install reqcoon and keep it working\n\n### `WF-REQ-13` — Install `reqcoon` and keep it working\n\n| Step | Surface | Action | State & Output | Next |\n| --- | --- | --- | --- | --- |\n| 1 | `reqcoon init` | Read what it would set up | Nothing is changed | Step 2 |\n| 2 | `reqcoon init --yes` | Set it up | Skills and settings are in place, and other tools are untouched | Step 3 |\n| 3 | `reqcoon doctor` | Check it | Exit code `0`, or the failing part with its repair command | Done |\n\n- **Recovery & edge branches:**\n  - **The doctor finds outdated skills:** It names each file → run `reqcoon update` and rejoin Step 3.\n  - **The removal should be checked first:** Run `reqcoon uninstall --dry-run` → it lists what would go.\n",
+        "brief": "Use `reqcoon impact`/`search`/`show`/`ontology` to inspect governing chains before edits, `reqcoon report`/`ontology --check`/`workflows --check` before landing, `reqcoon session-audit`/`propose` for audits and wording proposals, `reqcoon-records` for service/version/prompt evidence, `reqcoon cache-status`/`sync` for offline queues, and `reqcoon init`/`update`/`doctor`/`uninstall` for lifecycle.",
+        "nudge": "Use `reqcoon` / `reqcoon-records` CLI workflows for lookups, checks, audits, proposals, snapshots, sync, and lifecycle."
+      }
     }
   ],
   "reminders": [],
@@ -127,6 +149,111 @@
       "standaloneFallback": {
         "skill": "workflow-house-style",
         "section": "draft-loop",
+        "callout": "important"
+      }
+    },
+    {
+      "id": "workflow-wf-req-07-1",
+      "title": "WF-REQ-07 — Record an audit of your change, or propose a wording (steps 1-2)",
+      "on": [
+        "tool.before"
+      ],
+      "priority": "normal",
+      "trigger": {
+        "when": {
+          "commandMatches": "(?<![\\w-])reqcoon\\s+session-audit(?!\\S)"
+        },
+        "followUpAction": "Follow WF-REQ-07 (steps 1-2) and check its recovery branches if any step fails."
+      },
+      "until": "step-end",
+      "forms": {
+        "full": "WF-REQ-07 — Record an audit of your change, or propose a wording\n\n1. `reqcoon session-audit --dry-run --json` | Read the whole chain and every linked file, then preview the record | The record is shown, and nothing is stored\n2. `reqcoon session-audit --json` | Store it as `aligned`, or as `drifted` with each `--difference` | It counts until `reqoncile` audits the requirement\n\nRecovery & edge branches (WF-REQ-07):\n- **The audit is refused:** The message names the field, the hash or the quote that does not match the file → read the file again and rejoin Step 1.\n- **The proposal is refused:** The message names the unknown id or the missing option → correct it and rejoin Step 3.\n- **The records service does not answer:** The record waits on this machine → it is sent as in `WF-REQ-12`.\n\nRecovery & edge branches (WF-REQ-12):\n- **The service is still away:** The output says `offline`, with exit code `0`, and everything keeps waiting → rejoin Step 3 later.\n- **A record is parked:** The requirement changed before its proposal was accepted → decide again as in `WF-REQ-03`.\n- **No service is set up:** The records are in `.reqcoon/records.db` → ends here, because nothing has to be sent.\n\nRecovery & edge branches (WF-REQ-03):\n- **The requirement has changed since the proposal:** `Accept` is missing or refused → reject it, or ask for a new proposal.\n- **`Reject` has no reason:** A message asks for it → rejoin Step 2b.\n- **The proposal is already decided:** The second decision is refused → ends here.\n- **The records service does not answer:** The decision waits on this machine → it is sent as in `WF-REQ-12`.",
+        "brief": "Before running `reqcoon session-audit` (WF-REQ-07, steps 1-2): Read the whole chain and every linked file, then preview the record Then: Store it as `aligned`, or as `drifted` with each `--difference`. Check recovery branches on error.",
+        "nudge": "Follow WF-REQ-07 (steps 1-2): Record an audit of your change, or propose a wording."
+      },
+      "standaloneFallback": {
+        "skill": "use-reqcoon",
+        "section": "audit-and-propose",
+        "callout": "important"
+      }
+    },
+    {
+      "id": "workflow-wf-req-07-2",
+      "title": "WF-REQ-07 — Record an audit of your change, or propose a wording (step 3)",
+      "on": [
+        "tool.before"
+      ],
+      "priority": "normal",
+      "trigger": {
+        "when": {
+          "commandMatches": "(?<![\\w-])reqcoon\\s+propose(?!\\S)"
+        },
+        "followUpAction": "Follow WF-REQ-07 (step 3) and check its recovery branches if any step fails."
+      },
+      "until": "step-end",
+      "forms": {
+        "full": "WF-REQ-07 — Record an audit of your change, or propose a wording\n\n3. `reqcoon propose --target <ID>` | Give the new wording with `--text` and the reason with `--reason` | The proposal waits for the decision in `WF-REQ-03`\n\nWF-REQ-03 — Decide on a proposed wording\n1. `/` Detail window, `Proposals` | Sign in, then compare `Current` with `Proposed` and read the reason | The card shows whether the proposal still fits the text\n2a. `/` Proposal | Click `Accept` | The new wording counts as reviewed; `.specify/` is not changed yet\n2b. `/` Proposal | Write a reason and click `Reject` | The proposal is closed with the reason\n\nRecovery & edge branches (WF-REQ-07):\n- **The audit is refused:** The message names the field, the hash or the quote that does not match the file → read the file again and rejoin Step 1.\n- **The proposal is refused:** The message names the unknown id or the missing option → correct it and rejoin Step 3.\n- **The records service does not answer:** The record waits on this machine → it is sent as in `WF-REQ-12`.\n\nRecovery & edge branches (WF-REQ-03):\n- **The requirement has changed since the proposal:** `Accept` is missing or refused → reject it, or ask for a new proposal.\n- **`Reject` has no reason:** A message asks for it → rejoin Step 2b.\n- **The proposal is already decided:** The second decision is refused → ends here.\n- **The records service does not answer:** The decision waits on this machine → it is sent as in `WF-REQ-12`.\n\nRecovery & edge branches (WF-REQ-12):\n- **The service is still away:** The output says `offline`, with exit code `0`, and everything keeps waiting → rejoin Step 3 later.\n- **A record is parked:** The requirement changed before its proposal was accepted → decide again as in `WF-REQ-03`.\n- **No service is set up:** The records are in `.reqcoon/records.db` → ends here, because nothing has to be sent.",
+        "brief": "Before running `reqcoon propose` (WF-REQ-07, step 3): Give the new wording with `--text` and the reason with `--reason`. Check recovery branches on error.",
+        "nudge": "Follow WF-REQ-07 (step 3): Record an audit of your change, or propose a wording."
+      },
+      "standaloneFallback": {
+        "skill": "use-reqcoon",
+        "section": "audit-and-propose",
+        "callout": "important"
+      }
+    },
+    {
+      "id": "workflow-wf-req-08-1",
+      "title": "WF-REQ-08 — Check requirements, terms and workflows before landing",
+      "on": [
+        "tool.before"
+      ],
+      "priority": "normal",
+      "trigger": {
+        "when": {
+          "commandMatches": "(?<![\\w-])reqcoon\\s+config\\s+migrate(?!\\S)"
+        },
+        "followUpAction": "Follow WF-REQ-08 (step 4) and check its recovery branches if any step fails."
+      },
+      "until": "step-end",
+      "forms": {
+        "full": "WF-REQ-08 — Check requirements, terms and workflows before landing\n\n4. `reqcoon config migrate` | Only for an old TOML manifest: read the preview, then repeat it with `--apply` | The manifest is JSON\n\nRecovery & edge branches (WF-REQ-08):\n- **A check ends with `1`:** Correct the named place → repeat the same step.\n- **An option is refused:** Exit code `2` and the valid values → correct it and repeat the same step.\n- **The folder of a project is not on this machine:** The project is named as missing or not checked → run the check where the folder is.",
+        "brief": "Before running `reqcoon config migrate` (WF-REQ-08, step 4): Only for an old TOML manifest: read the preview, then repeat it with `--apply`. Check recovery branches on error.",
+        "nudge": "Follow WF-REQ-08 (step 4): Check requirements, terms and workflows before landing."
+      },
+      "standaloneFallback": {
+        "skill": "use-reqcoon",
+        "section": "check-before-landing",
+        "callout": "important"
+      }
+    },
+    {
+      "id": "workflow-wf-req-10-1",
+      "title": "WF-REQ-10 — Keep the evidence of a version",
+      "on": [
+        "tool.before"
+      ],
+      "priority": "normal",
+      "trigger": {
+        "when": {
+          "commandMatches": "(?<![\\w-])reqcoon-records\\s+snapshot(?!\\S)"
+        },
+        "any": [
+          {
+            "commandMatches": "(?<![\\w-])reqcoon-records\\s+version\\s+set(?!\\S)"
+          }
+        ],
+        "followUpAction": "Follow WF-REQ-10 (steps 1-2) and check its recovery branches if any step fails."
+      },
+      "until": "step-end",
+      "forms": {
+        "full": "WF-REQ-10 — Keep the evidence of a version\n\n1. `reqcoon-records snapshot --system <id>` | Check project and commit with `--dry-run`, then store the snapshot | It holds the requirements of exactly that commit\n2. `reqcoon-records version set` | Give the snapshot its version name | The name belongs to this commit only\n\nRecovery & edge branches (WF-REQ-10):\n- **The name belongs to another commit (`409`):** Nothing is changed → check version and commit, then rejoin Step 2.\n- **The records service does not answer:** The record waits on this machine → it is sent as in `WF-REQ-12`.\n\nRecovery & edge branches (WF-REQ-12):\n- **The service is still away:** The output says `offline`, with exit code `0`, and everything keeps waiting → rejoin Step 3 later.\n- **A record is parked:** The requirement changed before its proposal was accepted → decide again as in `WF-REQ-03`.\n- **No service is set up:** The records are in `.reqcoon/records.db` → ends here, because nothing has to be sent.\n\nRecovery & edge branches (WF-REQ-03):\n- **The requirement has changed since the proposal:** `Accept` is missing or refused → reject it, or ask for a new proposal.\n- **`Reject` has no reason:** A message asks for it → rejoin Step 2b.\n- **The proposal is already decided:** The second decision is refused → ends here.\n- **The records service does not answer:** The decision waits on this machine → it is sent as in `WF-REQ-12`.",
+        "brief": "Before running `reqcoon-records snapshot`, `reqcoon-records version set` (WF-REQ-10, steps 1-2): Check project and commit with `--dry-run`, then store the snapshot Then: Give the snapshot its version name. Check recovery branches on error.",
+        "nudge": "Follow WF-REQ-10 (steps 1-2): Keep the evidence of a version."
+      },
+      "standaloneFallback": {
+        "skill": "use-reqcoon",
+        "section": "version-evidence",
         "callout": "important"
       }
     }
@@ -168,12 +295,29 @@
           "commandMatches": "\\breqcoon\\s+(?:search|show)\\b"
         }
       ],
+      "situationCheck": {
+        "tools": [
+          "edit",
+          "write",
+          "bash",
+          "Edit",
+          "Write",
+          "Bash",
+          "NotebookEdit",
+          "edit_file",
+          "write_file",
+          "run_command",
+          "write_to_file",
+          "replace_file_content",
+          "multi_replace_file_content"
+        ]
+      },
       "forms": {
         "full": "{{lines}}",
         "brief": "{{briefText}}",
         "nudge": "{{nudgeText}}"
       },
-      "digest": "sha256:725a0110c70e5085a47f59bb1a7a1b651ee1f50a4488b92b4e2416abaefe82dd"
+      "digest": "sha256:aac7aeb3ff4ead08e1e61979fbcca63b56b548818773b8b2acb696224ce4c2f3"
     },
     {
       "id": "chain-propagation-instruction",
@@ -208,18 +352,17 @@
       "digest": "sha256:bc7b2dc75eb4aff49419789137ad67f5963328d9823a2307a15f1159c2b58ec4"
     },
     {
-      "id": "workflow-steps",
-      "ref": "reqcoon/workflow-steps",
+      "id": "workflow-rizzdeck-nudge",
+      "ref": "reqcoon/workflow-rizzdeck-nudge",
       "owner": "reqcoon",
-      "label": "workflow steps",
-      "purpose": "Gives the steps and the recovery branches of a workflow when the agent starts one of its step commands, once per session.",
-      "wireId": "workflow-steps",
+      "label": "workflow rizzdeck nudge",
+      "purpose": "Nudges the developer and agent at low priority when reading or editing a WORKFLOWS.md with Step commands not compiled by any workspace rizzdeck, naming the unwired workflow and the dismiss command.",
+      "wireId": "workflow-rizzdeck-nudge",
       "on": [
-        "tool.before",
         "tool.after",
         "prompt"
       ],
-      "priority": "high",
+      "priority": "low",
       "cadence": "step",
       "factKeys": [
         "lines",
@@ -237,7 +380,7 @@
         "brief": "{{briefText}}",
         "nudge": "{{nudgeText}}"
       },
-      "digest": "sha256:2cb03401fd2e21d402bfdf3b7538ae39ba49b35b5aec78ff94a4a4355a80d53b"
+      "digest": "sha256:ad368e54a9599e9d7975586bee38ea13bce68549de2fb7297a4da82515120db4"
     }
   ]
 }

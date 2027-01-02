@@ -209,6 +209,20 @@ class CheckHouseStyleTests(unittest.TestCase):
             res = run_check(repo, base)
             self.assertEqual(res.returncode, 10, res.stdout + res.stderr)
 
+    def test_where_old_ids_went_two_column_table_is_ignored(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = init_repo(Path(tmp))
+            base = write_and_commit(repo, PAGE, SEED_DOC, "seed")
+            retired = (
+                SEED_DOC
+                + "\n## Where the old IDs went\n\n"
+                + "| Old ID | Place |\n|---|---|\n"
+                + "| SRQ-DEM-098 | retired: replaced by SRQ-DEM-002 |\n"
+            )
+            write_and_commit(repo, PAGE, retired, "record retired id")
+            res = run_check(repo, base)
+            self.assertEqual(res.returncode, 11, res.stdout + res.stderr)
+
     def test_missing_base_exits_with_error_code(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = init_repo(Path(tmp))

@@ -1,5 +1,6 @@
 import { HELP_TEXT } from "./cli-help.js"
 import type { LevelNode } from "./cli-levels.js"
+import { WORKFLOWS_NUDGE_LEVEL } from "./cli-workflows-nudge.js"
 
 /**
  * The levels of the command line of Reqcoon.
@@ -60,8 +61,10 @@ export const REQCOON_VALUE_FLAGS: readonly string[] = [
   "--model",
   "--session",
   "--request",
-  "--system-version",
   "--input",
+  "--workflow",
+  "--for",
+  "--until",
 ]
 
 /** The read-only bridge of the records — the commands below `bridge`. */
@@ -114,10 +117,10 @@ const REQCOON_COMMANDS: readonly LevelNode[] = [
   },
   {
     name: "workflows",
-    summary: "list, validate (--check), or export a cmoniq-map layer (--map-layer) for multi-kind workflows",
-    usage: "[--root <dir>] [--project <id>] [--kind <ui|agent|dev|ops|cli|...>] [--check] [--map-layer] [--json]",
+    summary: "list, validate (--check), manage rizzdeck nudges (nudge dismiss), or export a cmoniq-map layer (--map-layer)",
+    usage: "[--root <dir>] [--project <id>] [--kind <ui|agent|dev|ops|cli|...>] [--check] [--map-layer] [--json] | nudge dismiss (--project <id> | --workflow <WF-ID>) (--for <duration> | --until <iso> | --silence | --clear) [--root <dir>] [--json]",
     flags: ["--root", "--project", "--kind", "--check", "--map-layer", "--json"],
-    children: [],
+    children: [WORKFLOWS_NUDGE_LEVEL],
   },
   {
     name: "search",

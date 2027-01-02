@@ -64,12 +64,17 @@ export function useTestCache(): string {
  * machine: the access directory of the test is a directory of its own that holds
  * nothing. A test that wants a service names one itself.
  */
+const WORK_FOCUS_STATE_DIR_ENV = "CMONIQ_WORK_FOCUS_STATE_DIR"
+
 export function useNoRecordsService(): string {
   delete process.env[RECORDS_SERVICE_URL_ENV]
   delete process.env[RECORDS_ACCESS_FILE_ENV]
   const directory = mkdtempSync(join(tmpdir(), "reqcoon-test-access-"))
+  const workFocusDir = mkdtempSync(join(tmpdir(), "reqcoon-test-work-focus-"))
   allocatedDirs.add(directory)
+  allocatedDirs.add(workFocusDir)
   registerCleanupHook()
   process.env[RECORDS_ACCESS_DIRECTORY_ENV] = directory
+  process.env[WORK_FOCUS_STATE_DIR_ENV] = workFocusDir
   return directory
 }

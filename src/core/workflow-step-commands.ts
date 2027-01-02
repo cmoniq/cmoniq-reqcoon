@@ -1,6 +1,6 @@
 /**
  * Step commands of a workflow and the steps of other workflows that a workflow names
- * (SRQ-REQ-098, SRQ-REQ-099).
+ * (SRQ-REQ-099, SRQ-REQ-102).
  *
  * - `- **Step commands:** \`git commit\`, \`rattorney commit\` -> steps 1-2; \`rattorney land\` -> steps 3-4`
  *   names the commands, or the tools of an MCP server (`mcp__<server>__<tool>`), that start steps.

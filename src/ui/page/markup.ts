@@ -82,7 +82,7 @@ ${buildBrandLockupsTemplatesHtml()}
                 <span class="brand lc-lockup" aria-label="Reqcoon"><svg class="lc-lockup__mark brand-mark" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><use href="#bm-reqcoon"/></svg><span class="lc-lockup__word brand-word" aria-label="Reqcoon"><span class="lc-p-reqcoon-a brand-word-a">Req</span><span class="lc-p-reqcoon-b lc-outlined brand-word-b">c</span><svg class="lc-g-svg brand-word-eyes" viewBox="0 0 24 14" style="height:0.58em;transform:translateY(0.06em);margin:0 0.04em" aria-hidden="true"><polygon class="lc-reqcoon-mask bm-word-mask" points="1.0,2.8 10.6,1.3 10.6,12.5 2.8,12.5" /><circle class="bm-word-eye" cx="6.2" cy="7.2" r="2.15" fill="var(--text-primary)" /><polygon class="lc-reqcoon-mask bm-word-mask" points="23.0,2.8 13.4,1.3 13.4,12.5 21.2,12.5" /><circle class="bm-word-eye" cx="17.8" cy="7.2" r="2.15" fill="var(--text-primary)" /></svg><span class="lc-p-reqcoon-b lc-outlined brand-word-b">n</span></span></span>
                 <span class="lc-brand-switcher-cue" aria-hidden="true">
                   <svg class="lc-brand-switcher-caret" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.25 6 7.75 9.5 4.25"/></svg>
-                  <span id="cockpitsCount" class="lc-count" data-tone="accent" hidden>0</span>
+                  <span id="cockpitsCount" class="lc-count" data-tone="accent">0</span>
                 </span>
               </button>
             </h1>

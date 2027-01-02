@@ -480,8 +480,9 @@
 }
 
 .lc-map-box[aria-pressed="true"] {
-  outline: 3px solid var(--accent-primary);
-  outline-offset: 2px;
+  background: var(--surface-window);
+  box-shadow: var(--shadow-pressed);
+  transform: translateY(1px);
 }
 
 .lc-map-box.is-dim > :not(.lc-map-badge) {
@@ -570,7 +571,7 @@
   width: 52px;
   height: 52px;
   padding: 0;
-  border: 0;
+  border: var(--contour-default) solid transparent;
   border-radius: 50%;
   background: color-mix(in oklab, var(--lc-map-tint) 24%, var(--surface-raised));
   transform: translate(-50%, -50%);
@@ -606,10 +607,15 @@
   z-index: 2;
 }
 
-.lc-map-node:focus-visible,
-.lc-map-node[aria-pressed="true"] {
-  outline: 3px solid var(--accent-primary);
+.lc-map-node:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: 2px;
+}
+
+.lc-map-node[aria-pressed="true"] {
+  border-color: var(--ink-contour);
+  background: var(--surface-window);
+  box-shadow: var(--shadow-tight);
 }
 
 .lc-map-node.is-dim > :not(.lc-map-badge) {
@@ -885,13 +891,15 @@
 }
 
 .lc-map-type-filter[aria-pressed="true"] {
-  border-color: var(--accent-primary);
-  background: var(--accent-wash);
+  border-color: var(--ink-contour);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-pressed);
+  transform: translateY(1px);
   color: var(--text-primary);
 }
 
 .lc-map-type-filter:focus-visible {
-  outline: 2px solid var(--accent-primary);
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: 2px;
 }
 

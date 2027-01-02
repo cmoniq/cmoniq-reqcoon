@@ -164,7 +164,6 @@ export const SCRIPT_COCKPIT_SWITCHER = `(function initCockpitSwitcher() {
       menuBtn.removeAttribute("aria-label");
     }
     countEl.textContent = String(available.length);
-    countEl.hidden = !hasSiblings;
     if (!hasSiblings) {
       closePopover();
       return;

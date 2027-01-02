@@ -148,7 +148,11 @@ def split_table_cells(line: str) -> list[str] | None:
 
 
 def extract_requirement_rows(markdown: str) -> dict[str, str]:
-    """Return {row_id: requirement_cell} for every requirement table row in a markdown document."""
+    """Return {row_id: requirement_cell} for every 5-column requirement table row in a markdown document.
+
+    Two-column provenance tables such as `## Where the old IDs went` (`| Old ID | Place |`)
+    are skipped because their second column records successor IDs rather than requirement text.
+    """
     rows: dict[str, str] = {}
     in_fence = False
     for raw_line in markdown.splitlines():
@@ -159,7 +163,7 @@ def extract_requirement_rows(markdown: str) -> dict[str, str]:
         if in_fence:
             continue
         cells = split_table_cells(raw_line)
-        if not cells or len(cells) < 2:
+        if not cells or len(cells) < 5:
             continue
         row_id = cells[0]
         if ROW_ID_RE.match(row_id):

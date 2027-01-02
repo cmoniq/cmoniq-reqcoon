@@ -39,7 +39,7 @@ Local-first requirement traceability and drift detection.
 <!-- generated: public-kit.llms-companions -->
 ## Works with
 - [rattorney](https://github.com/cmoniq/cmoniq-rattorney): See which requirements your agents are working on right now.
-- [rizzstructions](https://github.com/cmoniq/cmoniq-rizzstructions): Your agent receives matching requirements, chains, and documented workflow steps automatically at the exact file or command that touches a rule.
+- [rizzstructions](https://github.com/cmoniq/cmoniq-rizzstructions): Your agent receives matching requirements, chains, and non-blocking rizzdeck nudges automatically when reading or editing tracked files and workflows.
 - [wotter](https://github.com/cmoniq/cmoniq-wotter): See live service and connection health from wotter right inside the shared interface map of the reqcoon Cockpit.
 - [tracehound](https://github.com/cmoniq/cmoniq-tracehound): See which declared connections were actually observed in recent runs inside the shared interface map of reqcoon.
 - A guide for your agent (rizzstructions): Your agent gets the guide to the tool when the work calls for the tool. You install no extra skill.

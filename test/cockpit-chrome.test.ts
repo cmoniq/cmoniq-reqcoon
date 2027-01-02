@@ -46,13 +46,19 @@ test("the top bar replaces the forest of chips with real controls", () => {
   assert.match(html, /collectReqcoonPaletteActions/)
   assert.match(html, /lc-brand-switcher-row-brand/)
   assert.match(html, /\/brands\/lockup-/)
-  // Live-Dot Pill (Option B) styling for the sibling count inside .lc-brand-switcher-cue.
+  // Live-Dot Pill (Option B) styling for the sibling count inside .lc-brand-switcher-cue,
+  // visible identically at 0 siblings (zero layout jump while /api/cockpits loads) and comic-ink when open.
+  assert.match(leftZoneMatch[1]!, /id="cockpitsCount" class="lc-count"[^>]*>0<\/span>/)
+  assert.doesNotMatch(leftZoneMatch[1]!, /id="cockpitsCount"[^>]*\bhidden\b/)
   assert.match(html, /\.lc-brand-switcher-cue > \.lc-count \{[^}]*border-color: var\(--ink-contour\);/)
   assert.match(html, /\.lc-brand-switcher-cue > \.lc-count::before \{[^}]*background: var\(--status-aligned\);/)
-  assert.match(html, /\.lc-brand-switcher-trigger\[aria-expanded="true"\]:not\(:disabled\) \.lc-brand-switcher-cue > \.lc-count \{[^}]*border-color: var\(--accent-primary\);/)
-  // Clicking/opening the switcher trigger keeps its comic-ink outer border (no blue border around the whole button).
+  assert.doesNotMatch(html, /\.lc-brand-switcher-trigger:disabled \.lc-brand-switcher-cue \{[^}]*display:\s*none/)
+  assert.doesNotMatch(html, /\.lc-brand-switcher-trigger:disabled \{[^}]*border-color:\s*transparent/)
+  // Clicking/opening the switcher trigger keeps comic-ink contours on both trigger and count pill (no blue border).
   assert.match(html, /\.lc-brand-switcher-trigger\[aria-expanded="true"\]:not\(:disabled\) \{[^}]*border-color: var\(--ink-contour\);/)
   assert.doesNotMatch(html, /\.lc-brand-switcher-trigger\[aria-expanded="true"\]:not\(:disabled\) \{[^}]*border-color: var\(--accent-primary\);/)
+  assert.match(html, /\.lc-brand-switcher-trigger\[aria-expanded="true"\]:not\(:disabled\) \.lc-brand-switcher-cue > \.lc-count \{[^}]*border-color: var\(--ink-contour\);/)
+  assert.doesNotMatch(html, /\.lc-brand-switcher-trigger\[aria-expanded="true"\]:not\(:disabled\) \.lc-brand-switcher-cue > \.lc-count \{[^}]*border-color: var\(--accent-primary\);/)
   assert.match(html, /stripThemeQueryParam/)
   assert.match(html, /syncCockpitThemeLinks/)
 
